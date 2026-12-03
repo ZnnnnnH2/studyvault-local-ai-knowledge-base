@@ -14,13 +14,24 @@ import threading
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Annotated, Any, Iterator
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import import_history
+import chatgpt_archive
+import knowledge
+import learning_lab
+import rehearsal
+import db_lab
+import study_share
+import study_packet
+import quick_find
+import study_calendar
+import review_grades
 from vocabulary import create_or_get_point, create_or_get_tag, ensure_point, ensure_tag, suggest_points
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -28,10 +39,14 @@ DB_PATH = Path(os.getenv("STUDYVAULT_DB", BASE_DIR / "studyvault.db"))
 DEMO_USER_ID = 1
 DATA_LOCK = threading.RLock()
 
-SCHEMA = (BASE_DIR / "schema.sql").read_text(encoding="utf-8")
+SCHEMA = "\n".join((BASE_DIR / name).read_text(encoding="utf-8") for name in
+                   ("schema.sql", "import_history_schema.sql", "knowledge_schema.sql", "study_share_schema.sql", "rehearsal_schema.sql"))
 # Columns added after the first release. schema.sql declares them for new databases;
 # init_db() appends them to older databases, so they must stay last in each table.
 MIGRATION_COLUMNS: dict[str, list[tuple[str, str]]] = {
+    "saved_library_search": [("tag_id","INTEGER REFERENCES tag(tag_id) ON DELETE SET NULL"),("tag_label","TEXT")],
+    "exam_plan": [("revision", "INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1)")],
+    "exam_task": [("active", "INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1))")],
     "import_job": [("result_code", "TEXT NOT NULL DEFAULT 'SUCCESS' CHECK(result_code IN ('SUCCESS','SKIPPED_EMPTY','SKIPPED_DUPLICATE','FAILED_PARSE'))")],
     "conversation_annotation": [
         ("source", "TEXT NOT NULL DEFAULT 'AUTO' CHECK(source IN ('AUTO','MANUAL'))"),
@@ -125,6 +140,18 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def backfill_legacy_values(db, added: set[tuple[str, str]]) -> None:
+    """Apply old implicit semantics only when their explicit columns first appear."""
+    if ("conversation_point", "status") in added:
+        db.execute("UPDATE conversation_point SET status='CONFIRMED' WHERE status='PROPOSED' AND source='rule'")
+    if ("conversation_annotation", "source") in added:
+        db.execute("UPDATE conversation_annotation SET source='MANUAL', review_status='CONFIRMED' WHERE source='AUTO' AND confidence IS NOT NULL")
+    if ("review_card", "lapse_count") in added:
+        db.execute("UPDATE review_card SET lapse_count=(SELECT COUNT(*) FROM review_log l WHERE l.review_card_id=review_card.review_card_id AND l.grade='wrong')")
+    db.execute("""INSERT INTO exam_plan_calendar(plan_id) SELECT plan_id FROM exam_plan
+        WHERE NOT EXISTS (SELECT 1 FROM exam_plan_calendar cal WHERE cal.plan_id=exam_plan.plan_id)""")
+
+
 def init_db() -> None:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with connect() as db:
@@ -147,11 +174,7 @@ def init_db() -> None:
                     db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
                     added.add((table, name))
         db.executescript(SCHEMA)
-        # One-time backfill when the columns first appear; later imports keep their PROPOSED/AUTO state.
-        if ("conversation_point", "status") in added:
-            db.execute("UPDATE conversation_point SET status='CONFIRMED' WHERE status='PROPOSED' AND source='rule'")
-        if ("conversation_annotation", "source") in added:
-            db.execute("UPDATE conversation_annotation SET source='MANUAL', review_status='CONFIRMED' WHERE source='AUTO' AND confidence IS NOT NULL")
+        backfill_legacy_values(db, added)
         if db.execute("SELECT COUNT(*) FROM message_fts_docsize").fetchone()[0] != db.execute("SELECT COUNT(*) FROM message").fetchone()[0]:
             db.execute("INSERT INTO message_fts(message_fts) VALUES('rebuild')")
         db.executemany("INSERT OR IGNORE INTO app_role(role_id, role_code, role_name) VALUES(?,?,?)", [(1, "STUDENT", "学生"), (2, "TEACHER", "教师"), (3, "ADMIN", "管理员")])
@@ -168,9 +191,8 @@ def init_db() -> None:
             for point in points:
                 # Resolve aliases so a renamed seed point is not recreated on the next start/restore.
                 ensure_point(db, courses[course_name], point)
-        if ("review_card", "lapse_count") in added:
-            # Older databases: derive how often each card was answered wrong from its review history.
-            db.execute("UPDATE review_card SET lapse_count=(SELECT COUNT(*) FROM review_log l WHERE l.review_card_id=review_card.review_card_id AND l.grade='wrong')")
+        knowledge.seed_outline(db)
+        import_history.initialize(db)
 
 
 def text_from(value: Any) -> str:
@@ -325,22 +347,28 @@ def timestamp_text(value: Any) -> str | None:
     return str(value)
 
 
-def parse_conversation(path: Path, platform: str) -> dict[str, Any]:
+def parse_conversation(path: Path, platform: str, source_name: str | None = None) -> dict[str, Any]:
     messages = []
-    source_id = path.stem
+    file_stem = Path(source_name).stem if source_name else path.stem
+    source_id = file_stem
     started = None
-    title = path.stem
+    title = file_stem
+    turn_model = None
     for record in iter_records(path):
+        key = model = None
         timestamp = timestamp_text(record.get("timestamp") or record.get("time") or record.get("createdAt"))
         started = started or timestamp
         if platform == "Codex":
             if record.get("type") == "session_meta":
                 source_id = record.get("payload", {}).get("session_id") or record.get("payload", {}).get("id") or source_id
             payload = record.get("payload", {})
+            if record.get("type") == "turn_context":
+                turn_model = payload.get("model")
             if record.get("type") != "response_item" or payload.get("role") not in {"user", "assistant"}:
                 continue
             content = clean_import_text(text_from(payload.get("content")))
             speaker = payload.get("role")
+            key, model = payload.get("id"), payload.get("model") or turn_model
         elif platform == "Claude Code":
             if record.get("type") not in {"user", "assistant"}:
                 continue
@@ -348,6 +376,7 @@ def parse_conversation(path: Path, platform: str) -> dict[str, Any]:
             message = record.get("message", record)
             content = clean_import_text(text_from(message.get("content")))
             speaker = message.get("role", record.get("type"))
+            key, model = record.get("uuid"), message.get("model")
         elif platform == "Pi":
             if record.get("type") == "session":
                 source_id = record.get("id", source_id)
@@ -357,6 +386,7 @@ def parse_conversation(path: Path, platform: str) -> dict[str, Any]:
             message = record.get("message", {})
             content = clean_import_text(text_from(message.get("content")))
             speaker = message.get("role")
+            key, model = record.get("id"), message.get("model")
         elif platform == "Gemini CLI":
             if not isinstance(record.get("messages"), list):
                 continue
@@ -365,8 +395,9 @@ def parse_conversation(path: Path, platform: str) -> dict[str, Any]:
                 speaker = {"user": "user", "gemini": "assistant"}.get(item.get("type"))
                 content = clean_import_text(text_from(item.get("content")))
                 if speaker and content:
-                    messages.append({"speaker": speaker, "content": content, "created_at": timestamp_text(item.get("timestamp"))})
-                    if title == path.stem and speaker == "user":
+                    messages.append({"speaker": speaker, "content": content, "created_at": timestamp_text(item.get("timestamp")),
+                                     "external_key": item.get("id"), "model_name": item.get("model") if speaker == "assistant" else None})
+                    if title == file_stem and speaker == "user":
                         title = re.sub(r"\s+", " ", content).split("\n", 1)[0][:120]
             break
         elif platform == "DeepSeek":
@@ -382,14 +413,16 @@ def parse_conversation(path: Path, platform: str) -> dict[str, Any]:
             message = data.get("message", {}) if isinstance(data.get("message"), dict) else {}
             speaker = message.get("role") or ("user" if record.get("type") == "user/message" else "assistant")
             content = clean_import_text(text_from(data.get("content") or message.get("content")))
+            key, model = message.get("id") or data.get("message_id"), message.get("model") or data.get("model")
         else:
             source_id = record.get("session_id") or record.get("sessionId") or record.get("id") or source_id
             message = record.get("message", record)
             content = clean_import_text(text_from(message.get("content") if isinstance(message, dict) else message))
             speaker = message.get("role") if isinstance(message, dict) else record.get("role")
         if speaker in {"user", "assistant"} and content and not RUNTIME_NOISE.search(content):
-            messages.append({"speaker": speaker, "content": content, "created_at": timestamp})
-            if title == path.stem and speaker == "user":
+            messages.append({"speaker": speaker, "content": content, "created_at": timestamp,
+                             "external_key": str(key) if key else None, "model_name": model if speaker == "assistant" else None})
+            if title == file_stem and speaker == "user":
                 title = re.sub(r"\s+", " ", content).split("\n", 1)[0][:120]
     if not messages:
         raise ValueError(f"{platform} 文件没有可导入的用户/助手消息: {path}")
@@ -398,27 +431,18 @@ def parse_conversation(path: Path, platform: str) -> dict[str, Any]:
 
 def is_chatgpt_export(payload: Any) -> bool:
     items = payload if isinstance(payload, list) else [payload]
-    return bool(items) and all(isinstance(item, dict) and isinstance(item.get("mapping"), dict) for item in items[:5])
+    return any(isinstance(item, dict) and isinstance(item.get("mapping"), dict) for item in items)
 
 
-def chatgpt_thread(conversation: dict[str, Any]) -> list[dict[str, Any]]:
-    """Return the visible branch of a ChatGPT conversation tree, oldest first.
+class ChatTreeError(ValueError):
+    """A source graph cannot be projected into valid reading paths."""
 
-    The export stores every edit/regeneration as a tree in ``mapping``; ``current_node`` is the
-    leaf the user last saw. Walking parents from it yields exactly the thread shown in the UI.
-    """
+
+def project_chatgpt_tree(conversation: dict[str, Any]):
+    """Project parent links onto visible messages independently of JSON object order."""
     mapping = conversation["mapping"]
-    node_id = conversation.get("current_node")
-    if node_id not in mapping:  # older exports: fall back to the deepest leaf
-        leaves = [key for key, node in mapping.items() if not node.get("children")]
-        node_id = max(leaves, key=lambda key: (mapping[key].get("message") or {}).get("create_time") or 0, default=None)
-    chain, seen = [], set()
-    while node_id and node_id in mapping and node_id not in seen:
-        seen.add(node_id)
-        chain.append(mapping[node_id])
-        node_id = mapping[node_id].get("parent")
-    messages = []
-    for node in reversed(chain):
+    visible = {}
+    for key, node in mapping.items():
         message = node.get("message") or {}
         role = (message.get("author") or {}).get("role")
         content = message.get("content") or {}
@@ -430,34 +454,118 @@ def chatgpt_thread(conversation: dict[str, Any]) -> list[dict[str, Any]]:
         text = clean_import_text("\n".join(part for part in content.get("parts") or [] if isinstance(part, str)))
         if text:
             created = message.get("create_time")
-            messages.append({"speaker": role, "content": text, "created_at": datetime.fromtimestamp(created, timezone.utc).isoformat() if isinstance(created, (int, float)) else None})
-    return messages
+            visible[key] = {"external_key": key, "speaker": role, "content": text,
+                            "model_name": metadata.get("model_slug") if role == "assistant" else None,
+                            "created_at": datetime.fromtimestamp(created, timezone.utc).isoformat() if isinstance(created, (int, float)) else None}
+    if not visible:
+        return [],[],None
+    nearest = {key:key for key in visible}
+    def visible_ancestor(key):
+        pending,walked=[],set()
+        while key in mapping and key not in nearest:
+            if key in walked:
+                raise ChatTreeError("隐藏节点的父链存在循环，请核对导出文件")
+            walked.add(key)
+            pending.append(key)
+            key=mapping[key].get("parent")
+        ancestor=nearest.get(key)
+        for node in pending:
+            nearest[node]=ancestor
+        return ancestor
+    parents={key:visible_ancestor(mapping[key].get("parent")) for key in visible}
+    children={}
+    for key,parent in parents.items():
+        children.setdefault(parent,[]).append(key)
+    # Preserve chronology for siblings with timestamps. An exporter may
+    # reorder its JSON keys on every run, so use stable IDs to resolve ties.
+    for siblings in children.values():
+        if len(siblings)>1:
+            siblings.sort(key=lambda key:(visible[key]["created_at"] is None,visible[key]["created_at"] or "",key))
+    order,depths=[],{}
+    stack=[(root,1) for root in reversed(children.get(None,()))]
+    while stack:
+        key,depth=stack.pop()
+        order.append(key)
+        depths[key]=depth
+        stack.extend((child,depth+1) for child in reversed(children.get(key,())))
+    if len(order)!=len(visible):
+        raise ChatTreeError("可见消息的父链存在循环，请核对导出文件")
+    tip=visible_ancestor(conversation.get("current_node"))
+    inferred=None
+    if tip is None:
+        leaves=(key for key in order if key not in children)
+        tip=max(leaves,key=lambda key:(visible[key]["created_at"] or "",depths[key],key))
+        inferred=tip
+    chain=[]
+    while tip is not None:
+        chain.append(tip)
+        tip=parents[tip]
+    active_keys=set(chain)
+    nodes=[]
+    for key in order:
+        msg=visible[key]
+        active=key in active_keys
+        nodes.append({"key": key, "parent": parents[key],
+                      "active": active, "speaker": msg["speaker"], **({} if active else {"message": msg})})
+    return [visible[key] for key in reversed(chain)],nodes,inferred
 
 
-def parse_chatgpt_export(path: Path) -> list[dict[str, Any]]:
-    """Parse a ChatGPT data export (``conversations.json``) into one record per conversation."""
-    payload = json.loads(path.read_text(encoding="utf-8-sig", errors="replace"))
+def chatgpt_tree(conversation: dict[str,Any]) -> tuple[list[dict],list[dict]]:
+    messages,nodes,_=project_chatgpt_tree(conversation)
+    return messages,nodes
+
+
+def chatgpt_thread(conversation: dict[str, Any]) -> list[dict[str, Any]]:
+    return chatgpt_tree(conversation)[0]
+
+
+def chatgpt_candidates(path: Path, payload: Any, include_branches: bool = True, *, first_position: int = 1):
+    """Yield independent (record, error) pairs so one bad tree cannot hide its neighbours."""
     if not is_chatgpt_export(payload):
         raise ValueError(f"不是 ChatGPT 导出的 conversations.json: {path}")
+    for pos, conversation in enumerate(payload if isinstance(payload, list) else [payload], first_position):
+        try:
+            messages, branch, inferred = project_chatgpt_tree(conversation)
+            if not messages:
+                continue
+            source_id = str(conversation.get("conversation_id") or conversation.get("id") or "")
+            if not source_id:
+                raise ValueError("缺少原始会话编号")
+            created = conversation.get("create_time")
+            title = (conversation.get("title") or "").strip() or re.sub(r"\s+", " ", messages[0]["content"])[:120]
+            parsed = {"source_id": source_id, "title": redact_sensitive(title) or "未命名会话",
+                      "started_at": datetime.fromtimestamp(created, timezone.utc).isoformat() if isinstance(created, (int,float)) else messages[0]["created_at"],
+                      "messages": messages, "path": str(path)}
+            if isinstance(conversation.get("is_archived"),bool):
+                parsed["source_archived"]=conversation["is_archived"]
+            if include_branches:
+                parsed["messages"] = messages + [n["message"] for n in branch if "message" in n]
+                parsed["branch"] = [{k: v for k,v in n.items() if k != "message"} for n in branch]
+                if inferred is not None:
+                    parsed["inferred_tip"]=inferred
+            yield parsed, None
+        except ChatTreeError as error:
+            yield None,f"第 {pos} 条会话{error}"
+        except (ValueError, TypeError, KeyError, AttributeError, OSError, OverflowError) as error:
+            yield None, f"第 {pos} 条会话的结构或时间无效（{type(error).__name__}）"
+
+
+def parse_chatgpt_export(path: Path, include_branches: bool = False) -> list[dict[str, Any]]:
+    """Parse a complete ChatGPT export; CLI imports report invalid input before writing."""
+    payload = json.loads(path.read_text(encoding="utf-8-sig", errors="replace"))
     parsed = []
-    for conversation in payload if isinstance(payload, list) else [payload]:
-        messages = chatgpt_thread(conversation)
-        if not messages:
-            continue
-        source_id = str(conversation.get("conversation_id") or conversation.get("id") or "")
-        if not source_id:
-            continue
-        created = conversation.get("create_time")
-        title = (conversation.get("title") or "").strip() or re.sub(r"\s+", " ", messages[0]["content"])[:120]
-        parsed.append({"source_id": source_id, "title": redact_sensitive(title) or "未命名会话", "started_at": datetime.fromtimestamp(created, timezone.utc).isoformat() if isinstance(created, (int, float)) else messages[0]["created_at"], "messages": messages, "path": str(path)})
+    for chat, error in chatgpt_candidates(path, payload, include_branches):
+        if error:
+            raise ValueError(error)
+        parsed.append(chat)
     if not parsed:
         raise ValueError(f"ChatGPT 导出中没有可导入的用户/助手消息: {path}")
     return parsed
 
 
-def parse_file(path: Path, platform: str) -> list[dict[str, Any]]:
+def parse_file(path: Path, platform: str, source_name: str | None = None) -> list[dict[str, Any]]:
     """Every supported source as a list of conversations (Agent files hold one, web exports many)."""
-    return parse_chatgpt_export(path) if platform == "ChatGPT" else [parse_conversation(path, platform)]
+    return parse_chatgpt_export(path, include_branches=True) if platform == "ChatGPT" else [parse_conversation(path, platform, source_name)]
 
 
 def guess_course(text: str) -> str:
@@ -480,23 +588,41 @@ def source_row(db: sqlite3.Connection, platform: str) -> sqlite3.Row:
     return db.execute("SELECT * FROM conversation_source WHERE platform_name=?", (platform,)).fetchone()
 
 
-def import_file(path: Path, platform: str) -> dict[str, Any]:
+def import_file(path: Path, platform: str, context: dict | None = None) -> dict[str, Any]:
     parsed = parse_conversation(path, platform)
-    return import_parsed(parsed, platform)
+    return import_parsed({**parsed, **(context or {})}, platform)
 
 
 def import_export_file(path: Path, platform: str) -> list[dict[str, Any]]:
     """Import every conversation in one file; each conversation is its own transaction."""
-    return [import_parsed(parsed, platform) for parsed in parse_file(path, platform)]
+    context = import_history.batch_context(path.name)
+    parsed_rows = chatgpt_archive.prepared(path,platform,chatgpt_candidates) if path.suffix.lower()==".zip" else parse_file(path,platform)
+    return [import_parsed({**parsed, **context}, platform) for parsed in parsed_rows]
 
 
 def import_parsed(parsed: dict[str, Any], platform: str) -> dict[str, Any]:
     path = Path(parsed["path"])
     with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
         source = source_row(db, platform)
-        duplicate = db.execute("SELECT conversation_id FROM conversation WHERE owner_id=? AND source_id=? AND source_conversation_id=?", (DEMO_USER_ID, source["source_id"], parsed["source_id"])).fetchone()
-        if duplicate:
-            return {"status": "SKIPPED", "result_code": "SKIPPED_DUPLICATE", "path": str(path), "conversation_id": duplicate["conversation_id"], "messages": 0}
+        existing = db.execute("SELECT conversation_id FROM conversation WHERE owner_id=? AND source_id=? AND source_conversation_id=?", (DEMO_USER_ID, source["source_id"], parsed["source_id"])).fetchone()
+        cid = existing[0] if existing else None
+        plan = import_history.plan(db, cid, parsed)
+        if plan["status"] == "DUPLICATE":
+            return {"status": "SKIPPED", "result_code": "SKIPPED_DUPLICATE", "path": str(path),
+                    "conversation_id": cid, "messages": 0, "needs_alignment": plan.get("needs_alignment", False)}
+        if existing:
+            mode = "APPEND" if plan.get("manual") else "UPDATE"
+            batch, receipt = import_history.write_messages(db, DEMO_USER_ID, cid, parsed, plan["ids"], mode,
+                                                          plan["new_identities"],plan["new_models"],plan.get("source_state"))
+            added = plan["ids"].count(None)
+            db.execute("UPDATE conversation SET updated_at=? WHERE conversation_id=?", (now(), cid))
+            db.execute("INSERT INTO audit_log(actor_id,operation,table_name,record_id,after_data) VALUES(?,?,?,?,?)",
+                       (DEMO_USER_ID, "IMPORT_CONTINUATION", "conversation", cid, json.dumps({"batch_id": batch, "added": added})))
+            return {"status":"SUCCESS","result_code":"UPDATED","path":str(path),"conversation_id":cid,"messages":added,
+                    "new_identities":len(plan["new_identities"]),"new_models":len(plan["new_models"]),
+                    **({"source_state":plan["source_state"]} if plan.get("source_state") else {}),
+                    "batch_id":batch,"receipt_id":receipt}
         course_name = guess_course(parsed["title"] + " " + " ".join(m["content"] for m in parsed["messages"][:10]))
         course = db.execute("SELECT course_id FROM course WHERE course_name=?", (course_name,)).fetchone()
         job = db.execute(
@@ -507,8 +633,8 @@ def import_parsed(parsed: dict[str, Any], platform: str) -> dict[str, Any]:
             (DEMO_USER_ID, source["source_id"], str(path), parsed["source_id"], "SUCCESS", "SUCCESS")).fetchone()
         conversation = db.execute("INSERT INTO conversation(owner_id,course_id,source_id,import_job_id,source_conversation_id,title,started_at,updated_at) VALUES(?,?,?,?,?,?,?,?)", (DEMO_USER_ID, course[0], source["source_id"], job["import_job_id"], parsed["source_id"], parsed["title"], parsed["started_at"], now()))
         conversation_id = conversation.lastrowid
-        for seq, message in enumerate(parsed["messages"], 1):
-            db.execute("INSERT INTO message(conversation_id,seq_no,speaker,content,created_at) VALUES(?,?,?,?,?)", (conversation_id, seq, message["speaker"], message["content"], message["created_at"]))
+        batch, receipt = import_history.write_messages(db, DEMO_USER_ID, conversation_id, parsed, plan["ids"], "CREATE",
+                                                      source_state=plan.get("source_state"))
         whole = (parsed["title"] + " " + " ".join(m["content"] for m in parsed["messages"])).lower()
         for tag_name in re.findall(r"#[\w\u4e00-\u9fff-]+", whole):
             tag_id = ensure_tag(db, tag_name[1:][:50], DEMO_USER_ID)
@@ -522,7 +648,7 @@ def import_parsed(parsed: dict[str, Any], platform: str) -> dict[str, Any]:
                 db.execute("INSERT OR IGNORE INTO conversation_point(conversation_id,point_id,source,evidence,status) VALUES(?,?,?,?,?)", (conversation_id, point_id, "rule", json.dumps(matched_terms, ensure_ascii=False), "PROPOSED"))
         db.execute("UPDATE import_job SET total_messages=? WHERE import_job_id=?", (len(parsed["messages"]), job["import_job_id"]))
         db.execute("INSERT INTO audit_log(actor_id,operation,table_name,record_id,after_data) VALUES(?,?,?,?,?)", (DEMO_USER_ID, "IMPORT", "conversation", conversation_id, json.dumps({"source": platform, "path": str(path)}, ensure_ascii=False)))
-        return {"status": "SUCCESS", "path": str(path), "conversation_id": conversation_id, "messages": len(parsed["messages"])}
+        return {"status": "SUCCESS", "path": str(path), "conversation_id": conversation_id, "messages": len(parsed["messages"]), "batch_id": batch,"receipt_id":receipt}
 
 
 def source_files() -> list[tuple[Path, str]]:
@@ -555,9 +681,10 @@ def scan_and_import() -> list[dict[str, Any]]:
             else:
                 db.execute("INSERT INTO import_job(owner_id,source_id,file_name,source_conversation_id,status,result_code,error_message) VALUES(?,?,?,?,?,?,?)", (DEMO_USER_ID, source["source_id"], str(path), path.stem, "FAILED", result_code, message))
     results = []
+    context = import_history.batch_context("本机扫描")
     for path, platform in source_files():
         try:
-            results.append(import_file(path, platform))
+            results.append(import_file(path, platform, context))
         except ValueError as exc:
             record_failure(path, platform, "SKIPPED_EMPTY", str(exc))
             results.append({"status": "SKIPPED", "path": str(path), "messages": 0, "result_code": "SKIPPED_EMPTY", "reason": str(exc)})
@@ -647,6 +774,7 @@ def restore_bundled(manifest_path: Path | None = None, annotations_path: Path | 
     manifest_path = manifest_path or BASE_DIR / "staging" / "structured_manifest_final.jsonl"
     annotations_path = annotations_path or BASE_DIR / "staging" / "manual_annotations_all.jsonl"
     conversations, annotations = read_bundle(manifest_path, annotations_path)
+    source_context = {**import_history.batch_context("结构化快照"), "path": str(manifest_path)}
     init_db()
     result = {"inserted": 0, "skipped": 0, "messages_added": 0, "summaries_added": 0, "annotations_added": 0, "tag_links_added": 0, "point_links_added": 0}
     with connect() as db:
@@ -662,7 +790,7 @@ def restore_bundled(manifest_path: Path | None = None, annotations_path: Path | 
                     curated_fields = set(json.loads(curation["after_data"])["curated_fields"])
                 stored = [(m["seq_no"], m["speaker"], m["content"], m["created_at"]) for m in db.execute("SELECT seq_no,speaker,content,created_at FROM message WHERE conversation_id=? ORDER BY seq_no", (conversation_id,))]
                 expected = [(i, m["speaker"], m["content"], m.get("created_at")) for i, m in enumerate(row["messages"], 1)]
-                if stored != expected:
+                if stored[:len(expected)] != expected:
                     raise ValueError(f"恢复冲突：{row['platform']} 的已有会话 {row['source_id']} 消息内容、顺序或时间不同，整批恢复已回滚")
                 if not existing["summary"]:
                     db.execute("UPDATE conversation SET summary=? WHERE conversation_id=?", (row["summary"], conversation_id))
@@ -680,6 +808,11 @@ def restore_bundled(manifest_path: Path | None = None, annotations_path: Path | 
                 result["inserted"] += 1
                 result["messages_added"] += len(row["messages"])
                 result["summaries_added"] += 1
+                import_history.record_existing(db, DEMO_USER_ID, conversation_id, source_context,newly_created=True)
+            for seq, msg in enumerate(row["messages"], 1):
+                if msg.get("model_name") and msg["speaker"] == "assistant":
+                    mid = db.execute("SELECT message_id FROM message WHERE conversation_id=? AND seq_no=?", (conversation_id, seq)).fetchone()[0]
+                    import_history.save_model(db, mid, msg)
             for name in ([] if "tags" in curated_fields else row["tags"]):
                 tag_id = ensure_tag(db, name, DEMO_USER_ID)
                 result["tag_links_added"] += db.execute("INSERT OR IGNORE INTO conversation_tag(conversation_id,tag_id) VALUES(?,?)", (conversation_id, tag_id)).rowcount
@@ -764,6 +897,7 @@ class ReviewInput(BaseModel):
     message_id: int
     question: str
     answer: str
+    source_annotation_id: int | None = None
 
 
 TODO_TYPES = {"QUESTION", "CORRECTION", "IMPORTANT"}
@@ -825,9 +959,27 @@ def home() -> FileResponse:
 @app.get("/api/summary")
 def summary() -> dict[str, Any]:
     with connect() as db:
-        counts = {key: db.execute(query, (DEMO_USER_ID,)).fetchone()[0] for key, query in {"conversations": "SELECT COUNT(*) FROM conversation WHERE owner_id=?", "messages": "SELECT COUNT(*) FROM message m JOIN conversation c ON c.conversation_id=m.conversation_id WHERE c.owner_id=?", "annotations": "SELECT COUNT(*) FROM annotation WHERE author_id=? AND is_resolved=0", "due": "SELECT COUNT(*) FROM review_card WHERE owner_id=? AND status='ACTIVE' AND due_at<=CURRENT_TIMESTAMP"}.items()}
+        queries = {
+            "conversations": "SELECT COUNT(*) FROM conversation WHERE owner_id=?",
+            "messages": "SELECT COUNT(*) FROM message m JOIN conversation c USING(conversation_id) WHERE c.owner_id=?",
+            "annotations": """SELECT COUNT(*) FROM annotation a JOIN message m USING(message_id) JOIN conversation c USING(conversation_id)
+                WHERE a.author_id=c.owner_id AND c.owner_id=? AND a.is_resolved=0""",
+            "open_tasks": """SELECT COUNT(*) FROM annotation a JOIN message m USING(message_id) JOIN conversation c USING(conversation_id)
+                WHERE a.author_id=c.owner_id AND c.owner_id=? AND a.is_resolved=0 AND a.annotation_type IN ('QUESTION','CORRECTION','IMPORTANT')""",
+            "due": """SELECT COUNT(*) FROM review_card r JOIN message m USING(message_id) JOIN conversation c USING(conversation_id)
+                WHERE r.owner_id=c.owner_id AND c.owner_id=? AND r.status='ACTIVE' AND r.due_at<=CURRENT_TIMESTAMP""",
+        }
+        counts = {key: db.execute(query, (DEMO_USER_ID,)).fetchone()[0] for key, query in queries.items()}
         recent = [dict(row) for row in db.execute("SELECT c.conversation_id,c.title,c.updated_at,s.platform_name,co.course_name,COUNT(m.message_id) message_count FROM conversation c JOIN conversation_source s ON s.source_id=c.source_id JOIN course co ON co.course_id=c.course_id LEFT JOIN message m ON m.conversation_id=c.conversation_id WHERE c.owner_id=? GROUP BY c.conversation_id ORDER BY c.updated_at DESC LIMIT 8", (DEMO_USER_ID,))]
-        return {"counts": counts, "recent": recent}
+        today = datetime.now().date().isoformat()
+        upcoming = [dict(row) for row in db.execute("""WITH next_up AS (
+            SELECT p.plan_id,p.title,p.course_id,p.exam_date,co.course_name,t.task_id,t.study_date,t.chapter,t.activity,t.minutes,
+                   row_number() OVER(PARTITION BY p.plan_id ORDER BY t.study_date,t.task_id) pos
+            FROM exam_plan p JOIN exam_task t USING(plan_id) JOIN course co USING(course_id)
+            WHERE p.owner_id=? AND p.exam_date>=? AND t.active=1 AND t.done=0)
+            SELECT plan_id,title,course_id,exam_date,course_name,task_id,study_date,chapter,activity,minutes
+            FROM next_up WHERE pos=1 ORDER BY study_date,exam_date,plan_id LIMIT 4""", (DEMO_USER_ID,today))]
+        return {"counts": counts, "recent": recent, "today": today, "upcoming": upcoming}
 
 
 @app.get("/api/courses")
@@ -862,11 +1014,11 @@ def fts_match(value: str) -> str:
 def learning_filters(where: list[str], args: list[Any], point_id: int | None = None, tag_id: int | None = None, annotation_status: str | None = None, review_status: str | None = None, classification_status: str | None = None) -> None:
     """Append knowledge-point, tag, annotation, review and classification conditions shared by list and search endpoints."""
     if point_id is not None:
-        where.append("EXISTS (SELECT 1 FROM conversation_point cp WHERE cp.conversation_id=c.conversation_id AND cp.point_id=?)"); args.append(point_id)
+        where.append("EXISTS (SELECT 1 FROM point_conversation_evidence cp WHERE cp.conversation_id=c.conversation_id AND cp.point_id=?)"); args.append(point_id)
     if tag_id is not None:
         where.append("EXISTS (SELECT 1 FROM conversation_tag ct WHERE ct.conversation_id=c.conversation_id AND ct.tag_id=?)"); args.append(tag_id)
     if annotation_status:
-        where.append("EXISTS (SELECT 1 FROM annotation a JOIN message am ON am.message_id=a.message_id WHERE am.conversation_id=c.conversation_id AND a.is_resolved=?)"); args.append(0 if annotation_status == "open" else 1)
+        where.append("EXISTS (SELECT 1 FROM annotation a JOIN message am ON am.message_id=a.message_id WHERE am.conversation_id=c.conversation_id AND a.author_id=c.owner_id AND a.is_resolved=?)"); args.append(0 if annotation_status == "open" else 1)
     if review_status == "due":
         where.append("EXISTS (SELECT 1 FROM review_card r JOIN message rm ON rm.message_id=r.message_id WHERE rm.conversation_id=c.conversation_id AND r.owner_id=? AND r.status='ACTIVE' AND r.due_at<=CURRENT_TIMESTAMP)"); args.append(DEMO_USER_ID)
     elif review_status == "active":
@@ -886,7 +1038,7 @@ def search(
     classification_status: str | None = Query(None, pattern="^(proposed|confirmed|rejected)$"),
     limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0),
 ) -> dict[str, Any]:
-    where = ["c.owner_id=?"]
+    where = ["c.owner_id=?", "c.conversation_id NOT IN (SELECT conversation_id FROM archived_conversation)"]
     args: list[Any] = [DEMO_USER_ID]
     if course_id is not None:
         where.append("c.course_id=?"); args.append(course_id)
@@ -902,7 +1054,7 @@ def search(
         rows = [dict(row) for row in db.execute(f"""
             SELECT c.conversation_id,c.title,c.updated_at,c.started_at,s.platform_name,co.course_name,
                    COUNT(DISTINCT m.message_id) message_count,
-                   (SELECT COUNT(*) FROM annotation a JOIN message am ON am.message_id=a.message_id WHERE am.conversation_id=c.conversation_id AND a.is_resolved=0) unresolved_count,
+                   (SELECT COUNT(*) FROM annotation a JOIN message am ON am.message_id=a.message_id WHERE am.conversation_id=c.conversation_id AND a.author_id=c.owner_id AND a.is_resolved=0) unresolved_count,
                    (SELECT COUNT(*) FROM review_card r JOIN message rm ON rm.message_id=r.message_id WHERE rm.conversation_id=c.conversation_id AND r.owner_id=? AND r.status='ACTIVE' AND r.due_at<=CURRENT_TIMESTAMP) due_review_count
             FROM conversation c JOIN conversation_source s ON s.source_id=c.source_id JOIN course co ON co.course_id=c.course_id
             LEFT JOIN message m ON m.conversation_id=c.conversation_id
@@ -936,7 +1088,7 @@ def conversations(
     review_status: str | None = Query(None, pattern="^(due|active|none)$"),
 ) -> dict[str, Any]:
     args: list[Any] = [DEMO_USER_ID]
-    where = ["c.owner_id=?"]
+    where = ["c.owner_id=?", "c.conversation_id NOT IN (SELECT conversation_id FROM archived_conversation)"]
     if favorites_only:
         where.append("EXISTS (SELECT 1 FROM conversation_state cs WHERE cs.conversation_id=c.conversation_id AND cs.owner_id=c.owner_id AND cs.is_favorite=1)")
     if q:
@@ -950,7 +1102,7 @@ def conversations(
     learning_filters(where, args, point_id, tag_id, annotation_status, review_status)
     condition = " AND ".join(where)
     with connect() as db:
-        rows = [dict(row) for row in db.execute(f"SELECT c.conversation_id,c.title,c.updated_at,c.started_at,s.platform_name,co.course_name,COUNT(m.message_id) message_count,(SELECT COUNT(*) FROM annotation a JOIN message am ON am.message_id=a.message_id WHERE am.conversation_id=c.conversation_id AND a.is_resolved=0) unresolved_count,COALESCE(cs.is_favorite,0) is_favorite,cs.last_opened_at,(SELECT seq_no FROM message WHERE message_id=cs.last_message_id) last_read_seq FROM conversation c JOIN conversation_source s ON s.source_id=c.source_id JOIN course co ON co.course_id=c.course_id LEFT JOIN message m ON m.conversation_id=c.conversation_id LEFT JOIN conversation_state cs ON cs.conversation_id=c.conversation_id AND cs.owner_id=c.owner_id WHERE {condition} GROUP BY c.conversation_id ORDER BY c.updated_at DESC,c.conversation_id DESC LIMIT ? OFFSET ?", (*args, limit, offset))]
+        rows = [dict(row) for row in db.execute(f"SELECT c.conversation_id,c.title,substr(c.summary,1,260) preview_summary,c.updated_at,c.started_at,s.platform_name,co.course_name,COUNT(m.message_id) message_count,(SELECT COUNT(*) FROM annotation a JOIN message am ON am.message_id=a.message_id WHERE am.conversation_id=c.conversation_id AND a.author_id=c.owner_id AND a.is_resolved=0) unresolved_count,COALESCE(cs.is_favorite,0) is_favorite,cs.last_opened_at,(SELECT seq_no FROM message WHERE message_id=cs.last_message_id) last_read_seq FROM conversation c JOIN conversation_source s ON s.source_id=c.source_id JOIN course co ON co.course_id=c.course_id LEFT JOIN message m ON m.conversation_id=c.conversation_id LEFT JOIN conversation_state cs ON cs.conversation_id=c.conversation_id AND cs.owner_id=c.owner_id WHERE {condition} GROUP BY c.conversation_id ORDER BY c.updated_at DESC,c.conversation_id DESC LIMIT ? OFFSET ?", (*args, limit, offset))]
         total = db.execute(f"SELECT COUNT(*) FROM conversation c WHERE {condition}", args).fetchone()[0]
         for row in rows:
             row.update(matched_message_id=None, match_seq_no=None, match_snippet=None)
@@ -965,35 +1117,59 @@ def conversations(
 
 
 @app.get("/api/conversations/{conversation_id}")
-def conversation_detail(conversation_id: int) -> dict[str, Any]:
+def conversation_detail(conversation_id: int, focus_message_id: int | None = None,
+                        window_size: Annotated[int | None, Query(ge=1, le=100)] = None,
+                        path_message_id: int | None = None, resume: bool = False,
+                        window_start: Annotated[int | None, Query(ge=0)] = None) -> dict[str, Any]:
     with connect() as db:
         conversation = db.execute("SELECT c.*,s.platform_name,co.course_name FROM conversation c JOIN conversation_source s ON s.source_id=c.source_id JOIN course co ON co.course_id=c.course_id WHERE c.conversation_id=? AND c.owner_id=?", (conversation_id, DEMO_USER_ID)).fetchone()
         if not conversation:
             raise HTTPException(404, "会话不存在或无权访问")
+        reading = db.execute("SELECT is_favorite,last_message_id,last_opened_at FROM conversation_state WHERE conversation_id=? AND owner_id=?", (conversation_id, DEMO_USER_ID)).fetchone()
+        if resume and not focus_message_id and window_start is None and reading:
+            focus_message_id = reading["last_message_id"]
+        window = None
+        scope, scope_ids = "m.conversation_id=?", (conversation_id,)
+        if window_size is None:
+            path = import_history.reading_path(db, conversation_id, focus_message_id)
+        else:
+            path, window = import_history.reading_window(db, conversation_id, focus_message_id, window_size,
+                                                       path_message_id, start=window_start)
+            path = list(path)
+            scope_ids = tuple(row["message_id"] for row in path)
+            scope = "m.message_id IN (" + (",".join("?" for _ in scope_ids) or "NULL") + ")"
         annotation_points: dict[int, list[dict[str, Any]]] = {}
         for row in db.execute(
                 "SELECT ap.annotation_id,kp.point_id,kp.point_name FROM annotation_point ap "
                 "JOIN annotation a ON a.annotation_id=ap.annotation_id "
                 "JOIN message m ON m.message_id=a.message_id "
                 "JOIN knowledge_point kp ON kp.point_id=ap.point_id "
-                "WHERE m.conversation_id=? ORDER BY kp.point_name", (conversation_id,)):
+                f"WHERE {scope} AND a.author_id=? ORDER BY kp.point_name", (*scope_ids, DEMO_USER_ID)):
             annotation_points.setdefault(int(row["annotation_id"]), []).append(
                 {"point_id": int(row["point_id"]), "point_name": row["point_name"]})
-        messages = []
-        for row in db.execute("SELECT * FROM message WHERE conversation_id=? ORDER BY seq_no", (conversation_id,)):
-            item = dict(row)
-            annotations = [dict(a) for a in db.execute("SELECT annotation_id,annotation_type,content,is_resolved,created_at FROM annotation WHERE message_id=? ORDER BY created_at,annotation_id", (row["message_id"],))]
-            for annotation in annotations:
-                annotation["points"] = annotation_points.get(int(annotation["annotation_id"]), [])
-            item["annotations"] = annotations
-            item["review_card"] = next((dict(r) for r in db.execute("SELECT review_card_id,question,answer,due_at,interval_days,review_count,status FROM review_card WHERE message_id=? AND owner_id=?", (row["message_id"], DEMO_USER_ID))), None)
-            messages.append(item)
+        annotations_by_message = {}
+        for note_row in db.execute(f"""
+                SELECT a.message_id,a.annotation_id,a.annotation_type,a.content,a.is_resolved,a.created_at
+                FROM message m JOIN annotation a USING(message_id)
+                WHERE {scope} AND a.author_id=? ORDER BY a.created_at,a.annotation_id""", (*scope_ids, DEMO_USER_ID)):
+            note = dict(note_row)
+            note["points"] = annotation_points.get(note["annotation_id"], [])
+            annotations_by_message.setdefault(note.pop("message_id"), []).append(note)
+        cards_by_message = {}
+        for card_row in db.execute(f"""
+                SELECT r.message_id,r.review_card_id,r.question,r.answer,r.due_at,r.interval_days,r.review_count,r.status
+                FROM message m JOIN review_card r USING(message_id)
+                WHERE {scope} AND r.owner_id=?""", (*scope_ids, DEMO_USER_ID)):
+            card = dict(card_row)
+            cards_by_message[card.pop("message_id")] = card
+        messages = [{**row, "annotations": annotations_by_message.get(row["message_id"], []),
+                     "review_card": cards_by_message.get(row["message_id"])}
+                    for row in path]
         points = [dict(p) for p in db.execute("SELECT kp.point_id,kp.point_name,cp.status,cp.source,cp.evidence,cp.confirmed_at FROM knowledge_point kp JOIN conversation_point cp ON cp.point_id=kp.point_id WHERE cp.conversation_id=?", (conversation_id,))]
         tag_items = [dict(r) for r in db.execute("SELECT t.tag_id,t.tag_name FROM tag t JOIN conversation_tag ct ON ct.tag_id=t.tag_id WHERE ct.conversation_id=? ORDER BY t.tag_name", (conversation_id,))]
         review = db.execute("SELECT summary_manual,intent,topics_json,key_points_json,unresolved_questions_json,action_items_json,quality,confidence FROM conversation_annotation WHERE conversation_id=?", (conversation_id,)).fetchone()
         curation = latest_curation(db, conversation_id)
-        reading = db.execute("SELECT is_favorite,last_message_id,last_opened_at FROM conversation_state WHERE conversation_id=? AND owner_id=?", (conversation_id, DEMO_USER_ID)).fetchone()
-        return {"conversation": dict(conversation), "messages": messages, "points": points,
+        return {"conversation": dict(conversation), "messages": messages, "window": window, "points": points,
                 "tags": [row["tag_name"] for row in tag_items], "tag_items": tag_items,
                 "manual_annotation": dict(review) if review else None, "reading_state": dict(reading) if reading else None,
                 "curation": {"created_at": curation["created_at"], "actor_name": curation["actor_name"], "fields": json.loads(curation["after_data"])["curated_fields"]} if curation else None}
@@ -1035,12 +1211,12 @@ def curate_conversation(conversation_id: int, payload: CurationInput) -> dict[st
                 "JOIN annotation a ON a.annotation_id=ap.annotation_id "
                 "JOIN message m ON m.message_id=a.message_id "
                 "JOIN knowledge_point kp ON kp.point_id=ap.point_id "
-                "WHERE m.conversation_id=?", (conversation_id,)).fetchall()
+                "WHERE m.conversation_id=? AND a.author_id=?", (conversation_id, DEMO_USER_ID)).fetchall()
             if annotation_links:
                 db.execute(
                     "DELETE FROM annotation_point WHERE annotation_id IN "
-                    "(SELECT annotation_id FROM annotation a JOIN message m ON m.message_id=a.message_id WHERE m.conversation_id=?)",
-                    (conversation_id,))
+                    "(SELECT annotation_id FROM annotation a JOIN message m ON m.message_id=a.message_id WHERE m.conversation_id=? AND a.author_id=?)",
+                    (conversation_id, DEMO_USER_ID))
                 for link in annotation_links:
                     point_id = ensure_point(db, course_id, link["point_name"])
                     db.execute("INSERT OR IGNORE INTO annotation_point(annotation_id,point_id,created_at) VALUES(?,?,?)",
@@ -1113,7 +1289,7 @@ def create_annotation(payload: AnnotationInput) -> dict[str, Any]:
 
 @app.get("/api/annotations")
 def list_annotations(is_resolved: bool | None = None, message_id: int | None = None) -> list[dict[str, Any]]:
-    where = ["c.owner_id=?"]
+    where = ["c.owner_id=?", "a.author_id=c.owner_id"]
     args: list[Any] = [DEMO_USER_ID]
     if is_resolved is not None:
         where.append("a.is_resolved=?"); args.append(int(is_resolved))
@@ -1129,7 +1305,8 @@ def list_annotations(is_resolved: bool | None = None, message_id: int | None = N
 @app.patch("/api/annotations/{annotation_id}")
 def update_annotation(annotation_id: int, payload: AnnotationUpdate) -> dict[str, Any]:
     with connect() as db:
-        row = db.execute("SELECT a.*,c.course_id FROM annotation a JOIN message m ON m.message_id=a.message_id JOIN conversation c ON c.conversation_id=m.conversation_id WHERE a.annotation_id=? AND c.owner_id=?", (annotation_id, DEMO_USER_ID)).fetchone()
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT a.*,c.course_id FROM annotation a JOIN message m ON m.message_id=a.message_id JOIN conversation c ON c.conversation_id=m.conversation_id WHERE a.annotation_id=? AND c.owner_id=? AND a.author_id=c.owner_id", (annotation_id, DEMO_USER_ID)).fetchone()
         if not row:
             raise HTTPException(404, "批注不存在")
         if payload.is_resolved is not None and row["annotation_type"] not in TODO_TYPES:
@@ -1161,7 +1338,8 @@ def resolve_annotation(annotation_id: int) -> dict[str, Any]:
 @app.delete("/api/annotations/{annotation_id}")
 def delete_annotation(annotation_id: int) -> dict[str, Any]:
     with connect() as db:
-        row = db.execute("SELECT a.* FROM annotation a JOIN message m ON m.message_id=a.message_id JOIN conversation c ON c.conversation_id=m.conversation_id WHERE a.annotation_id=? AND c.owner_id=?", (annotation_id, DEMO_USER_ID)).fetchone()
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT a.* FROM annotation a JOIN message m ON m.message_id=a.message_id JOIN conversation c ON c.conversation_id=m.conversation_id WHERE a.annotation_id=? AND c.owner_id=? AND a.author_id=c.owner_id", (annotation_id, DEMO_USER_ID)).fetchone()
         if not row:
             raise HTTPException(404, "批注不存在")
         db.execute("DELETE FROM annotation WHERE annotation_id=?", (annotation_id,))
@@ -1176,11 +1354,11 @@ def knowledge_point_notes(point_id: int, limit: int = Query(20, ge=1, le=100), o
         SELECT 'message' AS source,a.annotation_id AS id,a.content,a.created_at,a.updated_at,
                a.is_resolved,a.annotation_type,m.message_id,m.seq_no,m.content AS message_content,
                c.conversation_id,c.title
-        FROM annotation_point ap
+        FROM effective_annotation_point ap
         JOIN annotation a ON a.annotation_id=ap.annotation_id
         JOIN message m ON m.message_id=a.message_id
         JOIN conversation c ON c.conversation_id=m.conversation_id
-        WHERE ap.point_id=? AND c.owner_id=?"""
+        WHERE ap.point_id=? AND c.owner_id=? AND a.author_id=c.owner_id"""
     point_sql = """
         SELECT 'point' AS source,pn.point_note_id AS id,pn.content,pn.created_at,pn.updated_at,
                NULL AS is_resolved,NULL AS annotation_type,NULL AS message_id,NULL AS seq_no,
@@ -1373,7 +1551,11 @@ def create_review(payload: ReviewInput) -> dict[str, Any]:
         message = db.execute("SELECT m.content FROM message m JOIN conversation c ON c.conversation_id=m.conversation_id WHERE m.message_id=? AND c.owner_id=?", (payload.message_id, DEMO_USER_ID)).fetchone()
         if not message:
             raise HTTPException(403, "无权创建此复习卡")
-        db.execute("INSERT INTO review_card(message_id,owner_id,question,answer,due_at) VALUES(?,?,?,?,datetime('now')) ON CONFLICT(owner_id,message_id) DO NOTHING", (payload.message_id, DEMO_USER_ID, payload.question.strip(), payload.answer.strip()))
+        if payload.source_annotation_id is not None and not db.execute("SELECT 1 FROM annotation WHERE annotation_id=? AND message_id=? AND author_id=?", (payload.source_annotation_id, payload.message_id, DEMO_USER_ID)).fetchone():
+            raise HTTPException(400, "来源批注与当前消息不匹配")
+        inserted = db.execute("INSERT INTO review_card(message_id,owner_id,question,answer,due_at) VALUES(?,?,?,?,datetime('now')) ON CONFLICT(owner_id,message_id) DO NOTHING RETURNING review_card_id", (payload.message_id, DEMO_USER_ID, payload.question.strip(), payload.answer.strip())).fetchone()
+        if inserted and payload.source_annotation_id is not None:
+            db.execute("INSERT INTO review_origin(review_card_id,annotation_id) VALUES(?,?)", (inserted[0], payload.source_annotation_id))
         row = db.execute("SELECT * FROM review_card WHERE owner_id=? AND message_id=?", (DEMO_USER_ID, payload.message_id)).fetchone()
         return dict(row)
 
@@ -1406,17 +1588,29 @@ def apply_review(db: sqlite3.Connection, card: sqlite3.Row, grade: str, at: date
     interval, streak, ease = schedule_next(card["interval_days"], card["review_count"], card["ease_factor"], grade)
     due = sql_time(at + timedelta(days=interval))
     db.execute("UPDATE review_card SET review_count=?,interval_days=?,ease_factor=?,lapse_count=lapse_count+?,due_at=?,last_reviewed_at=?,status='ACTIVE' WHERE review_card_id=?", (streak, interval, ease, int(grade == "wrong"), due, sql_time(at), card["review_card_id"]))
-    db.execute("INSERT INTO review_log(review_card_id,reviewed_at,grade,interval_before,interval_after,streak_before,streak_after,due_before,due_after,ease_before,ease_after) VALUES(?,?,?,?,?,?,?,?,?,?,?)", (card["review_card_id"], sql_time(at), grade, card["interval_days"], interval, card["review_count"], streak, card["due_at"], due, card["ease_factor"], ease))
+    log = db.execute("INSERT INTO review_log(review_card_id,reviewed_at,grade,interval_before,interval_after,streak_before,streak_after,due_before,due_after,ease_before,ease_after) VALUES(?,?,?,?,?,?,?,?,?,?,?)", (card["review_card_id"], sql_time(at), grade, card["interval_days"], interval, card["review_count"], streak, card["due_at"], due, card["ease_factor"], ease))
+    db.execute("INSERT INTO review_grade_receipt(review_log_id,lapses_before) VALUES(?,?)",(log.lastrowid,card["lapse_count"]))
     return dict(db.execute("SELECT * FROM review_card WHERE review_card_id=?", (card["review_card_id"],)).fetchone())
 
 
+def owned_card(db, card_id):
+    return db.execute("""SELECT r.* FROM review_card r JOIN message m USING(message_id) JOIN conversation c USING(conversation_id)
+                         WHERE r.review_card_id=? AND r.owner_id=c.owner_id AND c.owner_id=?""", (card_id, DEMO_USER_ID)).fetchone()
+
+
 @app.post("/api/reviews/{review_id}/complete")
-def complete_review(review_id: int, grade: str = Query(..., pattern="^(correct|wrong)$")) -> dict[str, Any]:
+def complete_review(review_id: int, grade: str = Query(..., pattern="^(correct|wrong)$"),
+                    expected_log_id: Annotated[int | None, Query(ge=0)] = None,
+                    expected_due: Annotated[str | None, Query(max_length=64)] = None) -> dict[str, Any]:
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
-        card = db.execute("SELECT * FROM review_card WHERE review_card_id=? AND owner_id=?", (review_id, DEMO_USER_ID)).fetchone()
+        card = owned_card(db, review_id)
         if not card:
             raise HTTPException(404, "复习卡不存在")
+        if expected_log_id is not None:
+            latest = db.execute("SELECT COALESCE(MAX(review_log_id),0) FROM review_log WHERE review_card_id=?", (review_id,)).fetchone()[0]
+            if expected_log_id != latest or (expected_due is not None and expected_due != card["due_at"]) or card["status"] != "ACTIVE":
+                raise HTTPException(409, "这张卡的复习记录或计划已有更新，队列已重新载入")
         if card["status"] != "ACTIVE":
             raise HTTPException(400, "该卡片已暂停或完成，请先恢复卡片")
         return apply_review(db, card, grade, datetime.now(timezone.utc))
@@ -1426,22 +1620,45 @@ def complete_review(review_id: int, grade: str = Query(..., pattern="^(correct|w
 def review_history(review_card_id: int | None = None, limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0)) -> dict[str, Any]:
     with connect() as db:
         args: list[Any] = [DEMO_USER_ID]
-        where = "r.owner_id=?"
+        where = "r.owner_id=? AND c.owner_id=r.owner_id"
         if review_card_id is not None:
-            if not db.execute("SELECT 1 FROM review_card WHERE review_card_id=? AND owner_id=?", (review_card_id, DEMO_USER_ID)).fetchone():
+            if not owned_card(db, review_card_id):
                 raise HTTPException(404, "复习卡不存在或无权访问")
             where += " AND r.review_card_id=?"
             args.append(review_card_id)
         joins = "FROM review_log l JOIN review_card r ON r.review_card_id=l.review_card_id JOIN message m ON m.message_id=r.message_id JOIN conversation c ON c.conversation_id=m.conversation_id"
         total = db.execute(f"SELECT COUNT(*) {joins} WHERE {where}", args).fetchone()[0]
-        items = [dict(row) for row in db.execute(f"SELECT l.*,r.question,c.conversation_id,c.title {joins} WHERE {where} ORDER BY l.reviewed_at DESC,l.review_log_id DESC LIMIT ? OFFSET ?", (*args, limit, offset))]
+        items = [dict(row) for row in db.execute(f"""SELECT l.*,r.question,c.conversation_id,c.title,
+            (SELECT ticket FROM review_grade_receipt p WHERE p.review_log_id=l.review_log_id) grade_ticket,
+            NOT EXISTS(SELECT 1 FROM review_log n WHERE n.review_card_id=r.review_card_id AND n.review_log_id>l.review_log_id) latest,
+            (SELECT count(*) FROM review_grade_change g WHERE g.review_log_id=l.review_log_id) corrections
+            {joins} WHERE {where} ORDER BY l.reviewed_at DESC,l.review_log_id DESC LIMIT ? OFFSET ?""", (*args, limit, offset))]
         return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
 @app.get("/api/reviews/due")
 def due_reviews() -> list[dict[str, Any]]:
     with connect() as db:
-        return [dict(row) for row in db.execute("SELECT r.*,c.title,co.course_name FROM review_card r JOIN message m ON m.message_id=r.message_id JOIN conversation c ON c.conversation_id=m.conversation_id JOIN course co ON co.course_id=c.course_id WHERE r.owner_id=? AND r.status='ACTIVE' AND r.due_at<=CURRENT_TIMESTAMP ORDER BY r.due_at", (DEMO_USER_ID,))]
+        return [dict(row) for row in db.execute("SELECT r.*,c.title,co.course_name "+DUE_CARDS+" ORDER BY r.due_at,r.review_card_id", (DEMO_USER_ID,))]
+
+
+DUE_CARDS = """ FROM review_card r JOIN message m USING(message_id) JOIN conversation c USING(conversation_id)
+    JOIN course co USING(course_id) WHERE r.owner_id=? AND c.owner_id=r.owner_id AND r.status='ACTIVE' AND r.due_at<=CURRENT_TIMESTAMP """
+
+
+@app.get("/api/reviews/queue")
+def review_queue(course_id: int | None = None, offset: int = Query(0, ge=0), limit: int = Query(10, ge=1, le=50)):
+    scope, args = DUE_CARDS, [DEMO_USER_ID]
+    if course_id is not None:
+        scope += " AND c.course_id=?"; args.append(course_id)
+    with connect() as db:
+        total = db.execute("SELECT COUNT(*)"+scope,args).fetchone()[0]
+        offset = min(offset, ((max(1,total)-1)//limit)*limit)
+        rows = db.execute("""SELECT r.review_card_id,r.message_id,r.question,r.answer,r.due_at,r.review_count,
+                c.conversation_id,c.title,co.course_name,COALESCE((SELECT MAX(l.review_log_id) FROM review_log l
+                WHERE l.review_card_id=r.review_card_id),0) last_log_id"""+scope+
+                " ORDER BY r.due_at,r.review_card_id LIMIT ? OFFSET ?",(*args,limit,offset))
+        return {"items":[dict(row) for row in rows],"total":total,"offset":offset,"limit":limit}
 
 
 @app.get("/api/stats")
@@ -1449,26 +1666,8 @@ def stats() -> dict[str, Any]:
     with connect() as db:
         course = [dict(row) for row in db.execute("SELECT co.course_name,COUNT(DISTINCT c.conversation_id) conversations,COUNT(m.message_id) messages FROM course co LEFT JOIN conversation c ON c.course_id=co.course_id AND c.owner_id=? LEFT JOIN message m ON m.conversation_id=c.conversation_id GROUP BY co.course_id ORDER BY conversations DESC", (DEMO_USER_ID,))]
         source = [dict(row) for row in db.execute("SELECT s.platform_name,COUNT(c.conversation_id) conversations FROM conversation_source s LEFT JOIN conversation c ON c.source_id=s.source_id AND c.owner_id=? GROUP BY s.source_id ORDER BY conversations DESC", (DEMO_USER_ID,))]
-        points = [dict(row) for row in db.execute("SELECT kp.point_name,COUNT(DISTINCT c.conversation_id) conversations FROM knowledge_point kp LEFT JOIN conversation_point cp ON cp.point_id=kp.point_id LEFT JOIN conversation c ON c.conversation_id=cp.conversation_id AND c.owner_id=? GROUP BY kp.point_name ORDER BY conversations DESC,kp.point_name", (DEMO_USER_ID,))]
-        gaps = [dict(row) for row in db.execute("""
-            SELECT kp.point_id,kp.point_name,
-                   COUNT(DISTINCT cp.conversation_id) conversations,
-                   COUNT(DISTINCT CASE WHEN a.is_resolved=0 THEN a.annotation_id END) unresolved_count,
-                   COUNT(DISTINCT CASE WHEN r.status='ACTIVE' AND r.due_at<=CURRENT_TIMESTAMP THEN r.review_card_id END) overdue_count,
-                   COUNT(DISTINCT CASE WHEN rl.grade='wrong' THEN rl.review_log_id END) wrong_count,
-                   (COUNT(DISTINCT CASE WHEN a.is_resolved=0 THEN a.annotation_id END) * 3
-                    + COUNT(DISTINCT CASE WHEN r.status='ACTIVE' AND r.due_at<=CURRENT_TIMESTAMP THEN r.review_card_id END) * 2
-                    + COUNT(DISTINCT CASE WHEN rl.grade='wrong' THEN rl.review_log_id END) * 2) priority
-            FROM knowledge_point kp
-            LEFT JOIN conversation_point cp ON cp.point_id=kp.point_id AND cp.status IN ('PROPOSED','CONFIRMED')
-            LEFT JOIN conversation c ON c.conversation_id=cp.conversation_id AND c.owner_id=?
-            LEFT JOIN message m ON m.conversation_id=c.conversation_id
-            LEFT JOIN annotation a ON a.message_id=m.message_id
-            LEFT JOIN review_card r ON r.message_id=m.message_id AND r.owner_id=?
-            LEFT JOIN review_log rl ON rl.review_card_id=r.review_card_id
-            GROUP BY kp.point_id ORDER BY priority DESC, kp.point_name
-        """, (DEMO_USER_ID, DEMO_USER_ID))]
-        reviews = dict(db.execute("SELECT COUNT(*) total,COALESCE(SUM(l.grade='correct'),0) correct,COALESCE(SUM(l.grade='wrong'),0) wrong FROM review_log l JOIN review_card r ON r.review_card_id=l.review_card_id WHERE r.owner_id=?", (DEMO_USER_ID,)).fetchone())
+        points, gaps = knowledge.point_statistics(db, DEMO_USER_ID)
+        reviews = dict(db.execute("SELECT COUNT(*) total,COALESCE(SUM(l.grade='correct'),0) correct,COALESCE(SUM(l.grade='wrong'),0) wrong FROM review_log l JOIN review_card r ON r.review_card_id=l.review_card_id JOIN message m USING(message_id) JOIN conversation c USING(conversation_id) WHERE r.owner_id=? AND c.owner_id=r.owner_id", (DEMO_USER_ID,)).fetchone())
         return {"course": course, "source": source, "points": points, "reviews": reviews, "gaps": gaps}
 
 
@@ -1535,6 +1734,11 @@ import classify
 app.include_router(classify.create_router(sys.modules[__name__]))
 
 
+for feature in (knowledge, import_history, study_share, learning_lab, rehearsal, study_packet, quick_find, study_calendar, review_grades):
+    app.include_router(feature.create_router(sys.modules[__name__]))
+app.include_router(db_lab.create_router(sys.modules[__name__]))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     actions = parser.add_mutually_exclusive_group()
@@ -1542,7 +1746,7 @@ if __name__ == "__main__":
     actions.add_argument("--import-local", action="store_true")
     actions.add_argument("--restore-bundled", action="store_true", help="从附带的最终 JSONL 恢复全部会话和标注")
     actions.add_argument("--demo", action="store_true", help="恢复附带会话，并加上一学期的模拟学习记录（批注、复习卡、复习历史）")
-    actions.add_argument("--import-file", metavar="PATH", help="导入单个会话文件，例如 ChatGPT 导出的 conversations.json")
+    actions.add_argument("--import-file", metavar="PATH", help="导入会话文件，例如 ChatGPT 导出的 ZIP 或 conversations.json")
     parser.add_argument("--platform", default="ChatGPT", choices=sorted(PLATFORMS), help="--import-file 的来源平台")
     args = parser.parse_args()
     try:

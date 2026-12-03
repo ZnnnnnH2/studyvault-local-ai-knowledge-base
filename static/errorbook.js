@@ -66,7 +66,7 @@
     const empty = filters.status === 'mastered' ? '还没有攻克的错题。' : '这里空着——要么真都懂了，要么还没在对话里标过疑问。读对话时遇到没懂的、发现 AI 说错的，在那条消息下记一笔就会出现在这里。';
     $('#eb-groups').innerHTML = data.groups.length ? data.groups.map(g => groupHtml(g, top)).join('') : `<div class="empty-state">${empty}</div>`;
     $('#eb-groups').setAttribute('aria-busy', 'false');
-    $$('#eb-groups .eb-source').forEach(button => button.onclick = run(async () => { await switchView('library'); await openConversation(button.dataset.cid, button.dataset.mid); }));
+    $$('#eb-groups .eb-source').forEach(button => button.onclick = run(() => openLibraryMessage(button.dataset.cid, button.dataset.mid)));
     $$('#eb-groups .eb-review').forEach(button => button.onclick = run(() => switchView('review')));
     $$('#eb-groups .eb-resolve').forEach(button => button.onclick = run(async () => {
       button.disabled = true;

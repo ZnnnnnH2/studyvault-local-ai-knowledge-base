@@ -1,0 +1,82 @@
+[
+  {
+    "id": "studyvault-classroom-where-having-v1",
+    "title": "课堂合成示例 · WHERE 与 HAVING 同题对比",
+    "create_time": 1795824000,
+    "current_node": "a",
+    "mapping": {
+      "root": {
+        "id": "root",
+        "parent": null,
+        "children": [
+          "question"
+        ],
+        "message": null
+      },
+      "question": {
+        "id": "question",
+        "parent": "root",
+        "children": [
+          "a",
+          "b"
+        ],
+        "message": {
+          "id": "question",
+          "author": {
+            "role": "user"
+          },
+          "create_time": 1795824000,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "WHERE 与 HAVING 如何筛选数据？统计每个部门的工资总额并筛出总额大于十万元的部门，应把条件写在哪里？"
+            ]
+          },
+          "metadata": {}
+        }
+      },
+      "a": {
+        "id": "a",
+        "parent": "question",
+        "children": [],
+        "message": {
+          "id": "a",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1795824010,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "HAVING 在分组之后判断聚合结果，WHERE 在分组之前过滤行。此题应使用 GROUP BY dept_id HAVING SUM(salary) > 100000。"
+            ]
+          },
+          "metadata": {
+            "model_slug": "教学模型甲"
+          }
+        }
+      },
+      "b": {
+        "id": "b",
+        "parent": "question",
+        "children": [],
+        "message": {
+          "id": "b",
+          "author": {
+            "role": "assistant"
+          },
+          "create_time": 1795824011,
+          "content": {
+            "content_type": "text",
+            "parts": [
+              "总额条件应当放在 WHERE SUM(salary) > 100000 中，然后再按部门执行 GROUP BY。"
+            ]
+          },
+          "metadata": {
+            "model_slug": "教学模型乙"
+          }
+        }
+      }
+    }
+  }
+]

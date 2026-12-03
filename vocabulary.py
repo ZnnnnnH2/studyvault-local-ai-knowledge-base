@@ -20,6 +20,7 @@ so they never prompt or fail on a near-duplicate.
 from __future__ import annotations
 
 import difflib
+from collections import Counter
 import json
 import re
 import sqlite3
@@ -66,20 +67,30 @@ def term_relation(query: str, candidate: str) -> tuple[str, float] | None:
     treatment.  ``contains`` covers a short query such as "外" while the user is
     still typing; it is a suggestion, not a duplicate warning.
     """
-    left, right = normalize_term(query), normalize_term(candidate)
+    left = normalize_term(query)
+    return _normalized_relation(left,normalize_term(candidate),Counter(left))
+
+
+def _normalized_relation(left, right, letter_counts):
     if not left or not right:
         return None
     if left == right:
         return "exact", 1.0
     shorter, longer = (left, right) if len(left) <= len(right) else (right, left)
-    if len(shorter) >= 2 and shorter in longer:
-        return "similar", 0.95 if shorter == left else 0.9
-    ratio = difflib.SequenceMatcher(None, left, right).ratio()
-    if ratio >= SIMILARITY_THRESHOLD:
-        return "similar", ratio
-    if left in right or right in left:
-        return "contains", min(len(left), len(right)) / max(len(left), len(right))
-    return None
+    if shorter in longer:
+        if len(shorter)>=2:
+            return "similar", 0.95 if shorter == left else 0.9
+        return "contains",len(shorter)/len(longer)
+    # The matcher's score is 2*matched/(len(left)+len(right)). Length and
+    # character multiplicity bound the best possible score before matching.
+    minimum=SIMILARITY_THRESHOLD*(len(left)+len(right))/2
+    if len(shorter)<minimum:
+        return None
+    overlap=sum(min(n,right.count(ch)) for ch,n in letter_counts.items())
+    if overlap<minimum:
+        return None
+    ratio=difflib.SequenceMatcher(None,left,right).ratio()
+    return ("similar",ratio) if ratio>=SIMILARITY_THRESHOLD else None
 
 
 def _term_name(kind: str, row: dict[str, Any]) -> str:
@@ -111,7 +122,9 @@ def _name_conflict(kind: str, term: str, existing: dict[str, Any]) -> dict[str, 
 
 def _tag_rows(db: sqlite3.Connection, owner_id: int) -> list[dict[str, Any]]:
     rows = [dict(row) for row in db.execute(
-        """SELECT t.tag_id,t.tag_name,COUNT(DISTINCT c.conversation_id) conversation_count
+        """SELECT t.tag_id,t.tag_name,COUNT(DISTINCT c.conversation_id) conversation_count,
+                  COUNT(DISTINCT CASE WHEN c.conversation_id NOT IN (SELECT conversation_id FROM archived_conversation)
+                        THEN c.conversation_id END) library_count
            FROM tag t
            LEFT JOIN conversation_tag ct ON ct.tag_id=t.tag_id
            LEFT JOIN conversation c ON c.conversation_id=ct.conversation_id AND c.owner_id=?
@@ -133,16 +146,18 @@ def _point_rows(db: sqlite3.Connection, owner_id: int, course_id: int | None = N
     rows = [dict(row) for row in db.execute(
         f"""SELECT kp.point_id,kp.course_id,kp.point_name,kp.parent_id,co.course_name,
                    COUNT(DISTINCT c.conversation_id) conversation_count,
-                   (SELECT COUNT(*) FROM annotation_point ap2
+                   COUNT(DISTINCT CASE WHEN c.conversation_id NOT IN (SELECT conversation_id FROM archived_conversation)
+                         THEN c.conversation_id END) library_count,
+                   (SELECT COUNT(*) FROM effective_annotation_point ap2
                     JOIN annotation a2 ON a2.annotation_id=ap2.annotation_id
                     JOIN message m2 ON m2.message_id=a2.message_id
                     JOIN conversation c2 ON c2.conversation_id=m2.conversation_id
-                    WHERE ap2.point_id=kp.point_id AND c2.owner_id=?) annotation_count,
+                    WHERE ap2.point_id=kp.point_id AND c2.owner_id=? AND a2.author_id=c2.owner_id) annotation_count,
                    (SELECT COUNT(*) FROM point_note pn2
                     WHERE pn2.point_id=kp.point_id AND pn2.author_id=?) point_note_count
             FROM knowledge_point kp
             JOIN course co ON co.course_id=kp.course_id
-            LEFT JOIN conversation_point cp ON cp.point_id=kp.point_id
+            LEFT JOIN point_conversation_evidence cp ON cp.point_id=kp.point_id
             LEFT JOIN conversation c ON c.conversation_id=cp.conversation_id AND c.owner_id=?
             WHERE 1=1 {condition}
             GROUP BY kp.point_id
@@ -155,19 +170,21 @@ def _point_rows(db: sqlite3.Connection, owner_id: int, course_id: int | None = N
         alias_args.append(course_id)
     for row in db.execute(alias_sql + " ORDER BY alias_name", alias_args):
         aliases.setdefault(int(row["point_id"]), []).append(row["alias_name"])
+    courses_by_name: dict[str, set[int]] = {}
+    for point_name, point_course_id in db.execute("SELECT point_name,course_id FROM knowledge_point"):
+        courses_by_name.setdefault(normalize_term(point_name), set()).add(point_course_id)
     for row in rows:
         row["aliases"] = aliases.get(int(row["point_id"]), [])
+        row["conflicting_courses"] = len(courses_by_name[normalize_term(row["point_name"])]) - 1
         row["note_count"] = int(row["annotation_count"]) + int(row["point_note_count"])
     return rows
 
 
-def _best_relation(query: str, row: dict[str, Any], kind: str, aliases: list[str]) -> tuple[dict[str, Any] | None, float]:
-    if not normalize_term(query):
-        return {"relation": "all", "matched_alias": None}, 0.0
-    best: tuple[str, float] | None = term_relation(query, _term_name(kind, row))
+def _best_relation(query, letter_counts, row, kind, aliases) -> tuple[dict[str, Any] | None, float]:
+    best=_normalized_relation(query,normalize_term(_term_name(kind,row)),letter_counts)
     matched_alias = None
     for alias in aliases:
-        relation = term_relation(query, alias)
+        relation = _normalized_relation(query,normalize_term(alias),letter_counts)
         if relation and (best is None or _RELATION_RANK[relation[0]] < _RELATION_RANK[best[0]]
                          or (_RELATION_RANK[relation[0]] == _RELATION_RANK[best[0]] and relation[1] > best[1])):
             best, matched_alias = relation, alias
@@ -176,34 +193,36 @@ def _best_relation(query: str, row: dict[str, Any], kind: str, aliases: list[str
     return {"relation": best[0], "matched_alias": matched_alias}, best[1]
 
 
-def suggest_tags(db: sqlite3.Connection, owner_id: int, query: str = "", limit: int = 20) -> dict[str, Any]:
-    rows = _tag_rows(db, owner_id)
+def _suggest(rows, kind, query, limit, offset, exclude_id):
+    left=normalize_term(query)
+    if not left:
+        available=[row for row in rows if row[kind+"_id"]!=exclude_id]
+        available.sort(key=lambda row:(-row["conversation_count"],row[kind+"_name"],row.get("course_name",""),row[kind+"_id"]))
+        items=[{**row,"relation":"all","matched_alias":None} for row in available[offset:offset+limit]]
+        return {"items":items,"total":len(available),"query":query,"offset":offset}
+    letter_counts=Counter(left)
     matches: list[tuple[int, float, dict[str, Any]]] = []
     for row in rows:
-        relation = _best_relation(query, row, "tag", row["aliases"])
+        if row[kind+"_id"]==exclude_id:
+            continue
+        relation = _best_relation(left,letter_counts,row,kind,row["aliases"])
         if relation[0] is None:
             continue
         item = dict(row)
         item.update(relation[0])
         matches.append((_RELATION_RANK[item["relation"]], -relation[1], item))
-    matches.sort(key=lambda item: (item[0], item[1], -item[2]["conversation_count"], item[2]["tag_name"]))
-    items = [item[2] for item in matches]
-    return {"items": items[:limit], "total": len(items), "query": query}
+    matches.sort(key=lambda item: (item[0], item[1], -item[2]["conversation_count"],
+                                   item[2][kind+"_name"],item[2].get("course_name",""),item[2][kind+"_id"]))
+    return {"items":[match[2] for match in matches[offset:offset+limit]],"total":len(matches),"query":query,"offset":offset}
 
 
-def suggest_points(db: sqlite3.Connection, owner_id: int, query: str = "", course_id: int | None = None, limit: int = 20) -> dict[str, Any]:
-    rows = _point_rows(db, owner_id, course_id)
-    matches: list[tuple[int, float, dict[str, Any]]] = []
-    for row in rows:
-        relation = _best_relation(query, row, "point", row["aliases"])
-        if relation[0] is None:
-            continue
-        item = dict(row)
-        item.update(relation[0])
-        matches.append((_RELATION_RANK[item["relation"]], -relation[1], item))
-    matches.sort(key=lambda item: (item[0], item[1], -item[2]["conversation_count"], item[2]["point_name"]))
-    items = [item[2] for item in matches]
-    return {"items": items[:limit], "total": len(items), "query": query}
+def suggest_tags(db: sqlite3.Connection, owner_id: int, query: str = "", limit: int = 20, offset=0, exclude_id=None) -> dict[str, Any]:
+    return _suggest(_tag_rows(db,owner_id),"tag",query,limit,offset,exclude_id)
+
+
+def suggest_points(db: sqlite3.Connection, owner_id: int, query: str = "", course_id: int | None = None, limit: int = 20,
+                   offset=0, exclude_id=None) -> dict[str, Any]:
+    return _suggest(_point_rows(db,owner_id,course_id),"point",query,limit,offset,exclude_id)
 
 
 def find_tag(db: sqlite3.Connection, owner_id: int, name: str) -> dict[str, Any] | None:
@@ -373,6 +392,9 @@ def merge_tags(db: sqlite3.Connection, owner_id: int, target_id: int, source_id:
     db.execute("INSERT INTO tag_alias(owner_id,alias_name,tag_id) VALUES(?,?,?) "
                "ON CONFLICT(owner_id,alias_name) DO UPDATE SET tag_id=excluded.tag_id",
                (owner_id, source["tag_name"], target_id))
+    db.execute("""UPDATE saved_library_search SET tag_id=?,tag_label=?,version=version+1,
+                  updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE owner_id=? AND tag_id=?""",
+               (target_id,target["tag_name"],owner_id,source_id))
     db.execute("DELETE FROM tag WHERE tag_id=?", (source_id,))
     row = next((item for item in _tag_rows(db, owner_id) if int(item["tag_id"]) == int(target_id)), None)
     return {"merged": True, "target": row, "source_tag_id": source_id, "source_tag_name": source["tag_name"], "moved_links": moved}
@@ -428,10 +450,14 @@ def merge_points(db: sqlite3.Connection, owner_id: int, target_id: int, source_i
                (target_id, source_id))
     db.execute("DELETE FROM annotation_point WHERE point_id=?", (source_id,))
     moved_notes = db.execute("UPDATE point_note SET point_id=? WHERE point_id=?", (target_id, source_id)).rowcount
+    db.execute("UPDATE OR IGNORE exam_source_question SET point_id=? WHERE point_id=?", (target_id, source_id))
     db.execute("UPDATE knowledge_point_alias SET point_id=? WHERE point_id=?", (target_id, source_id))
     db.execute("INSERT INTO knowledge_point_alias(course_id,alias_name,point_id) VALUES(?,?,?) "
                "ON CONFLICT(course_id,alias_name) DO UPDATE SET point_id=excluded.point_id",
                (target["course_id"], source["point_name"], target_id))
+    db.execute("""UPDATE saved_library_search SET point_id=?,point_label=?,version=version+1,
+                  updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE point_id=?""",
+               (target_id,target["point_name"],source_id))
     db.execute("DELETE FROM knowledge_point WHERE point_id=?", (source_id,))
     row = next((item for item in _point_rows(db, owner_id, int(target["course_id"])) if int(item["point_id"]) == int(target_id)), None)
     return {"merged": True, "target": row, "source_point_id": source_id, "source_point_name": source["point_name"],
@@ -486,14 +512,23 @@ def create_router(backend: Any) -> APIRouter:
              json.dumps(after, ensure_ascii=False)))
 
     @router.get("/api/tags")
-    def list_tags(q: str = "", query: str | None = None, limit: int = Query(20, ge=1, le=200)):
+    def list_tags(q: str = "", query: str | None = None, limit: int = Query(20, ge=1, le=200),
+                  offset: int=Query(0,ge=0),exclude_id: int|None=None):
         with backend.connect() as db:
-            return suggest_tags(db, backend.DEMO_USER_ID, query if query else q, limit)
+            return suggest_tags(db, backend.DEMO_USER_ID, query if query else q, limit,offset,exclude_id)
 
     @router.get("/api/tags/suggest")
     def list_tag_suggestions(q: str = "", query: str | None = None, limit: int = Query(20, ge=1, le=200)):
         with backend.connect() as db:
             return suggest_tags(db, backend.DEMO_USER_ID, query if query else q, limit)
+
+    @router.get("/api/tags/{tag_id}")
+    def tag_name(tag_id: int):
+        with backend.connect() as db:
+            row=db.execute("SELECT tag_id,tag_name FROM tag WHERE owner_id=? AND tag_id=?",(backend.DEMO_USER_ID,tag_id)).fetchone()
+            if not row:
+                raise HTTPException(404,"标签已移除或不属于当前用户")
+            return dict(row)
 
     @router.post("/api/tags")
     def create_tag(payload: TagCreate):
@@ -537,11 +572,11 @@ def create_router(backend: Any) -> APIRouter:
 
     @router.get("/api/knowledge-points/suggest")
     def list_point_suggestions(q: str = "", query: str | None = None, course_id: int | None = None,
-                               limit: int = Query(20, ge=1, le=200)):
+                               limit: int = Query(20, ge=1, le=200),offset: int=Query(0,ge=0),exclude_id: int|None=None):
         with backend.connect() as db:
             if course_id is not None and not db.execute("SELECT 1 FROM course WHERE course_id=?", (course_id,)).fetchone():
                 raise HTTPException(404, "课程不存在")
-            return suggest_points(db, backend.DEMO_USER_ID, query if query else q, course_id, limit)
+            return suggest_points(db, backend.DEMO_USER_ID, query if query else q, course_id, limit,offset,exclude_id)
 
     @router.post("/api/knowledge-points")
     def create_point(payload: PointCreate):

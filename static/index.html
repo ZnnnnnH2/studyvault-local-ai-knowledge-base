@@ -4,35 +4,69 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>StudyVault · AI 对话错题本</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v=9b9476de5aae">
+  <link rel="stylesheet" href="/static/knowledge.css">
+  <link rel="stylesheet" href="/static/import_history.css">
+  <link rel="stylesheet" href="/static/study_share.css">
+  <link rel="stylesheet" href="/static/learning_lab.css">
   <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
 </head>
 <body>
+<a class="skip-content" href="#main-content">跳至当前页面</a>
 <header class="topbar">
   <div class="topbar-inner">
     <a class="wordmark" href="/"><span class="mark">S</span><span>StudyVault</span></a>
     <nav class="topnav" aria-label="主导航">
-      <button class="nav active" data-view="mistakes">错题本</button>
-      <button class="nav" data-view="library">会话库</button>
-      <button class="nav" data-view="review">复习</button>
-      <button class="nav" data-view="overview">总览</button>
-      <button class="nav" data-view="stats">统计</button>
-      <button class="nav" data-view="vocab">词库</button>
-      <button class="nav" data-view="ask">问答</button>
-      <button class="nav" data-view="data">导入</button>
+      <button type="button" class="nav" data-view="overview">总览</button>
+      <button type="button" class="nav" data-view="library">会话库</button>
+      <details class="nav-group" name="main-navigation">
+        <summary class="nav-toggle active" aria-controls="nav-study">复习备考</summary>
+        <div id="nav-study" class="nav-panel">
+          <button type="button" class="nav active" data-view="mistakes" aria-current="page">错题本</button>
+          <button type="button" class="nav" data-view="review">复习</button>
+          <button type="button" class="nav" data-view="prep">备考</button>
+        </div>
+      </details>
+      <details class="nav-group" name="main-navigation">
+        <summary class="nav-toggle" aria-controls="nav-knowledge">知识管理</summary>
+        <div id="nav-knowledge" class="nav-panel">
+          <button type="button" class="nav" data-view="knowledge">知识整理</button>
+          <button type="button" class="nav" data-view="vocab">词库</button>
+          <button type="button" class="nav" data-view="group">小组库</button>
+        </div>
+      </details>
+      <details class="nav-group" name="main-navigation">
+        <summary class="nav-toggle" aria-controls="nav-analysis">问答与统计</summary>
+        <div id="nav-analysis" class="nav-panel">
+          <button type="button" class="nav" data-view="ask">问答</button>
+          <button type="button" class="nav" data-view="compare">答案对比</button>
+          <button type="button" class="nav" data-view="stats">统计</button>
+        </div>
+      </details>
+      <details class="nav-group" name="main-navigation">
+        <summary class="nav-toggle" aria-controls="nav-data">资料管理</summary>
+        <div id="nav-data" class="nav-panel">
+          <button type="button" class="nav" data-view="data">导入</button>
+          <button type="button" id="scan">扫描本机</button>
+          <a href="/api/export/conversations.json">导出当前库</a>
+        </div>
+      </details>
     </nav>
     <div class="topbar-actions">
-      <button id="scan" class="ghost-link">扫描本机</button>
-      <a class="ghost-link" href="/api/export/conversations.json">导出当前库</a>
+      <button id="nav-finder" class="small-button" aria-haspopup="dialog" aria-controls="feature-finder">快速查找 <kbd>Ctrl K</kbd></button>
     </div>
   </div>
 </header>
-<main class="content">
+<main class="content" id="main-content" tabindex="-1">
   <p id="app-status" class="app-status" role="alert"></p>
   <div class="view-head"><h1 id="page-title">错题本</h1></div>
 
   <section id="overview" class="view hidden">
     <div id="cards" class="stat-strip"></div>
+    <article id="overview-todos" class="panel hidden"><div class="panel-head"><h2 tabindex="-1">待处理批注</h2><button id="overview-close-todos" class="text-button">收起</button></div><div id="overview-todo-items" class="recent"></div>
+      <div class="pagination"><button id="overview-todo-prev" class="small-button">上一页</button><span id="overview-todo-count" aria-live="polite"></span><button id="overview-todo-next" class="small-button">下一页</button></div></article>
+    <div class="section-row"><h2>接下来的备考任务</h2><button class="text-button" data-view="prep">查看计划 →</button></div>
+    <div id="overview-exams" class="recent"></div>
     <div class="section-row"><h2>最近学习会话</h2><button class="text-button" data-view="library">去会话库 →</button></div>
     <div id="recent" class="recent"></div>
     <div class="section-row"><h2>最近读过</h2></div>
@@ -60,20 +94,28 @@
   </section>
 
   <section id="library" class="view hidden">
-    <div class="toolbar">
+    <div class="toolbar library-controls">
       <div class="search"><span>⌕</span><input id="query" maxlength="2000" aria-label="搜索会话" placeholder="搜标题或正文…"></div>
+      <select id="search-mode" aria-label="搜索方式"><option value="keyword">关键词</option><option value="hybrid">中文混合检索</option></select>
+      <button class="button" id="search-button">检索</button>
+      <button type="button" class="small-button" id="filter-toggle" aria-expanded="true" aria-controls="library-filters">筛选条件</button>
+    </div>
+    <div class="toolbar" id="library-filters">
       <select id="course-filter" aria-label="课程筛选"><option value="">全部课程</option></select>
       <select id="source-filter" aria-label="来源筛选"><option value="">全部来源</option></select>
       <select id="point-filter" aria-label="知识点筛选"><option value="">全部知识点</option></select>
+      <input type="hidden" id="tag-filter"><button type="button" id="choose-library-tag" class="small-button" aria-haspopup="dialog" aria-label="标签筛选：全部标签">全部标签</button>
       <select id="annotation-filter" aria-label="批注筛选"><option value="">批注不限</option><option value="open">有未解决批注</option><option value="resolved">有已解决批注</option></select>
       <select id="review-filter" aria-label="复习筛选"><option value="">复习不限</option><option value="due">有到期复习</option><option value="active">已有复习卡</option><option value="none">尚无复习卡</option></select>
-      <button class="button" id="search-button">检索</button>
     </div>
     <div class="library-sub">
       <label class="favorite-filter"><input type="checkbox" id="favorites-only"> 只看收藏</label>
-      <span class="kbd-hint"><kbd>j</kbd><kbd>k</kbd> move · <kbd>o</kbd> open · <kbd>f</kbd> fav · <kbd>/</kbd> search</span>
+      <button type="button" id="saved-searches-open" class="text-button">保存的检索</button>
+      <button type="button" class="text-button hidden" id="clear-library-filters">清除筛选</button>
+      <span class="kbd-hint"><kbd>j</kbd><kbd>k</kbd> 选择 · <kbd>o</kbd> 阅读 · <kbd>f</kbd> 收藏 · <kbd>/</kbd> 搜索</span>
       <a id="course-export" class="text-button hidden" href="#">导出该课程 Markdown →</a>
     </div>
+    <button type="button" id="close-reader" class="text-button">← 返回会话列表</button>
     <div class="library-layout">
       <div class="list-col"><div id="conversation-list" class="conversation-list" aria-busy="false"></div><div class="pagination" aria-label="会话分页"><button id="previous-page" class="small-button" disabled>上一页</button><span id="page-info" aria-live="polite">加载中…</span><button id="next-page" class="small-button" disabled>下一页</button></div></div>
       <article id="detail" class="detail empty"><div class="empty-state">← 挑一条，右边读全文</div></article>
@@ -81,17 +123,29 @@
   </section>
 
   <section id="review" class="view hidden">
-    <div class="panel"><div class="panel-head"><h2>待复习内容</h2><span class="pill" id="due-count">0 张</span></div><div id="review-list" class="review-list"></div></div>
+    <div class="lab-inline review-modes" aria-label="复习方式"><button type="button" id="scheduled-tab" class="small-button" aria-pressed="true">到期复习</button>
+      <button type="button" id="rehearsal-tab" class="small-button" aria-pressed="false">考前自测</button></div>
+    <div id="rehearsal-pane" class="hidden"></div>
+    <div id="scheduled-pane">
+    <div class="panel"><div class="panel-head"><h2>待复习内容</h2><span class="pill" id="due-count">0 张</span></div>
+      <div class="lab-inline"><label>复习课程 <select id="due-course"><option value="">全部课程</option></select></label>
+        <label>每页 <select id="due-limit"><option>5</option><option selected>10</option><option>20</option><option>50</option></select> 张</label></div>
+      <button class="text-button hidden" id="last-review-grade" type="button">核对刚才的评分</button>
+      <div id="review-list" class="review-list"></div>
+      <div class="pagination hidden" id="due-pager"><button class="small-button" id="due-prev">上一页</button><span id="due-page" aria-live="polite"></span><button class="small-button" id="due-next">下一页</button></div></div>
     <article class="panel review-history-panel"><div class="panel-head"><h2>逐次复习记录</h2></div><div id="review-history"></div><div class="pagination"><button id="history-previous" class="small-button" disabled>历史上一页</button><span id="history-info" aria-live="polite"></span><button id="history-next" class="small-button" disabled>历史下一页</button></div></article>
     <article class="panel card-manager-panel"><div class="panel-head"><h2>复习卡管理</h2><select id="card-status" aria-label="卡片状态"><option value="">全部状态</option><option value="ACTIVE">正常复习</option><option value="SUSPENDED">已暂停</option><option value="COMPLETED">已完成</option></select></div><div id="card-manager"></div><div class="pagination"><button id="cards-previous" class="small-button">卡片上一页</button><span id="cards-info"></span><button id="cards-next" class="small-button">卡片下一页</button></div></article>
+    </div>
   </section>
 
   <section id="data" class="view hidden">
-    <article class="panel"><h2>导入 Agent 聊天记录</h2><p class="muted">网页版：ChatGPT「设置 → 数据控制 → 导出数据」里的 <code>conversations.json</code>，一个文件含全部会话，可逐条勾选。Agent：Codex、Claude Code、Pi、DeepSeek、Gemini CLI 的未压缩 JSON / JSONL。每批最多 20 个文件、总计 100 MB。</p>
-      <form id="import-form" class="data-form"><label id="import-dropzone" class="dropzone">选择或拖入会话文件<input id="import-files" type="file" accept=".json,.jsonl" multiple required></label><label>来源平台<select id="import-platform"><option value="auto">自动识别</option><option>ChatGPT</option><option>Codex</option><option>Claude Code</option><option>Pi</option><option>DeepSeek</option><option>Gemini CLI</option></select></label><button class="button">预览导入</button></form>
+    <article class="panel"><h2>导入 Agent 聊天记录</h2><p class="muted">可直接选择 ChatGPT「设置 → 数据控制 → 导出数据」下载的 ZIP，或选择会话 JSON。ZIP 仅读取 <code>conversations.json</code> 和编号分片，跳过账户资料、网页和附件。Codex、Claude Code、Pi、DeepSeek、Gemini CLI 支持 JSON / JSONL。每批最多 20 个上传文件，上传总量及会话内容解压后总量均为 100 MiB。</p>
+      <form id="import-form" class="data-form"><label id="import-dropzone" class="dropzone">选择或拖入会话文件<input id="import-files" type="file" accept=".json,.jsonl,.zip" multiple required></label><label>来源平台<select id="import-platform"><option value="auto">自动识别</option><option>ChatGPT</option><option>Codex</option><option>Claude Code</option><option>Pi</option><option>DeepSeek</option><option>Gemini CLI</option></select></label><button class="button">预览导入</button></form>
       <div id="import-preview"></div><div id="import-progress" aria-live="polite"></div>
     </article>
-    <article class="panel backup-panel"><h2>完整备份与恢复</h2><p class="muted">完整备份包含原始会话、批注、人工整理、复习进度与日志、收藏和阅读设置。</p><a class="button ghost" href="/api/backup" id="download-backup">下载完整备份</a>
+    <article class="panel" id="import-history"></article>
+    <article class="panel lab-panel"><h2>课堂示例</h2><p>一段合成会话包含同题两个回答、一条纠错批注和一张可追溯来源的复习卡。</p><button type="button" id="load-classroom" class="small-button">载入并查看同题示例</button> <a class="text-button" href="/static/examples/classroom-comparison.json" download>下载原始示例</a></article>
+    <article class="panel backup-panel"><h2>完整备份与恢复</h2><p class="muted">个人库备份含原始会话、批注、卡片、复习计划、小组成员凭据及学习记录，请妥善保管。</p><a class="button ghost" href="/api/backup" id="download-backup">下载完整备份</a>
       <form id="restore-form" class="data-form"><label>选择 SQLite 完整备份（最多 200 MB）<input id="restore-file" type="file" accept=".sqlite3,.sqlite,.db" required></label><button class="small-button">校验并预览</button></form><div id="restore-preview"></div><div id="restore-result" aria-live="polite"></div>
     </article>
     <article class="panel"><h2>历史快照</h2><p class="muted">随仓库附带的固定归档，不含本次运行新加的批注或复习卡。</p>
@@ -124,6 +178,7 @@
         </form>
         <div id="vocab-create-conflict" class="vocab-conflict hidden" role="alert"></div>
         <div id="vocab-list" class="vocab-list" aria-live="polite"></div>
+        <div id="vocab-list-pages" class="pagination" aria-label="词库分页"></div>
       </article>
     </div>
 
@@ -152,6 +207,13 @@
   </section>
 
   <section id="stats" class="view hidden">
+    <div class="lab-inline review-modes" aria-label="统计与数据库"><button id="stats-learning-tab" type="button" class="small-button" aria-pressed="true">学习统计</button>
+      <button id="stats-calendar-tab" type="button" class="small-button" aria-pressed="false">学习日历</button>
+      <button id="stats-db-tab" type="button" class="small-button" aria-pressed="false">数据库实验</button></div>
+    <div id="study-calendar-pane" class="hidden"></div>
+    <div id="db-lab-pane" class="hidden"></div>
+    <div id="stats-learning-pane">
+    <div id="learning-analytics"></div>
     <p id="review-stats" class="review-stats"></p>
     <div class="grid three">
       <article class="panel"><h2>课程覆盖</h2><div id="course-stats"></div></article>
@@ -164,9 +226,16 @@ FROM course co
 LEFT JOIN conversation c ON c.course_id = co.course_id AND c.owner_id = :owner_id
 LEFT JOIN message m ON m.conversation_id = c.conversation_id
 GROUP BY co.course_id;</pre><p class="muted">统计来自当前数据库。顶部可导出当前库；按课程筛选后可导出 Markdown。历史快照保持原始归档内容。</p></article>
+    </div>
   </section>
 
   <section id="ask" class="view hidden">
+    <div class="ss-mode-tabs" role="tablist" aria-label="问答工具">
+      <button type="button" id="ask-material-tab" role="tab" aria-selected="true" aria-controls="grounded-qa" data-ask-mode="material">资料问答</button>
+      <button type="button" id="ask-sql-tab" role="tab" aria-selected="false" aria-controls="ask-sql-panel" data-ask-mode="sql" tabindex="-1">数据查询</button>
+    </div>
+    <section id="grounded-qa" role="tabpanel" aria-labelledby="ask-material-tab"></section>
+    <section id="ask-sql-panel" role="tabpanel" aria-labelledby="ask-sql-tab" hidden>
     <div class="ask-head">
       <p class="t2s-intro">问一句，自动写 SQL 跑一遍。<strong>只会 SELECT</strong>，只读执行，动不了数据。没配 key 就用内置模板兜底。<span class="t2s-mode-line">当前：<span id="t2s-mode">检测中…</span></span></p>
       <form id="t2s-form" class="t2s-form">
@@ -183,18 +252,56 @@ GROUP BY co.course_id;</pre><p class="muted">统计来自当前数据库。顶�
     <div id="t2s-status" class="t2s-status"></div>
     <div id="t2s-sql" class="t2s-sql hidden"></div>
     <div id="t2s-result" class="t2s-result"></div>
+    </section>
   </section>
+  <section id="knowledge" class="view hidden"></section>
+  <section id="prep" class="view hidden"></section>
+  <section id="compare" class="view hidden"></section>
+  <section id="group" class="view hidden"></section>
 </main>
+<dialog id="feature-finder" aria-labelledby="finder-title">
+  <div class="finder-head"><h2 id="finder-title">快速查找</h2><button type="button" id="finder-close" class="text-button">关闭</button></div>
+  <div id="finder-search">
+  <div class="finder-modes" role="group" aria-label="查找范围"><button type="button" id="finder-commands" class="small-button" aria-pressed="true">找功能</button><button type="button" id="finder-records" class="small-button" aria-pressed="false">找学习记录</button></div>
+  <input type="search" id="finder-query" aria-label="按名称或操作查找功能" placeholder="输入功能或操作，例如「周报」「追溯」" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="finder-results" autocomplete="off">
+  <div id="finder-filters" class="finder-filters hidden"><select id="finder-kind" aria-label="记录类型"><option value="all">全部记录</option><option value="conversation">会话标题与摘要</option><option value="message">消息正文</option><option value="annotation">批注</option><option value="card">复习卡</option><option value="material">学习材料</option><option value="point_note">知识点笔记</option></select><label><input type="checkbox" id="finder-archived"> 包含已归档会话</label></div>
+  <div id="finder-results" role="listbox" aria-label="功能入口"></div>
+  <p id="finder-count" class="muted" role="status"></p>
+  <div id="finder-pages" class="finder-filters hidden"><button type="button" id="finder-prev" class="small-button">上一页</button><button type="button" id="finder-next" class="small-button">下一页</button></div>
+  </div>
+  <section id="finder-preview" class="hidden"><button type="button" id="finder-back" class="text-button">← 返回结果</button><h3 id="finder-preview-title"></h3><div id="finder-body"></div><button type="button" id="finder-source" class="small-button hidden">阅读所在消息</button></section>
+</dialog>
 <div id="toast" class="toast" role="status"></div>
 <datalist id="tag-vocabulary"></datalist>
 <script src="/static/vendor/marked/marked.umd.js"></script>
 <script src="/static/vendor/dompurify/purify.min.js"></script>
 <script src="/static/vendor/katex/katex.min.js"></script>
 <script src="/static/render.js"></script>
-<script src="/static/app.js"></script>
+<script src="/static/app.js?v=5a2aa7240320"></script>
+<script src="/static/navigation.js"></script>
+<script src="/static/library_tag_filter.js"></script>
+<script src="/static/saved_searches.js"></script>
+<script src="/static/vocabulary_associations.js"></script>
+<script src="/static/finder.js"></script>
+<script src="/static/import_transfer.js"></script>
 <script src="/static/usability.js"></script>
 <script src="/static/vocabulary.js"></script>
 <script src="/static/text2sql.js"></script>
 <script src="/static/errorbook.js"></script>
+<script src="/static/chapter_review.js"></script>
+<script src="/static/dependency_review.js"></script>
+<script src="/static/folder_lookup.js"></script>
+<script src="/static/knowledge.js"></script>
+<script src="/static/import_history.js"></script>
+<script src="/static/qa_branch.js"></script>
+<script src="/static/share_review.js"></script>
+<script src="/static/share_feed.js"></script>
+<script src="/static/study_share.js"></script>
+<script src="/static/learning_lab.js"></script>
+<script src="/static/rehearsal.js"></script>
+<script src="/static/review_grades.js"></script>
+<script src="/static/db_lab.js"></script>
+<script src="/static/study_calendar.js"></script>
+<script src="/static/study_packet.js"></script>
 </body>
 </html>

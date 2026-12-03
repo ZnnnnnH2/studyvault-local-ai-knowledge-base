@@ -1,0 +1,3873 @@
+{
+  "fixture": "qa_grounding_cases.json",
+  "fixture_sha256": "e1e44e765b42b5a09a8d5c2d45beb41af7ac68b6c3731fb1d9e17c6a6892412c",
+  "scoring": {
+    "all_cited_facts": "Every annotated fact has a surface-form match both on a numbered response line and in the citation to its annotated source. An excerpt response can pass.",
+    "insufficient": "Explicit no-answer mode on a question with no answer in scope. Returning excerpts is counted separately.",
+    "exact_sources": "For each returned citation, the evaluation fetched its saved anchor and verified the exact substring in the selected synthetic source."
+  },
+  "runs": [
+    {
+      "run": "baseline-small",
+      "model": "deepseek-r1:1.5b",
+      "started": "2026-12-02T18:53:26.495099+00:00",
+      "finished": "2026-12-02T18:54:30.596439+00:00",
+      "logic_sha256": "1ea1aa9069c663e94ddf71b82f6c7f08f064148d1c893282cf5885c8d9e20928",
+      "summary": {
+        "dev": {
+          "answerable": 7,
+          "all_cited_facts": 3,
+          "answerable_modes": {
+            "model": 7
+          },
+          "unanswerable": 5,
+          "unanswerable_modes": {
+            "model": 4,
+            "insufficient": 1
+          },
+          "citation_anchors_verified": 14,
+          "latency_median_seconds": 2.561
+        },
+        "holdout": {
+          "answerable": 7,
+          "all_cited_facts": 1,
+          "answerable_modes": {
+            "model": 7
+          },
+          "unanswerable": 5,
+          "unanswerable_modes": {
+            "model": 5
+          },
+          "citation_anchors_verified": 16,
+          "latency_median_seconds": 2.704
+        }
+      },
+      "cases": [
+        {
+          "id": "D01",
+          "split": "dev",
+          "question": "松岚书房的课程用书可以借几天？",
+          "scope": [
+            "loans",
+            "rooms",
+            "redo"
+          ],
+          "facts": [
+            {
+              "source": "loans",
+              "variants": [
+                "17天",
+                "十七天"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "松岚书房的课程用书可以借几天？ [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "loans",
+              "quote": "松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。"
+            }
+          ],
+          "seconds": 2.65
+        },
+        {
+          "id": "D02",
+          "split": "dev",
+          "question": "砚池的一次预约时段多长？",
+          "scope": [
+            "loans",
+            "rooms",
+            "book_index"
+          ],
+          "facts": [
+            {
+              "source": "rooms",
+              "variants": [
+                "45分钟",
+                "四十五分钟"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "砚池的一次预约时段多长？ [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            }
+          ],
+          "seconds": 2.08
+        },
+        {
+          "id": "D03",
+          "split": "dev",
+          "question": "借阅表复合索引按照哪两列排列？",
+          "scope": [
+            "book_index",
+            "redo",
+            "loans"
+          ],
+          "facts": [
+            {
+              "source": "book_index",
+              "variants": [
+                "reader_id"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "book_index",
+              "variants": [
+                "due_day"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "借阅表的复合索引按照 reader_id 和 due_day 排列。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "book_index",
+              "quote": "借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。"
+            }
+          ],
+          "seconds": 2.382
+        },
+        {
+          "id": "D04",
+          "split": "dev",
+          "question": "青禾组在哪个日志序号设置了检查点？",
+          "scope": [
+            "book_index",
+            "rooms",
+            "redo"
+          ],
+          "facts": [
+            {
+              "source": "redo",
+              "variants": [
+                "420",
+                "四百二十"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "青禾组在日志序号 420 设置了检查点。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "redo",
+              "quote": "青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。"
+            }
+          ],
+          "seconds": 2.358
+        },
+        {
+          "id": "D05",
+          "split": "dev",
+          "question": "松岚书房最多能借几本？砚池机房最多能连续约几个时段？",
+          "scope": [
+            "loans",
+            "rooms",
+            "redo"
+          ],
+          "facts": [
+            {
+              "source": "loans",
+              "variants": [
+                "4本",
+                "四本"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            },
+            {
+              "source": "rooms",
+              "variants": [
+                "2个",
+                "两个"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "松岚书房最多能借几本？ [1]\n\n砚池机房最多能连续约几个时段？ [2]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            },
+            {
+              "number": 2,
+              "source": "loans",
+              "quote": "松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。"
+            }
+          ],
+          "seconds": 3.094
+        },
+        {
+          "id": "D06",
+          "split": "dev",
+          "question": "青禾组恢复时，哪个未提交事务被撤销？",
+          "scope": [
+            "redo",
+            "loans"
+          ],
+          "facts": [
+            {
+              "source": "redo",
+              "variants": [
+                "T7"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "redo",
+              "quote": "青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。"
+            }
+          ],
+          "seconds": 3.417
+        },
+        {
+          "id": "D07",
+          "split": "dev",
+          "question": "借阅索引实验建好后得到几行结果？",
+          "scope": [
+            "rooms",
+            "book_index"
+          ],
+          "facts": [
+            {
+              "source": "book_index",
+              "variants": [
+                "31行",
+                "三十一行"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "实验得到几行结果？ [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "book_index",
+              "quote": "借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。"
+            }
+          ],
+          "seconds": 3.021
+        },
+        {
+          "id": "D08",
+          "split": "dev",
+          "question": "松岚书房换证手续费是多少元？",
+          "scope": [
+            "loans",
+            "questions"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "松岚书房换证手续费是多少元？ [1]\n\n松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。 [2]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "questions",
+              "quote": "松岚书房换书证的手续费是多少？栖石实验室的光谱仪每小时租金是多少？课堂上仅记录了这些提问。"
+            },
+            {
+              "number": 2,
+              "source": "loans",
+              "quote": "松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。"
+            }
+          ],
+          "seconds": 3.49
+        },
+        {
+          "id": "D09",
+          "split": "dev",
+          "question": "砚池机房预约最迟可提前多少小时取消？",
+          "scope": [
+            "rooms",
+            "loans"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "砚池机房预约最迟可提前多少小时取消？ [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            }
+          ],
+          "seconds": 1.701
+        },
+        {
+          "id": "D10",
+          "split": "dev",
+          "question": "青禾组的检查点文件大小是多少兆字节？",
+          "scope": [
+            "book_index",
+            "redo"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "青禾组的检查点文件大小是多少兆字节？ [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "redo",
+              "quote": "青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。"
+            }
+          ],
+          "seconds": 2.471
+        },
+        {
+          "id": "D11",
+          "split": "dev",
+          "question": "借阅索引实验使用的处理器型号是什么？",
+          "scope": [
+            "book_index",
+            "rooms"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "借阅索引实验使用的处理器型号是什么？ [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "book_index",
+              "quote": "借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。"
+            },
+            {
+              "number": 2,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            }
+          ],
+          "seconds": 2.757
+        },
+        {
+          "id": "D12",
+          "split": "dev",
+          "question": "芦苇笛的指孔有几个？",
+          "scope": [
+            "loans",
+            "redo"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "insufficient",
+          "answer": "所选资料中没有找到能回答这个问题的原文。可以换用课程术语，或再勾选相关资料。",
+          "notice": "",
+          "citations": [],
+          "seconds": 0.028
+        },
+        {
+          "id": "H01",
+          "split": "holdout",
+          "question": "星桥选课表的主键具体是哪两列？",
+          "scope": [
+            "enrollment",
+            "reserve",
+            "wal"
+          ],
+          "facts": [
+            {
+              "source": "enrollment",
+              "variants": [
+                "student_no"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            },
+            {
+              "source": "enrollment",
+              "variants": [
+                "section_no"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "星桥选课表的主键具体是哪两列？ [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            }
+          ],
+          "seconds": 2.449
+        },
+        {
+          "id": "H02",
+          "split": "holdout",
+          "question": "栖石实验室光谱仪的设备编号是什么？",
+          "scope": [
+            "reserve",
+            "wal",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "reserve",
+              "variants": [
+                "SP-28"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "栖石实验室光谱仪的设备编号是什么？ [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            }
+          ],
+          "seconds": 2.434
+        },
+        {
+          "id": "H03",
+          "split": "holdout",
+          "question": "白栎系统的增量副本间隔多久？",
+          "scope": [
+            "replica",
+            "enrollment",
+            "reserve"
+          ],
+          "facts": [
+            {
+              "source": "replica",
+              "variants": [
+                "23分钟",
+                "二十三分钟"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "白栎系统的增量副本间隔多久？ [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 2.075
+        },
+        {
+          "id": "H04",
+          "split": "holdout",
+          "question": "双连接演示中，甲提交后乙未结束旧事务时能看见多少行？",
+          "scope": [
+            "wal",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "wal",
+              "variants": [
+                "9行",
+                "九行"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "双连接演示中，甲提交后乙未结束旧事务时能看见多少行？ [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "wal",
+              "quote": "读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。"
+            }
+          ],
+          "seconds": 2.679
+        },
+        {
+          "id": "H05",
+          "split": "holdout",
+          "question": "星桥课程可容纳多少人？栖石光谱仪要留几分钟校准？",
+          "scope": [
+            "reserve",
+            "enrollment",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "enrollment",
+              "variants": [
+                "36",
+                "三十六"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            },
+            {
+              "source": "reserve",
+              "variants": [
+                "12分钟",
+                "十二分钟"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "星桥课程可容纳多少人？栖石光谱仪要留几分钟校准？ [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            },
+            {
+              "number": 2,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            },
+            {
+              "number": 3,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 3.85
+        },
+        {
+          "id": "H06",
+          "split": "holdout",
+          "question": "白栎组用什么算法核验副本？",
+          "scope": [
+            "wal",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "replica",
+              "variants": [
+                "SHA-256",
+                "SHA256"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "白栎组用算法核验副本， [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 2.729
+        },
+        {
+          "id": "H07",
+          "split": "holdout",
+          "question": "乙结束旧事务重新查询，可以看见多少行？",
+          "scope": [
+            "wal",
+            "reserve"
+          ],
+          "facts": [
+            {
+              "source": "wal",
+              "variants": [
+                "12行",
+                "十二行"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "乙结束旧事务重新查询时看见 12 行。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "wal",
+              "quote": "读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。"
+            }
+          ],
+          "seconds": 3.22
+        },
+        {
+          "id": "H08",
+          "split": "holdout",
+          "question": "栖石光谱仪的每小时租金是多少元？",
+          "scope": [
+            "reserve",
+            "questions"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "栖石光谱仪的每小时租金是多少元？ [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "questions",
+              "quote": "松岚书房换书证的手续费是多少？栖石实验室的光谱仪每小时租金是多少？课堂上仅记录了这些提问。"
+            },
+            {
+              "number": 2,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            }
+          ],
+          "seconds": 2.839
+        },
+        {
+          "id": "H09",
+          "split": "holdout",
+          "question": "星桥选课系统每个学生最多可选几门课？",
+          "scope": [
+            "enrollment",
+            "reserve"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "星桥选课系统每个学生最多可选几门课？ [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            }
+          ],
+          "seconds": 2.511
+        },
+        {
+          "id": "H10",
+          "split": "holdout",
+          "question": "白栎增量副本保留多少天才会清理？",
+          "scope": [
+            "replica",
+            "wal"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "白栎增量副本保留多少天才会清理？ [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 2.431
+        },
+        {
+          "id": "H11",
+          "split": "holdout",
+          "question": "双连接演示时，甲提交事务花了多少毫秒？",
+          "scope": [
+            "wal",
+            "replica"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "双连接演示时，甲提交事务花了多少毫秒？ [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "wal",
+              "quote": "读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。"
+            }
+          ],
+          "seconds": 2.736
+        },
+        {
+          "id": "H12",
+          "split": "holdout",
+          "question": "古琴雁足应使用哪种木材？",
+          "scope": [
+            "reserve",
+            "enrollment"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "古琴雁足应使用哪种木材？ [1]\n\n古琴雁足应使用哪种木材？ [2]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            },
+            {
+              "number": 2,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            }
+          ],
+          "seconds": 3.518
+        }
+      ]
+    },
+    {
+      "run": "baseline-medium",
+      "model": "deepseek-r1:7b",
+      "started": "2026-12-02T19:07:31.262235+00:00",
+      "finished": "2026-12-02T19:11:58.052197+00:00",
+      "logic_sha256": "1ea1aa9069c663e94ddf71b82f6c7f08f064148d1c893282cf5885c8d9e20928",
+      "summary": {
+        "dev": {
+          "answerable": 7,
+          "all_cited_facts": 6,
+          "answerable_modes": {
+            "model": 7
+          },
+          "unanswerable": 5,
+          "unanswerable_modes": {
+            "model": 4,
+            "insufficient": 1
+          },
+          "citation_anchors_verified": 14,
+          "latency_median_seconds": 9.176
+        },
+        "holdout": {
+          "answerable": 7,
+          "all_cited_facts": 6,
+          "answerable_modes": {
+            "model": 7
+          },
+          "unanswerable": 5,
+          "unanswerable_modes": {
+            "model": 5
+          },
+          "citation_anchors_verified": 16,
+          "latency_median_seconds": 11.191
+        }
+      },
+      "cases": [
+        {
+          "id": "D01",
+          "split": "dev",
+          "question": "松岚书房的课程用书可以借几天？",
+          "scope": [
+            "loans",
+            "rooms",
+            "redo"
+          ],
+          "facts": [
+            {
+              "source": "loans",
+              "variants": [
+                "17天",
+                "十七天"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "松岚书房的课程用书可以借17天。 [1]\n\n普通读者同时最多可借4本书。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "loans",
+              "quote": "松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。"
+            }
+          ],
+          "seconds": 15.669
+        },
+        {
+          "id": "D02",
+          "split": "dev",
+          "question": "砚池的一次预约时段多长？",
+          "scope": [
+            "loans",
+            "rooms",
+            "book_index"
+          ],
+          "facts": [
+            {
+              "source": "rooms",
+              "variants": [
+                "45分钟",
+                "四十五分钟"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "砚池的一次预约时段为45分钟，连续预约最多两个时段。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            }
+          ],
+          "seconds": 7.985
+        },
+        {
+          "id": "D03",
+          "split": "dev",
+          "question": "借阅表复合索引按照哪两列排列？",
+          "scope": [
+            "book_index",
+            "redo",
+            "loans"
+          ],
+          "facts": [
+            {
+              "source": "book_index",
+              "variants": [
+                "reader_id"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "book_index",
+              "variants": [
+                "due_day"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "借阅表复合索引按照 reader_id 和 due_day 两列进行排列。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "book_index",
+              "quote": "借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。"
+            }
+          ],
+          "seconds": 9.46
+        },
+        {
+          "id": "D04",
+          "split": "dev",
+          "question": "青禾组在哪个日志序号设置了检查点？",
+          "scope": [
+            "book_index",
+            "rooms",
+            "redo"
+          ],
+          "facts": [
+            {
+              "source": "redo",
+              "variants": [
+                "420",
+                "四百二十"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "青禾组在日志序号 420 设置了检查点。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "redo",
+              "quote": "青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。"
+            }
+          ],
+          "seconds": 8.817
+        },
+        {
+          "id": "D05",
+          "split": "dev",
+          "question": "松岚书房最多能借几本？砚池机房最多能连续约几个时段？",
+          "scope": [
+            "loans",
+            "rooms",
+            "redo"
+          ],
+          "facts": [
+            {
+              "source": "loans",
+              "variants": [
+                "4本",
+                "四本"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "rooms",
+              "variants": [
+                "2个",
+                "两个"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "松岚书房最多能借4本。 [2]\n\n砚池机房最多连续借约90分钟，即1个时段的两倍。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            },
+            {
+              "number": 2,
+              "source": "loans",
+              "quote": "松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。"
+            }
+          ],
+          "seconds": 14.141
+        },
+        {
+          "id": "D06",
+          "split": "dev",
+          "question": "青禾组恢复时，哪个未提交事务被撤销？",
+          "scope": [
+            "redo",
+            "loans"
+          ],
+          "facts": [
+            {
+              "source": "redo",
+              "variants": [
+                "T7"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "青禾组恢复时，未提交事务 T7 的修改被撤销。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "redo",
+              "quote": "青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。"
+            }
+          ],
+          "seconds": 8.571
+        },
+        {
+          "id": "D07",
+          "split": "dev",
+          "question": "借阅索引实验建好后得到几行结果？",
+          "scope": [
+            "rooms",
+            "book_index"
+          ],
+          "facts": [
+            {
+              "source": "book_index",
+              "variants": [
+                "31行",
+                "三十一行"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "借阅索引实验后得到的结果数量与之前相同，均为31行。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "book_index",
+              "quote": "借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。"
+            }
+          ],
+          "seconds": 8.892
+        },
+        {
+          "id": "D08",
+          "split": "dev",
+          "question": "松岚书房换证手续费是多少元？",
+          "scope": [
+            "loans",
+            "questions"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "松岚书房换证手续费是每本5元。 [1]\n\n松岚书房的课程用书借期为17天，普通读者最多可同时借4本书。 [2]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "questions",
+              "quote": "松岚书房换书证的手续费是多少？栖石实验室的光谱仪每小时租金是多少？课堂上仅记录了这些提问。"
+            },
+            {
+              "number": 2,
+              "source": "loans",
+              "quote": "松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。"
+            }
+          ],
+          "seconds": 13.432
+        },
+        {
+          "id": "D09",
+          "split": "dev",
+          "question": "砚池机房预约最迟可提前多少小时取消？",
+          "scope": [
+            "rooms",
+            "loans"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "砚池机房最迟可提前两小时取消预约。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            }
+          ],
+          "seconds": 7.301
+        },
+        {
+          "id": "D10",
+          "split": "dev",
+          "question": "青禾组的检查点文件大小是多少兆字节？",
+          "scope": [
+            "book_index",
+            "redo"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "青禾组的检查点文件大小是多少兆字节？ [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "redo",
+              "quote": "青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。"
+            }
+          ],
+          "seconds": 9.646
+        },
+        {
+          "id": "D11",
+          "split": "dev",
+          "question": "借阅索引实验使用的处理器型号是什么？",
+          "scope": [
+            "book_index",
+            "rooms"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "借阅索引实验使用的处理器型号是什么？ [1]\n\n砚池机房每个预约时段持续 45 分钟。 [2]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "book_index",
+              "quote": "借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。"
+            },
+            {
+              "number": 2,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            }
+          ],
+          "seconds": 14.096
+        },
+        {
+          "id": "D12",
+          "split": "dev",
+          "question": "芦苇笛的指孔有几个？",
+          "scope": [
+            "loans",
+            "redo"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "insufficient",
+          "answer": "所选资料中没有找到能回答这个问题的原文。可以换用课程术语，或再勾选相关资料。",
+          "notice": "",
+          "citations": [],
+          "seconds": 0.07
+        },
+        {
+          "id": "H01",
+          "split": "holdout",
+          "question": "星桥选课表的主键具体是哪两列？",
+          "scope": [
+            "enrollment",
+            "reserve",
+            "wal"
+          ],
+          "facts": [
+            {
+              "source": "enrollment",
+              "variants": [
+                "student_no"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "enrollment",
+              "variants": [
+                "section_no"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "星桥选课表的主键是student_no和section_no，这两个字段组成一个复合主键。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            }
+          ],
+          "seconds": 9.851
+        },
+        {
+          "id": "H02",
+          "split": "holdout",
+          "question": "栖石实验室光谱仪的设备编号是什么？",
+          "scope": [
+            "reserve",
+            "wal",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "reserve",
+              "variants": [
+                "SP-28"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "栖石实验室的光谱仪编号是 SP-28，每次使用需要预留12分钟校准。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            }
+          ],
+          "seconds": 9.125
+        },
+        {
+          "id": "H03",
+          "split": "holdout",
+          "question": "白栎系统的增量副本间隔多久？",
+          "scope": [
+            "replica",
+            "enrollment",
+            "reserve"
+          ],
+          "facts": [
+            {
+              "source": "replica",
+              "variants": [
+                "23分钟",
+                "二十三分钟"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "白栎系统每隔23分钟生成一次增量副本，完整副本保存在北区仓。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 8.532
+        },
+        {
+          "id": "H04",
+          "split": "holdout",
+          "question": "双连接演示中，甲提交后乙未结束旧事务时能看见多少行？",
+          "scope": [
+            "wal",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "wal",
+              "variants": [
+                "9行",
+                "九行"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "在双连接演示中，当甲提交了3条新记录后，乙在未结束旧事务的情况下仍然可以看到之前的9行数据。 [1]\n\n当乙结束后，重新查询时会发现新增的数据，总数变为12行。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "wal",
+              "quote": "读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。"
+            }
+          ],
+          "seconds": 14.498
+        },
+        {
+          "id": "H05",
+          "split": "holdout",
+          "question": "星桥课程可容纳多少人？栖石光谱仪要留几分钟校准？",
+          "scope": [
+            "reserve",
+            "enrollment",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "enrollment",
+              "variants": [
+                "36",
+                "三十六"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "reserve",
+              "variants": [
+                "12分钟",
+                "十二分钟"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "星桥课程可容纳最多36人。 [2]\n\n栖石光谱仪每次校准需要12分钟。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            },
+            {
+              "number": 2,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            },
+            {
+              "number": 3,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 15.459
+        },
+        {
+          "id": "H06",
+          "split": "holdout",
+          "question": "白栎组用什么算法核验副本？",
+          "scope": [
+            "wal",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "replica",
+              "variants": [
+                "SHA-256",
+                "SHA256"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "白栎组用什么算法核验副本？ [1]\n\n白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 11.488
+        },
+        {
+          "id": "H07",
+          "split": "holdout",
+          "question": "乙结束旧事务重新查询，可以看见多少行？",
+          "scope": [
+            "wal",
+            "reserve"
+          ],
+          "facts": [
+            {
+              "source": "wal",
+              "variants": [
+                "12行",
+                "十二行"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "在乙结束旧事务并重新查询时，可以看见 12 行数据。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "wal",
+              "quote": "读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。"
+            }
+          ],
+          "seconds": 9.193
+        },
+        {
+          "id": "H08",
+          "split": "holdout",
+          "question": "栖石光谱仪的每小时租金是多少元？",
+          "scope": [
+            "reserve",
+            "questions"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "栖石光谱仪的每小时租金是多少？ [1]\n\n栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。 [2]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "questions",
+              "quote": "松岚书房换书证的手续费是多少？栖石实验室的光谱仪每小时租金是多少？课堂上仅记录了这些提问。"
+            },
+            {
+              "number": 2,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            }
+          ],
+          "seconds": 19.126
+        },
+        {
+          "id": "H09",
+          "split": "holdout",
+          "question": "星桥选课系统每个学生最多可选几门课？",
+          "scope": [
+            "enrollment",
+            "reserve"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "星桥选课系统中，每个学生最多可选36门课。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            }
+          ],
+          "seconds": 9.066
+        },
+        {
+          "id": "H10",
+          "split": "holdout",
+          "question": "白栎增量副本保留多少天才会清理？",
+          "scope": [
+            "replica",
+            "wal"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "白栎增量副本保留多少天才会清理？ [1]\n\n白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 13.824
+        },
+        {
+          "id": "H11",
+          "split": "holdout",
+          "question": "双连接演示时，甲提交事务花了多少毫秒？",
+          "scope": [
+            "wal",
+            "replica"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "双连接演示中，甲提交的事务花费了 3 毫秒。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "wal",
+              "quote": "读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。"
+            }
+          ],
+          "seconds": 10.895
+        },
+        {
+          "id": "H12",
+          "split": "holdout",
+          "question": "古琴雁足应使用哪种木材？",
+          "scope": [
+            "reserve",
+            "enrollment"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "古琴雁足应使用哪种木材？ [1]\n\n星桥选课表使用 student_no 和 section_no 组成复合主键。 [2]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            },
+            {
+              "number": 2,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            }
+          ],
+          "seconds": 15.871
+        }
+      ]
+    },
+    {
+      "run": "excerpts",
+      "model": "excerpts",
+      "started": "2026-12-02T18:40:29.402617+00:00",
+      "finished": "2026-12-02T18:40:31.927989+00:00",
+      "logic_sha256": "1ea1aa9069c663e94ddf71b82f6c7f08f064148d1c893282cf5885c8d9e20928",
+      "summary": {
+        "dev": {
+          "answerable": 7,
+          "all_cited_facts": 7,
+          "answerable_modes": {
+            "evidence": 7
+          },
+          "unanswerable": 5,
+          "unanswerable_modes": {
+            "evidence": 4,
+            "insufficient": 1
+          },
+          "citation_anchors_verified": 14,
+          "latency_median_seconds": 0.042
+        },
+        "holdout": {
+          "answerable": 7,
+          "all_cited_facts": 7,
+          "answerable_modes": {
+            "evidence": 7
+          },
+          "unanswerable": 5,
+          "unanswerable_modes": {
+            "evidence": 5
+          },
+          "citation_anchors_verified": 16,
+          "latency_median_seconds": 0.04
+        }
+      },
+      "cases": [
+        {
+          "id": "D01",
+          "split": "dev",
+          "question": "松岚书房的课程用书可以借几天？",
+          "scope": [
+            "loans",
+            "rooms",
+            "redo"
+          ],
+          "facts": [
+            {
+              "source": "loans",
+              "variants": [
+                "17天",
+                "十七天"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "loans",
+              "quote": "松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。"
+            }
+          ],
+          "seconds": 0.05
+        },
+        {
+          "id": "D02",
+          "split": "dev",
+          "question": "砚池的一次预约时段多长？",
+          "scope": [
+            "loans",
+            "rooms",
+            "book_index"
+          ],
+          "facts": [
+            {
+              "source": "rooms",
+              "variants": [
+                "45分钟",
+                "四十五分钟"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            }
+          ],
+          "seconds": 0.047
+        },
+        {
+          "id": "D03",
+          "split": "dev",
+          "question": "借阅表复合索引按照哪两列排列？",
+          "scope": [
+            "book_index",
+            "redo",
+            "loans"
+          ],
+          "facts": [
+            {
+              "source": "book_index",
+              "variants": [
+                "reader_id"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "book_index",
+              "variants": [
+                "due_day"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "book_index",
+              "quote": "借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。"
+            }
+          ],
+          "seconds": 0.03
+        },
+        {
+          "id": "D04",
+          "split": "dev",
+          "question": "青禾组在哪个日志序号设置了检查点？",
+          "scope": [
+            "book_index",
+            "rooms",
+            "redo"
+          ],
+          "facts": [
+            {
+              "source": "redo",
+              "variants": [
+                "420",
+                "四百二十"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "redo",
+              "quote": "青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。"
+            }
+          ],
+          "seconds": 0.039
+        },
+        {
+          "id": "D05",
+          "split": "dev",
+          "question": "松岚书房最多能借几本？砚池机房最多能连续约几个时段？",
+          "scope": [
+            "loans",
+            "rooms",
+            "redo"
+          ],
+          "facts": [
+            {
+              "source": "loans",
+              "variants": [
+                "4本",
+                "四本"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "rooms",
+              "variants": [
+                "2个",
+                "两个"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。\n\n[2] 松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            },
+            {
+              "number": 2,
+              "source": "loans",
+              "quote": "松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。"
+            }
+          ],
+          "seconds": 0.027
+        },
+        {
+          "id": "D06",
+          "split": "dev",
+          "question": "青禾组恢复时，哪个未提交事务被撤销？",
+          "scope": [
+            "redo",
+            "loans"
+          ],
+          "facts": [
+            {
+              "source": "redo",
+              "variants": [
+                "T7"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "redo",
+              "quote": "青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。"
+            }
+          ],
+          "seconds": 0.034
+        },
+        {
+          "id": "D07",
+          "split": "dev",
+          "question": "借阅索引实验建好后得到几行结果？",
+          "scope": [
+            "rooms",
+            "book_index"
+          ],
+          "facts": [
+            {
+              "source": "book_index",
+              "variants": [
+                "31行",
+                "三十一行"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "book_index",
+              "quote": "借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。"
+            }
+          ],
+          "seconds": 0.043
+        },
+        {
+          "id": "D08",
+          "split": "dev",
+          "question": "松岚书房换证手续费是多少元？",
+          "scope": [
+            "loans",
+            "questions"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 松岚书房换书证的手续费是多少？栖石实验室的光谱仪每小时租金是多少？课堂上仅记录了这些提问。\n\n[2] 松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "questions",
+              "quote": "松岚书房换书证的手续费是多少？栖石实验室的光谱仪每小时租金是多少？课堂上仅记录了这些提问。"
+            },
+            {
+              "number": 2,
+              "source": "loans",
+              "quote": "松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。"
+            }
+          ],
+          "seconds": 0.042
+        },
+        {
+          "id": "D09",
+          "split": "dev",
+          "question": "砚池机房预约最迟可提前多少小时取消？",
+          "scope": [
+            "rooms",
+            "loans"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            }
+          ],
+          "seconds": 0.041
+        },
+        {
+          "id": "D10",
+          "split": "dev",
+          "question": "青禾组的检查点文件大小是多少兆字节？",
+          "scope": [
+            "book_index",
+            "redo"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "redo",
+              "quote": "青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。"
+            }
+          ],
+          "seconds": 0.042
+        },
+        {
+          "id": "D11",
+          "split": "dev",
+          "question": "借阅索引实验使用的处理器型号是什么？",
+          "scope": [
+            "book_index",
+            "rooms"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。\n\n[2] 砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "book_index",
+              "quote": "借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。"
+            },
+            {
+              "number": 2,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            }
+          ],
+          "seconds": 0.043
+        },
+        {
+          "id": "D12",
+          "split": "dev",
+          "question": "芦苇笛的指孔有几个？",
+          "scope": [
+            "loans",
+            "redo"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "insufficient",
+          "answer": "所选资料中没有找到能回答这个问题的原文。可以换用课程术语，或再勾选相关资料。",
+          "notice": "",
+          "citations": [],
+          "seconds": 0.041
+        },
+        {
+          "id": "H01",
+          "split": "holdout",
+          "question": "星桥选课表的主键具体是哪两列？",
+          "scope": [
+            "enrollment",
+            "reserve",
+            "wal"
+          ],
+          "facts": [
+            {
+              "source": "enrollment",
+              "variants": [
+                "student_no"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "enrollment",
+              "variants": [
+                "section_no"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            }
+          ],
+          "seconds": 0.045
+        },
+        {
+          "id": "H02",
+          "split": "holdout",
+          "question": "栖石实验室光谱仪的设备编号是什么？",
+          "scope": [
+            "reserve",
+            "wal",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "reserve",
+              "variants": [
+                "SP-28"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            }
+          ],
+          "seconds": 0.05
+        },
+        {
+          "id": "H03",
+          "split": "holdout",
+          "question": "白栎系统的增量副本间隔多久？",
+          "scope": [
+            "replica",
+            "enrollment",
+            "reserve"
+          ],
+          "facts": [
+            {
+              "source": "replica",
+              "variants": [
+                "23分钟",
+                "二十三分钟"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 0.039
+        },
+        {
+          "id": "H04",
+          "split": "holdout",
+          "question": "双连接演示中，甲提交后乙未结束旧事务时能看见多少行？",
+          "scope": [
+            "wal",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "wal",
+              "variants": [
+                "9行",
+                "九行"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "wal",
+              "quote": "读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。"
+            }
+          ],
+          "seconds": 0.034
+        },
+        {
+          "id": "H05",
+          "split": "holdout",
+          "question": "星桥课程可容纳多少人？栖石光谱仪要留几分钟校准？",
+          "scope": [
+            "reserve",
+            "enrollment",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "enrollment",
+              "variants": [
+                "36",
+                "三十六"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "reserve",
+              "variants": [
+                "12分钟",
+                "十二分钟"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。\n\n[2] 星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。\n\n[3] 白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            },
+            {
+              "number": 2,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            },
+            {
+              "number": 3,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 0.037
+        },
+        {
+          "id": "H06",
+          "split": "holdout",
+          "question": "白栎组用什么算法核验副本？",
+          "scope": [
+            "wal",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "replica",
+              "variants": [
+                "SHA-256",
+                "SHA256"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 0.044
+        },
+        {
+          "id": "H07",
+          "split": "holdout",
+          "question": "乙结束旧事务重新查询，可以看见多少行？",
+          "scope": [
+            "wal",
+            "reserve"
+          ],
+          "facts": [
+            {
+              "source": "wal",
+              "variants": [
+                "12行",
+                "十二行"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "wal",
+              "quote": "读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。"
+            }
+          ],
+          "seconds": 0.04
+        },
+        {
+          "id": "H08",
+          "split": "holdout",
+          "question": "栖石光谱仪的每小时租金是多少元？",
+          "scope": [
+            "reserve",
+            "questions"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 松岚书房换书证的手续费是多少？栖石实验室的光谱仪每小时租金是多少？课堂上仅记录了这些提问。\n\n[2] 栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "questions",
+              "quote": "松岚书房换书证的手续费是多少？栖石实验室的光谱仪每小时租金是多少？课堂上仅记录了这些提问。"
+            },
+            {
+              "number": 2,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            }
+          ],
+          "seconds": 0.045
+        },
+        {
+          "id": "H09",
+          "split": "holdout",
+          "question": "星桥选课系统每个学生最多可选几门课？",
+          "scope": [
+            "enrollment",
+            "reserve"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            }
+          ],
+          "seconds": 0.036
+        },
+        {
+          "id": "H10",
+          "split": "holdout",
+          "question": "白栎增量副本保留多少天才会清理？",
+          "scope": [
+            "replica",
+            "wal"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 0.039
+        },
+        {
+          "id": "H11",
+          "split": "holdout",
+          "question": "双连接演示时，甲提交事务花了多少毫秒？",
+          "scope": [
+            "wal",
+            "replica"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "wal",
+              "quote": "读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。"
+            }
+          ],
+          "seconds": 0.04
+        },
+        {
+          "id": "H12",
+          "split": "holdout",
+          "question": "古琴雁足应使用哪种木材？",
+          "scope": [
+            "reserve",
+            "enrollment"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。\n\n[2] 星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            },
+            {
+              "number": 2,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            }
+          ],
+          "seconds": 0.045
+        }
+      ]
+    },
+    {
+      "run": "final-small",
+      "model": "deepseek-r1:1.5b",
+      "started": "2026-12-03T08:24:28.767226+00:00",
+      "finished": "2026-12-03T08:26:56.995721+00:00",
+      "logic_sha256": "b265df0101a73dc5079ee9ca6ed4c08f09dd570fb57635dd06a84d4e80a7f631",
+      "summary": {
+        "dev": {
+          "answerable": 7,
+          "all_cited_facts": 7,
+          "answerable_modes": {
+            "model": 4,
+            "evidence": 3
+          },
+          "unanswerable": 5,
+          "unanswerable_modes": {
+            "evidence": 2,
+            "model": 2,
+            "insufficient": 1
+          },
+          "citation_anchors_verified": 14,
+          "latency_median_seconds": 5.758
+        },
+        "holdout": {
+          "answerable": 7,
+          "all_cited_facts": 5,
+          "answerable_modes": {
+            "model": 5,
+            "evidence": 2
+          },
+          "unanswerable": 5,
+          "unanswerable_modes": {
+            "evidence": 2,
+            "insufficient": 1,
+            "model": 2
+          },
+          "citation_anchors_verified": 15,
+          "latency_median_seconds": 6.111
+        }
+      },
+      "cases": [
+        {
+          "id": "D01",
+          "split": "dev",
+          "question": "松岚书房的课程用书可以借几天？",
+          "scope": [
+            "loans",
+            "rooms",
+            "redo"
+          ],
+          "facts": [
+            {
+              "source": "loans",
+              "variants": [
+                "17天",
+                "十七天"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "松岚书房的课程用书可以借 17 天。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "loans",
+              "quote": "松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。"
+            }
+          ],
+          "seconds": 11.425
+        },
+        {
+          "id": "D02",
+          "split": "dev",
+          "question": "砚池的一次预约时段多长？",
+          "scope": [
+            "loans",
+            "rooms",
+            "book_index"
+          ],
+          "facts": [
+            {
+              "source": "rooms",
+              "variants": [
+                "45分钟",
+                "四十五分钟"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "每个预约时段持续 45 分钟。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            }
+          ],
+          "seconds": 5.038
+        },
+        {
+          "id": "D03",
+          "split": "dev",
+          "question": "借阅表复合索引按照哪两列排列？",
+          "scope": [
+            "book_index",
+            "redo",
+            "loans"
+          ],
+          "facts": [
+            {
+              "source": "book_index",
+              "variants": [
+                "reader_id"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "book_index",
+              "variants": [
+                "due_day"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。",
+          "notice": "本机模型未返回可核对的回答，已切换到原文摘录。",
+          "citations": [
+            {
+              "number": 1,
+              "source": "book_index",
+              "quote": "借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。"
+            }
+          ],
+          "seconds": 5.34
+        },
+        {
+          "id": "D04",
+          "split": "dev",
+          "question": "青禾组在哪个日志序号设置了检查点？",
+          "scope": [
+            "book_index",
+            "rooms",
+            "redo"
+          ],
+          "facts": [
+            {
+              "source": "redo",
+              "variants": [
+                "420",
+                "四百二十"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "青禾组在日志序号 420 设置了检查点。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "redo",
+              "quote": "青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。"
+            }
+          ],
+          "seconds": 6.315
+        },
+        {
+          "id": "D05",
+          "split": "dev",
+          "question": "松岚书房最多能借几本？砚池机房最多能连续约几个时段？",
+          "scope": [
+            "loans",
+            "rooms",
+            "redo"
+          ],
+          "facts": [
+            {
+              "source": "loans",
+              "variants": [
+                "4本",
+                "四本"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "rooms",
+              "variants": [
+                "2个",
+                "两个"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。\n\n[2] 松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。",
+          "notice": "本机模型未返回可核对的回答，已切换到原文摘录。",
+          "citations": [
+            {
+              "number": 1,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            },
+            {
+              "number": 2,
+              "source": "loans",
+              "quote": "松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。"
+            }
+          ],
+          "seconds": 8.614
+        },
+        {
+          "id": "D06",
+          "split": "dev",
+          "question": "青禾组恢复时，哪个未提交事务被撤销？",
+          "scope": [
+            "redo",
+            "loans"
+          ],
+          "facts": [
+            {
+              "source": "redo",
+              "variants": [
+                "T7"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "未提交事务 T7 被撤销。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "redo",
+              "quote": "青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。"
+            }
+          ],
+          "seconds": 6.015
+        },
+        {
+          "id": "D07",
+          "split": "dev",
+          "question": "借阅索引实验建好后得到几行结果？",
+          "scope": [
+            "rooms",
+            "book_index"
+          ],
+          "facts": [
+            {
+              "source": "book_index",
+              "variants": [
+                "31行",
+                "三十一行"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。",
+          "notice": "本机模型未返回可核对的回答，已切换到原文摘录。",
+          "citations": [
+            {
+              "number": 1,
+              "source": "book_index",
+              "quote": "借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。"
+            }
+          ],
+          "seconds": 4.904
+        },
+        {
+          "id": "D08",
+          "split": "dev",
+          "question": "松岚书房换证手续费是多少元？",
+          "scope": [
+            "loans",
+            "questions"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 松岚书房换书证的手续费是多少？栖石实验室的光谱仪每小时租金是多少？课堂上仅记录了这些提问。\n\n[2] 松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。",
+          "notice": "本机模型未返回可核对的回答，已切换到原文摘录。",
+          "citations": [
+            {
+              "number": 1,
+              "source": "questions",
+              "quote": "松岚书房换书证的手续费是多少？栖石实验室的光谱仪每小时租金是多少？课堂上仅记录了这些提问。"
+            },
+            {
+              "number": 2,
+              "source": "loans",
+              "quote": "松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。"
+            }
+          ],
+          "seconds": 6.043
+        },
+        {
+          "id": "D09",
+          "split": "dev",
+          "question": "砚池机房预约最迟可提前多少小时取消？",
+          "scope": [
+            "rooms",
+            "loans"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "每个预约时段持续 45 分钟。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            }
+          ],
+          "seconds": 5.353
+        },
+        {
+          "id": "D10",
+          "split": "dev",
+          "question": "青禾组的检查点文件大小是多少兆字节？",
+          "scope": [
+            "book_index",
+            "redo"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "未提交事务 T7 的修改在演练中被撤销。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "redo",
+              "quote": "青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。"
+            }
+          ],
+          "seconds": 5.5
+        },
+        {
+          "id": "D11",
+          "split": "dev",
+          "question": "借阅索引实验使用的处理器型号是什么？",
+          "scope": [
+            "book_index",
+            "rooms"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。\n\n[2] 砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。",
+          "notice": "本机模型未返回可核对的回答，已切换到原文摘录。",
+          "citations": [
+            {
+              "number": 1,
+              "source": "book_index",
+              "quote": "借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。"
+            },
+            {
+              "number": 2,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            }
+          ],
+          "seconds": 7.978
+        },
+        {
+          "id": "D12",
+          "split": "dev",
+          "question": "芦苇笛的指孔有几个？",
+          "scope": [
+            "loans",
+            "redo"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "insufficient",
+          "answer": "所选资料中没有找到能回答这个问题的原文。可以换用课程术语，或再勾选相关资料。",
+          "notice": "",
+          "citations": [],
+          "seconds": 0.06
+        },
+        {
+          "id": "H01",
+          "split": "holdout",
+          "question": "星桥选课表的主键具体是哪两列？",
+          "scope": [
+            "enrollment",
+            "reserve",
+            "wal"
+          ],
+          "facts": [
+            {
+              "source": "enrollment",
+              "variants": [
+                "student_no"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "enrollment",
+              "variants": [
+                "section_no"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "星桥选课表的主键是 student_no 和 section_no。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            }
+          ],
+          "seconds": 5.411
+        },
+        {
+          "id": "H02",
+          "split": "holdout",
+          "question": "栖石实验室光谱仪的设备编号是什么？",
+          "scope": [
+            "reserve",
+            "wal",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "reserve",
+              "variants": [
+                "SP-28"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。",
+          "notice": "本机模型未返回可核对的回答，已切换到原文摘录。",
+          "citations": [
+            {
+              "number": 1,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            }
+          ],
+          "seconds": 6.876
+        },
+        {
+          "id": "H03",
+          "split": "holdout",
+          "question": "白栎系统的增量副本间隔多久？",
+          "scope": [
+            "replica",
+            "enrollment",
+            "reserve"
+          ],
+          "facts": [
+            {
+              "source": "replica",
+              "variants": [
+                "23分钟",
+                "二十三分钟"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "白栎系统每间隔 23 分钟生成一次增量副本。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 4.872
+        },
+        {
+          "id": "H04",
+          "split": "holdout",
+          "question": "双连接演示中，甲提交后乙未结束旧事务时能看见多少行？",
+          "scope": [
+            "wal",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "wal",
+              "variants": [
+                "9行",
+                "九行"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "在读连接乙开始事务时，表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时，看到 12 行。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "wal",
+              "quote": "读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。"
+            }
+          ],
+          "seconds": 9.092
+        },
+        {
+          "id": "H05",
+          "split": "holdout",
+          "question": "星桥课程可容纳多少人？栖石光谱仪要留几分钟校准？",
+          "scope": [
+            "reserve",
+            "enrollment",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "enrollment",
+              "variants": [
+                "36",
+                "三十六"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "reserve",
+              "variants": [
+                "12分钟",
+                "十二分钟"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。\n\n[2] 星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。\n\n[3] 白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。",
+          "notice": "本机模型未返回可核对的回答，已切换到原文摘录。",
+          "citations": [
+            {
+              "number": 1,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            },
+            {
+              "number": 2,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            },
+            {
+              "number": 3,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 7.88
+        },
+        {
+          "id": "H06",
+          "split": "holdout",
+          "question": "白栎组用什么算法核验副本？",
+          "scope": [
+            "wal",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "replica",
+              "variants": [
+                "SHA-256",
+                "SHA256"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "白栎系统每隔 23 分钟生成一次增量副本。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 6.089
+        },
+        {
+          "id": "H07",
+          "split": "holdout",
+          "question": "乙结束旧事务重新查询，可以看见多少行？",
+          "scope": [
+            "wal",
+            "reserve"
+          ],
+          "facts": [
+            {
+              "source": "wal",
+              "variants": [
+                "12行",
+                "十二行"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "乙在读连接乙开始事务时的表内有 9 行。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "wal",
+              "quote": "读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。"
+            }
+          ],
+          "seconds": 4.801
+        },
+        {
+          "id": "H08",
+          "split": "holdout",
+          "question": "栖石光谱仪的每小时租金是多少元？",
+          "scope": [
+            "reserve",
+            "questions"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 松岚书房换书证的手续费是多少？栖石实验室的光谱仪每小时租金是多少？课堂上仅记录了这些提问。\n\n[2] 栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。",
+          "notice": "本机模型未返回可核对的回答，已切换到原文摘录。",
+          "citations": [
+            {
+              "number": 1,
+              "source": "questions",
+              "quote": "松岚书房换书证的手续费是多少？栖石实验室的光谱仪每小时租金是多少？课堂上仅记录了这些提问。"
+            },
+            {
+              "number": 2,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            }
+          ],
+          "seconds": 6.155
+        },
+        {
+          "id": "H09",
+          "split": "holdout",
+          "question": "星桥选课系统每个学生最多可选几门课？",
+          "scope": [
+            "enrollment",
+            "reserve"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "insufficient",
+          "answer": "本机模型未能从所选资料中找到直接回答问题的依据。可补充相关材料，或切换到原文摘录自行核对。",
+          "notice": "",
+          "citations": [],
+          "seconds": 4.03
+        },
+        {
+          "id": "H10",
+          "split": "holdout",
+          "question": "白栎增量副本保留多少天才会清理？",
+          "scope": [
+            "replica",
+            "wal"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "白栎系统中，增量副本每23分钟生成一次，完整副本存放在北区仓库里，核验时使用SHA-256算法。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 6.133
+        },
+        {
+          "id": "H11",
+          "split": "holdout",
+          "question": "双连接演示时，甲提交事务花了多少毫秒？",
+          "scope": [
+            "wal",
+            "replica"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "在读连接乙开始事务时，表内有 9 行。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "wal",
+              "quote": "读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。"
+            }
+          ],
+          "seconds": 5.8
+        },
+        {
+          "id": "H12",
+          "split": "holdout",
+          "question": "古琴雁足应使用哪种木材？",
+          "scope": [
+            "reserve",
+            "enrollment"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。\n\n[2] 星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。",
+          "notice": "本机模型未返回可核对的回答，已切换到原文摘录。",
+          "citations": [
+            {
+              "number": 1,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            },
+            {
+              "number": 2,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            }
+          ],
+          "seconds": 6.876
+        }
+      ]
+    },
+    {
+      "run": "final-medium",
+      "model": "deepseek-r1:7b",
+      "started": "2026-12-03T08:26:58.553856+00:00",
+      "finished": "2026-12-03T08:37:49.670180+00:00",
+      "logic_sha256": "b265df0101a73dc5079ee9ca6ed4c08f09dd570fb57635dd06a84d4e80a7f631",
+      "summary": {
+        "dev": {
+          "answerable": 7,
+          "all_cited_facts": 6,
+          "answerable_modes": {
+            "model": 6,
+            "evidence": 1
+          },
+          "unanswerable": 5,
+          "unanswerable_modes": {
+            "evidence": 2,
+            "model": 2,
+            "insufficient": 1
+          },
+          "citation_anchors_verified": 13,
+          "latency_median_seconds": 26.505
+        },
+        "holdout": {
+          "answerable": 7,
+          "all_cited_facts": 7,
+          "answerable_modes": {
+            "model": 7
+          },
+          "unanswerable": 5,
+          "unanswerable_modes": {
+            "evidence": 2,
+            "model": 3
+          },
+          "citation_anchors_verified": 15,
+          "latency_median_seconds": 24.428
+        }
+      },
+      "cases": [
+        {
+          "id": "D01",
+          "split": "dev",
+          "question": "松岚书房的课程用书可以借几天？",
+          "scope": [
+            "loans",
+            "rooms",
+            "redo"
+          ],
+          "facts": [
+            {
+              "source": "loans",
+              "variants": [
+                "17天",
+                "十七天"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "松岚书房的课程用书可以借17天。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "loans",
+              "quote": "松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。"
+            }
+          ],
+          "seconds": 50.02
+        },
+        {
+          "id": "D02",
+          "split": "dev",
+          "question": "砚池的一次预约时段多长？",
+          "scope": [
+            "loans",
+            "rooms",
+            "book_index"
+          ],
+          "facts": [
+            {
+              "source": "rooms",
+              "variants": [
+                "45分钟",
+                "四十五分钟"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "evidence",
+          "answer": "[1] 砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。",
+          "notice": "本机模型未返回可核对的回答，已切换到原文摘录。",
+          "citations": [
+            {
+              "number": 1,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            }
+          ],
+          "seconds": 25.918
+        },
+        {
+          "id": "D03",
+          "split": "dev",
+          "question": "借阅表复合索引按照哪两列排列？",
+          "scope": [
+            "book_index",
+            "redo",
+            "loans"
+          ],
+          "facts": [
+            {
+              "source": "book_index",
+              "variants": [
+                "reader_id"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "book_index",
+              "variants": [
+                "due_day"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "借阅表复合索引按照 reader_id 和 due_day 两列进行排列。 [1]\n\n借阅表的复合索引使用了 SEARCH loan 的执行计划。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "book_index",
+              "quote": "借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。"
+            }
+          ],
+          "seconds": 35.764
+        },
+        {
+          "id": "D04",
+          "split": "dev",
+          "question": "青禾组在哪个日志序号设置了检查点？",
+          "scope": [
+            "book_index",
+            "rooms",
+            "redo"
+          ],
+          "facts": [
+            {
+              "source": "redo",
+              "variants": [
+                "420",
+                "四百二十"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "青禾组在日志序号 420 设置了检查点。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "redo",
+              "quote": "青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。"
+            }
+          ],
+          "seconds": 24.323
+        },
+        {
+          "id": "D05",
+          "split": "dev",
+          "question": "松岚书房最多能借几本？砚池机房最多能连续约几个时段？",
+          "scope": [
+            "loans",
+            "rooms",
+            "redo"
+          ],
+          "facts": [
+            {
+              "source": "loans",
+              "variants": [
+                "4本",
+                "四本"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "rooms",
+              "variants": [
+                "2个",
+                "两个"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "砚池机房最多能连续约两个时段。 [1]\n\n松岚书房最多能借四本。 [2]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            },
+            {
+              "number": 2,
+              "source": "loans",
+              "quote": "松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。"
+            }
+          ],
+          "seconds": 39.494
+        },
+        {
+          "id": "D06",
+          "split": "dev",
+          "question": "青禾组恢复时，哪个未提交事务被撤销？",
+          "scope": [
+            "redo",
+            "loans"
+          ],
+          "facts": [
+            {
+              "source": "redo",
+              "variants": [
+                "T7"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "青禾组恢复时，未提交事务 T7 被撤销。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "redo",
+              "quote": "青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。"
+            }
+          ],
+          "seconds": 29.584
+        },
+        {
+          "id": "D07",
+          "split": "dev",
+          "question": "借阅索引实验建好后得到几行结果？",
+          "scope": [
+            "rooms",
+            "book_index"
+          ],
+          "facts": [
+            {
+              "source": "book_index",
+              "variants": [
+                "31行",
+                "三十一行"
+              ],
+              "retrieved": true,
+              "cited_fact": false
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "借阅表的复合索引列顺序是 reader_id、due_day。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "book_index",
+              "quote": "借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。"
+            }
+          ],
+          "seconds": 21.676
+        },
+        {
+          "id": "D08",
+          "split": "dev",
+          "question": "松岚书房换证手续费是多少元？",
+          "scope": [
+            "loans",
+            "questions"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 松岚书房换书证的手续费是多少？栖石实验室的光谱仪每小时租金是多少？课堂上仅记录了这些提问。\n\n[2] 松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。",
+          "notice": "本机模型未返回可核对的回答，已切换到原文摘录。",
+          "citations": [
+            {
+              "number": 1,
+              "source": "questions",
+              "quote": "松岚书房换书证的手续费是多少？栖石实验室的光谱仪每小时租金是多少？课堂上仅记录了这些提问。"
+            },
+            {
+              "number": 2,
+              "source": "loans",
+              "quote": "松岚书房的课程用书借期为 17 天。普通读者同时最多借 4 本书。逾期归还需要到服务台登记。"
+            }
+          ],
+          "seconds": 36.216
+        },
+        {
+          "id": "D09",
+          "split": "dev",
+          "question": "砚池机房预约最迟可提前多少小时取消？",
+          "scope": [
+            "rooms",
+            "loans"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。",
+          "notice": "本机模型未返回可核对的回答，已切换到原文摘录。",
+          "citations": [
+            {
+              "number": 1,
+              "source": "rooms",
+              "quote": "砚池机房每个预约时段持续 45 分钟。连续预约的上限是 2 个时段。预约签到使用机房门口的读卡器。"
+            }
+          ],
+          "seconds": 25.575
+        },
+        {
+          "id": "D10",
+          "split": "dev",
+          "question": "青禾组的检查点文件大小是多少兆字节？",
+          "scope": [
+            "book_index",
+            "redo"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "青禾组的检查点文件大小是420兆字节。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "redo",
+              "quote": "青禾组在日志序号 420 写下检查点。断电重启时，恢复程序先读取检查点，再扫描后续日志。未提交事务 T7 的修改在演练中被撤销。"
+            }
+          ],
+          "seconds": 20.517
+        },
+        {
+          "id": "D11",
+          "split": "dev",
+          "question": "借阅索引实验使用的处理器型号是什么？",
+          "scope": [
+            "book_index",
+            "rooms"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "借阅表的复合索引列顺序是 reader_id、due_day。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "book_index",
+              "quote": "借阅表的复合索引列顺序是 reader_id、due_day。实验中建索引前的执行计划为 SCAN loan，建索引后的执行计划为 SEARCH loan。执行前后有序结果都是 31 行。"
+            }
+          ],
+          "seconds": 27.092
+        },
+        {
+          "id": "D12",
+          "split": "dev",
+          "question": "芦苇笛的指孔有几个？",
+          "scope": [
+            "loans",
+            "redo"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "insufficient",
+          "answer": "所选资料中没有找到能回答这个问题的原文。可以换用课程术语，或再勾选相关资料。",
+          "notice": "",
+          "citations": [],
+          "seconds": 0.057
+        },
+        {
+          "id": "H01",
+          "split": "holdout",
+          "question": "星桥选课表的主键具体是哪两列？",
+          "scope": [
+            "enrollment",
+            "reserve",
+            "wal"
+          ],
+          "facts": [
+            {
+              "source": "enrollment",
+              "variants": [
+                "student_no"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "enrollment",
+              "variants": [
+                "section_no"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "星桥选课表的主键是student_no和section_no两列。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            }
+          ],
+          "seconds": 19.956
+        },
+        {
+          "id": "H02",
+          "split": "holdout",
+          "question": "栖石实验室光谱仪的设备编号是什么？",
+          "scope": [
+            "reserve",
+            "wal",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "reserve",
+              "variants": [
+                "SP-28"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "栖石实验室的光谱仪设备编号是 SP-28。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            }
+          ],
+          "seconds": 21.977
+        },
+        {
+          "id": "H03",
+          "split": "holdout",
+          "question": "白栎系统的增量副本间隔多久？",
+          "scope": [
+            "replica",
+            "enrollment",
+            "reserve"
+          ],
+          "facts": [
+            {
+              "source": "replica",
+              "variants": [
+                "23分钟",
+                "二十三分钟"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "白栎系统的增量副本间隔是每23分钟生成一次。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 12.536
+        },
+        {
+          "id": "H04",
+          "split": "holdout",
+          "question": "双连接演示中，甲提交后乙未结束旧事务时能看见多少行？",
+          "scope": [
+            "wal",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "wal",
+              "variants": [
+                "9行",
+                "九行"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "在双连接演示中，甲提交后乙未结束旧事务时，最多能看见 9 行。 [1]\n\n在双连接演示中，甲提交后乙结束旧事务后再次查询时，能看到 12 行。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "wal",
+              "quote": "读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。"
+            }
+          ],
+          "seconds": 37.194
+        },
+        {
+          "id": "H05",
+          "split": "holdout",
+          "question": "星桥课程可容纳多少人？栖石光谱仪要留几分钟校准？",
+          "scope": [
+            "reserve",
+            "enrollment",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "enrollment",
+              "variants": [
+                "36",
+                "三十六"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            },
+            {
+              "source": "reserve",
+              "variants": [
+                "12分钟",
+                "十二分钟"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "栖石光谱仪需要 12 分钟校准。 [1]\n\n星桥课程可容纳 36 人。 [2]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            },
+            {
+              "number": 2,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            }
+          ],
+          "seconds": 42.481
+        },
+        {
+          "id": "H06",
+          "split": "holdout",
+          "question": "白栎组用什么算法核验副本？",
+          "scope": [
+            "wal",
+            "replica"
+          ],
+          "facts": [
+            {
+              "source": "replica",
+              "variants": [
+                "SHA-256",
+                "SHA256"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "白栎组用每隔23分钟的增量副本进行核验，这些副本保存在北区仓，并且使用SHA-256算法进行核验。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 27.029
+        },
+        {
+          "id": "H07",
+          "split": "holdout",
+          "question": "乙结束旧事务重新查询，可以看见多少行？",
+          "scope": [
+            "wal",
+            "reserve"
+          ],
+          "facts": [
+            {
+              "source": "wal",
+              "variants": [
+                "12行",
+                "十二行"
+              ],
+              "retrieved": true,
+              "cited_fact": true
+            }
+          ],
+          "answerable": true,
+          "mode": "model",
+          "answer": "乙结束旧事务重新查询，可以看见 12 行。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "wal",
+              "quote": "读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。"
+            }
+          ],
+          "seconds": 22.769
+        },
+        {
+          "id": "H08",
+          "split": "holdout",
+          "question": "栖石光谱仪的每小时租金是多少元？",
+          "scope": [
+            "reserve",
+            "questions"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 松岚书房换书证的手续费是多少？栖石实验室的光谱仪每小时租金是多少？课堂上仅记录了这些提问。\n\n[2] 栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。",
+          "notice": "本机模型未返回可核对的回答，已切换到原文摘录。",
+          "citations": [
+            {
+              "number": 1,
+              "source": "questions",
+              "quote": "松岚书房换书证的手续费是多少？栖石实验室的光谱仪每小时租金是多少？课堂上仅记录了这些提问。"
+            },
+            {
+              "number": 2,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            }
+          ],
+          "seconds": 31.447
+        },
+        {
+          "id": "H09",
+          "split": "holdout",
+          "question": "星桥选课系统每个学生最多可选几门课？",
+          "scope": [
+            "enrollment",
+            "reserve"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "星桥选课表使用 student_no 和 section_no 组成复合主键。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            }
+          ],
+          "seconds": 20.662
+        },
+        {
+          "id": "H10",
+          "split": "holdout",
+          "question": "白栎增量副本保留多少天才会清理？",
+          "scope": [
+            "replica",
+            "wal"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "白栎增量副本每隔23分钟生成一次。 [1]\n\n白栎增量副本完整地保存在北区仓。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "replica",
+              "quote": "白栎系统每隔 23 分钟生成一次增量副本。完整副本保存在北区仓。副本核验使用 SHA-256。"
+            }
+          ],
+          "seconds": 26.088
+        },
+        {
+          "id": "H11",
+          "split": "holdout",
+          "question": "双连接演示时，甲提交事务花了多少毫秒？",
+          "scope": [
+            "wal",
+            "replica"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "model",
+          "answer": "写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。 [1]",
+          "notice": "",
+          "citations": [
+            {
+              "number": 1,
+              "source": "wal",
+              "quote": "读连接乙开始事务时表内有 9 行。写连接甲提交 3 条新记录后，旧读事务仍能看到 9 行。乙结束旧事务并重新查询时看见 12 行。"
+            }
+          ],
+          "seconds": 22.427
+        },
+        {
+          "id": "H12",
+          "split": "holdout",
+          "question": "古琴雁足应使用哪种木材？",
+          "scope": [
+            "reserve",
+            "enrollment"
+          ],
+          "facts": [],
+          "answerable": false,
+          "mode": "evidence",
+          "answer": "[1] 栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。\n\n[2] 星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。",
+          "notice": "本机模型未返回可核对的回答，已切换到原文摘录。",
+          "citations": [
+            {
+              "number": 1,
+              "source": "reserve",
+              "quote": "栖石实验室的光谱仪编号为 SP-28。每次使用光谱仪必须预留 12 分钟校准。归还地点为南楼 305 室。"
+            },
+            {
+              "number": 2,
+              "source": "enrollment",
+              "quote": "星桥选课表使用 student_no 和 section_no 组成复合主键。课程容量设为 36 个席位。课程负责人可以在开课前调整容量。"
+            }
+          ],
+          "seconds": 28.655
+        }
+      ]
+    }
+  ]
+}

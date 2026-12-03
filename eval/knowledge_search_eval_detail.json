@@ -1,0 +1,618 @@
+{
+  "conversations": 90,
+  "messages": 559,
+  "queries": 12,
+  "keyword": {
+    "all": {
+      "queries": 12,
+      "hit_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "p50_ms": 5.5,
+      "p95_ms": 9.0
+    },
+    "development": {
+      "queries": 8,
+      "hit_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "p50_ms": 5.7,
+      "p95_ms": 9.0
+    },
+    "held_out": {
+      "queries": 4,
+      "hit_at_5": 0.0,
+      "mrr_at_5": 0.0,
+      "p50_ms": 5.5,
+      "p95_ms": 8.3
+    },
+    "cases": [
+      {
+        "split": "开发",
+        "query": "如果先删除父表中的一行，子表会不会留下悬空的数据",
+        "criterion": "正文讨论外键引用或级联删除对孤立子记录的影响。",
+        "expected_titles": [
+          "订单明细外键与级联删除设计",
+          "外键与参照完整性到底保证啥"
+        ],
+        "top_5": [],
+        "first_relevant_rank": null,
+        "elapsed_ms": 9.0
+      },
+      {
+        "split": "开发",
+        "query": "查询很慢，怎么确认数据库究竟用了哪条访问路径",
+        "criterion": "正文说明执行计划或如何诊断索引是否使用。",
+        "expected_titles": [
+          "看懂 EXPLAIN 执行计划作业讨论",
+          "索引失效的常见写法讨论"
+        ],
+        "top_5": [],
+        "first_relevant_rank": null,
+        "elapsed_ms": 5.9
+      },
+      {
+        "split": "开发",
+        "query": "明明训练很准，一换测试集就不行",
+        "criterion": "正文讨论训练与测试表现落差、过拟合诊断或抑制方法。",
+        "expected_titles": [
+          "过拟合与偏差方差权衡讨论",
+          "学习曲线判断过拟合还是欠拟合",
+          "Dropout 为什么能抑制过拟合讨论"
+        ],
+        "top_5": [],
+        "first_relevant_rank": null,
+        "elapsed_ms": 5.3
+      },
+      {
+        "split": "开发",
+        "query": "撤销一次已经推到公共仓库的提交，还想保留历史",
+        "criterion": "正文解释保留历史的撤销策略或改写公共分支的后果。",
+        "expected_titles": [
+          "Git reset 与 revert 到底差在哪",
+          "rebase 改写历史与公共分支风险"
+        ],
+        "top_5": [],
+        "first_relevant_rank": null,
+        "elapsed_ms": 5.5
+      },
+      {
+        "split": "开发",
+        "query": "前几次调用创建的列表为何下次调用还在",
+        "criterion": "正文解释 Python 可变默认参数跨次调用复用。",
+        "expected_titles": [
+          "Python 默认参数重创建误解讨论"
+        ],
+        "top_5": [],
+        "first_relevant_rank": null,
+        "elapsed_ms": 6.0
+      },
+      {
+        "split": "开发",
+        "query": "两个人同时买最后一件商品，怎样防止卖出两件",
+        "criterion": "正文讨论库存并发更新或版本号防超卖。",
+        "expected_titles": [
+          "版本号乐观锁防超卖讨论"
+        ],
+        "top_5": [],
+        "first_relevant_rank": null,
+        "elapsed_ms": 5.2
+      },
+      {
+        "split": "开发",
+        "query": "突然断电，重启之后还要把哪些操作重做",
+        "criterion": "正文说明崩溃恢复判定、检查点或预写日志的作用。",
+        "expected_titles": [
+          "崩溃恢复中UNDO与REDO的判定",
+          "检查点到底省了什么恢复工作",
+          "WAL 到底先写日志还是先写数据页"
+        ],
+        "top_5": [],
+        "first_relevant_rank": null,
+        "elapsed_ms": 5.4
+      },
+      {
+        "split": "开发",
+        "query": "查询每班前三名，包括并列学生",
+        "criterion": "正文讲解组内排名、并列或按组取最高分的 SQL。",
+        "expected_titles": [
+          "窗口函数三种排名区别",
+          "SQL查每门课最高分学生写法"
+        ],
+        "top_5": [],
+        "first_relevant_rank": null,
+        "elapsed_ms": 6.4
+      },
+      {
+        "split": "留出",
+        "query": "同一程序派生出孩子以后，父亲修改变量会改变孩子手中的值吗",
+        "criterion": "正文解释 fork 后父子进程的变量或地址空间。",
+        "expected_titles": [
+          "fork后父子进程变量互不影响吗"
+        ],
+        "top_5": [],
+        "first_relevant_rank": null,
+        "elapsed_ms": 5.1
+      },
+      {
+        "split": "留出",
+        "query": "测试已经走过了每一行，怎么还能漏掉缺陷",
+        "criterion": "正文区分测试覆盖与测试效果。",
+        "expected_titles": [
+          "测试覆盖率够高就够了吗"
+        ],
+        "top_5": [],
+        "first_relevant_rank": null,
+        "elapsed_ms": 5.6
+      },
+      {
+        "split": "留出",
+        "query": "物理内存加大了反而调入更多页面，这种反常现象如何解释",
+        "criterion": "正文讨论 FIFO 置换和 Belady 异常。",
+        "expected_titles": [
+          "FIFO页面置换与Belady异常讨论"
+        ],
+        "top_5": [],
+        "first_relevant_rank": null,
+        "elapsed_ms": 8.3
+      },
+      {
+        "split": "留出",
+        "query": "复制一份对象以后修改里面的列表，原件竟然也跟着变",
+        "criterion": "正文解释嵌套对象引用与深浅拷贝。",
+        "expected_titles": [
+          "深拷贝和浅拷贝到底差在哪"
+        ],
+        "top_5": [],
+        "first_relevant_rank": null,
+        "elapsed_ms": 5.5
+      }
+    ]
+  },
+  "concept_lexical": {
+    "all": {
+      "queries": 12,
+      "hit_at_5": 0.8333333333333334,
+      "mrr_at_5": 0.736111111111111,
+      "p50_ms": 16.2,
+      "p95_ms": 38.2
+    },
+    "development": {
+      "queries": 8,
+      "hit_at_5": 0.875,
+      "mrr_at_5": 0.7291666666666666,
+      "p50_ms": 15.9,
+      "p95_ms": 38.2
+    },
+    "held_out": {
+      "queries": 4,
+      "hit_at_5": 0.75,
+      "mrr_at_5": 0.75,
+      "p50_ms": 17.4,
+      "p95_ms": 19.2
+    },
+    "cases": [
+      {
+        "split": "开发",
+        "query": "如果先删除父表中的一行，子表会不会留下悬空的数据",
+        "criterion": "正文讨论外键引用或级联删除对孤立子记录的影响。",
+        "expected_titles": [
+          "订单明细外键与级联删除设计",
+          "外键与参照完整性到底保证啥"
+        ],
+        "top_5": [
+          "订单明细外键与级联删除设计"
+        ],
+        "first_relevant_rank": 1,
+        "elapsed_ms": 38.2
+      },
+      {
+        "split": "开发",
+        "query": "查询很慢，怎么确认数据库究竟用了哪条访问路径",
+        "criterion": "正文说明执行计划或如何诊断索引是否使用。",
+        "expected_titles": [
+          "看懂 EXPLAIN 执行计划作业讨论",
+          "索引失效的常见写法讨论"
+        ],
+        "top_5": [
+          "UNION 与 UNION ALL 怎么选",
+          "聚簇索引和非聚簇索引怎么区分",
+          "索引失效的常见写法讨论",
+          "看懂 EXPLAIN 执行计划作业讨论",
+          "为什么索引用B+树而不是B树"
+        ],
+        "first_relevant_rank": 3,
+        "elapsed_ms": 17.9
+      },
+      {
+        "split": "开发",
+        "query": "明明训练很准，一换测试集就不行",
+        "criterion": "正文讨论训练与测试表现落差、过拟合诊断或抑制方法。",
+        "expected_titles": [
+          "过拟合与偏差方差权衡讨论",
+          "学习曲线判断过拟合还是欠拟合",
+          "Dropout 为什么能抑制过拟合讨论"
+        ],
+        "top_5": [
+          "Dropout 为什么能抑制过拟合讨论",
+          "过拟合与偏差方差权衡讨论",
+          "交叉验证里的数据泄漏怎么发生"
+        ],
+        "first_relevant_rank": 1,
+        "elapsed_ms": 15.7
+      },
+      {
+        "split": "开发",
+        "query": "撤销一次已经推到公共仓库的提交，还想保留历史",
+        "criterion": "正文解释保留历史的撤销策略或改写公共分支的后果。",
+        "expected_titles": [
+          "Git reset 与 revert 到底差在哪",
+          "rebase 改写历史与公共分支风险"
+        ],
+        "top_5": [
+          "rebase 改写历史与公共分支风险",
+          "Git reset 与 revert 到底差在哪",
+          "功能分支和 PR 流程怎么走"
+        ],
+        "first_relevant_rank": 1,
+        "elapsed_ms": 14.8
+      },
+      {
+        "split": "开发",
+        "query": "前几次调用创建的列表为何下次调用还在",
+        "criterion": "正文解释 Python 可变默认参数跨次调用复用。",
+        "expected_titles": [
+          "Python 默认参数重创建误解讨论"
+        ],
+        "top_5": [
+          "Python 默认参数重创建误解讨论"
+        ],
+        "first_relevant_rank": 1,
+        "elapsed_ms": 15.3
+      },
+      {
+        "split": "开发",
+        "query": "两个人同时买最后一件商品，怎样防止卖出两件",
+        "criterion": "正文讨论库存并发更新或版本号防超卖。",
+        "expected_titles": [
+          "版本号乐观锁防超卖讨论"
+        ],
+        "top_5": [
+          "CHECK约束与触发器的分工",
+          "版本号乐观锁防超卖讨论",
+          "功能分支和 PR 流程怎么走",
+          "inode、硬链接与软链接区别",
+          "Bagging和Boosting区别搞懂了吗"
+        ],
+        "first_relevant_rank": 2,
+        "elapsed_ms": 16.1
+      },
+      {
+        "split": "开发",
+        "query": "突然断电，重启之后还要把哪些操作重做",
+        "criterion": "正文说明崩溃恢复判定、检查点或预写日志的作用。",
+        "expected_titles": [
+          "崩溃恢复中UNDO与REDO的判定",
+          "检查点到底省了什么恢复工作",
+          "WAL 到底先写日志还是先写数据页"
+        ],
+        "top_5": [
+          "事务、系统、介质故障区别"
+        ],
+        "first_relevant_rank": null,
+        "elapsed_ms": 14.9
+      },
+      {
+        "split": "开发",
+        "query": "查询每班前三名，包括并列学生",
+        "criterion": "正文讲解组内排名、并列或按组取最高分的 SQL。",
+        "expected_titles": [
+          "窗口函数三种排名区别",
+          "SQL查每门课最高分学生写法"
+        ],
+        "top_5": [
+          "SQL查每门课最高分学生写法",
+          "窗口函数三种排名区别",
+          "COUNT(*)与COUNT(列)的NULL差异",
+          "聚簇索引和非聚簇索引怎么区分",
+          "复合索引最左前缀原则讨论"
+        ],
+        "first_relevant_rank": 1,
+        "elapsed_ms": 17.4
+      },
+      {
+        "split": "留出",
+        "query": "同一程序派生出孩子以后，父亲修改变量会改变孩子手中的值吗",
+        "criterion": "正文解释 fork 后父子进程的变量或地址空间。",
+        "expected_titles": [
+          "fork后父子进程变量互不影响吗"
+        ],
+        "top_5": [
+          "fork后父子进程变量互不影响吗",
+          "Python 默认参数重创建误解讨论"
+        ],
+        "first_relevant_rank": 1,
+        "elapsed_ms": 19.2
+      },
+      {
+        "split": "留出",
+        "query": "测试已经走过了每一行，怎么还能漏掉缺陷",
+        "criterion": "正文区分测试覆盖与测试效果。",
+        "expected_titles": [
+          "测试覆盖率够高就够了吗"
+        ],
+        "top_5": [
+          "NOT IN 遇 NULL 为何查不出结果",
+          "COUNT(*)与COUNT(列)的NULL差异"
+        ],
+        "first_relevant_rank": null,
+        "elapsed_ms": 15.6
+      },
+      {
+        "split": "留出",
+        "query": "物理内存加大了反而调入更多页面，这种反常现象如何解释",
+        "criterion": "正文讨论 FIFO 置换和 Belady 异常。",
+        "expected_titles": [
+          "FIFO页面置换与Belady异常讨论"
+        ],
+        "top_5": [
+          "FIFO页面置换与Belady异常讨论",
+          "fork后父子进程变量互不影响吗",
+          "内存抖动是什么及如何缓解"
+        ],
+        "first_relevant_rank": 1,
+        "elapsed_ms": 16.4
+      },
+      {
+        "split": "留出",
+        "query": "复制一份对象以后修改里面的列表，原件竟然也跟着变",
+        "criterion": "正文解释嵌套对象引用与深浅拷贝。",
+        "expected_titles": [
+          "深拷贝和浅拷贝到底差在哪"
+        ],
+        "top_5": [
+          "深拷贝和浅拷贝到底差在哪"
+        ],
+        "first_relevant_rank": 1,
+        "elapsed_ms": 18.3
+      }
+    ]
+  },
+  "indexed_messages": 559,
+  "index_time_seconds": 127.32,
+  "vector_hybrid": {
+    "all": {
+      "queries": 12,
+      "hit_at_5": 1.0,
+      "mrr_at_5": 0.798611111111111,
+      "p50_ms": 184.6,
+      "p95_ms": 196.4
+    },
+    "development": {
+      "queries": 8,
+      "hit_at_5": 1.0,
+      "mrr_at_5": 0.78125,
+      "p50_ms": 176.6,
+      "p95_ms": 196.4
+    },
+    "held_out": {
+      "queries": 4,
+      "hit_at_5": 1.0,
+      "mrr_at_5": 0.8333333333333333,
+      "p50_ms": 184.9,
+      "p95_ms": 193.2
+    },
+    "cases": [
+      {
+        "split": "开发",
+        "query": "如果先删除父表中的一行，子表会不会留下悬空的数据",
+        "criterion": "正文讨论外键引用或级联删除对孤立子记录的影响。",
+        "expected_titles": [
+          "订单明细外键与级联删除设计",
+          "外键与参照完整性到底保证啥"
+        ],
+        "top_5": [
+          "订单明细外键与级联删除设计",
+          "外键与参照完整性到底保证啥",
+          "WAL 到底先写日志还是先写数据页",
+          "inode、硬链接与软链接区别",
+          "用关系代数找没选某课的学生"
+        ],
+        "first_relevant_rank": 1,
+        "elapsed_ms": 196.4
+      },
+      {
+        "split": "开发",
+        "query": "查询很慢，怎么确认数据库究竟用了哪条访问路径",
+        "criterion": "正文说明执行计划或如何诊断索引是否使用。",
+        "expected_titles": [
+          "看懂 EXPLAIN 执行计划作业讨论",
+          "索引失效的常见写法讨论"
+        ],
+        "top_5": [
+          "UNION 与 UNION ALL 怎么选",
+          "聚簇索引和非聚簇索引怎么区分",
+          "为什么索引用B+树而不是B树",
+          "看懂 EXPLAIN 执行计划作业讨论",
+          "索引失效的常见写法讨论"
+        ],
+        "first_relevant_rank": 4,
+        "elapsed_ms": 165.8
+      },
+      {
+        "split": "开发",
+        "query": "明明训练很准，一换测试集就不行",
+        "criterion": "正文讨论训练与测试表现落差、过拟合诊断或抑制方法。",
+        "expected_titles": [
+          "过拟合与偏差方差权衡讨论",
+          "学习曲线判断过拟合还是欠拟合",
+          "Dropout 为什么能抑制过拟合讨论"
+        ],
+        "top_5": [
+          "交叉验证里的数据泄漏怎么发生",
+          "过拟合与偏差方差权衡讨论",
+          "Dropout 为什么能抑制过拟合讨论",
+          "学习曲线判断过拟合还是欠拟合",
+          "单元测试和集成测试到底怎么分工"
+        ],
+        "first_relevant_rank": 2,
+        "elapsed_ms": 185.3
+      },
+      {
+        "split": "开发",
+        "query": "撤销一次已经推到公共仓库的提交，还想保留历史",
+        "criterion": "正文解释保留历史的撤销策略或改写公共分支的后果。",
+        "expected_titles": [
+          "Git reset 与 revert 到底差在哪",
+          "rebase 改写历史与公共分支风险"
+        ],
+        "top_5": [
+          "rebase 改写历史与公共分支风险",
+          "Git reset 与 revert 到底差在哪",
+          "功能分支和 PR 流程怎么走",
+          "崩溃恢复中UNDO与REDO的判定",
+          "自然连接与等值连接区别辨析"
+        ],
+        "first_relevant_rank": 1,
+        "elapsed_ms": 183.2
+      },
+      {
+        "split": "开发",
+        "query": "前几次调用创建的列表为何下次调用还在",
+        "criterion": "正文解释 Python 可变默认参数跨次调用复用。",
+        "expected_titles": [
+          "Python 默认参数重创建误解讨论"
+        ],
+        "top_5": [
+          "Python 默认参数重创建误解讨论",
+          "列表推导式与生成器表达式区别",
+          "深拷贝和浅拷贝到底差在哪",
+          "多级页表为何省内存",
+          "LEFT JOIN 右表条件位置辨析"
+        ],
+        "first_relevant_rank": 1,
+        "elapsed_ms": 162.5
+      },
+      {
+        "split": "开发",
+        "query": "两个人同时买最后一件商品，怎样防止卖出两件",
+        "criterion": "正文讨论库存并发更新或版本号防超卖。",
+        "expected_titles": [
+          "版本号乐观锁防超卖讨论"
+        ],
+        "top_5": [
+          "版本号乐观锁防超卖讨论",
+          "CHECK约束与触发器的分工",
+          "Traceback 定位 KeyError 报错问题",
+          "Bagging和Boosting区别搞懂了吗",
+          "功能分支和 PR 流程怎么走"
+        ],
+        "first_relevant_rank": 1,
+        "elapsed_ms": 169.9
+      },
+      {
+        "split": "开发",
+        "query": "突然断电，重启之后还要把哪些操作重做",
+        "criterion": "正文说明崩溃恢复判定、检查点或预写日志的作用。",
+        "expected_titles": [
+          "崩溃恢复中UNDO与REDO的判定",
+          "检查点到底省了什么恢复工作",
+          "WAL 到底先写日志还是先写数据页"
+        ],
+        "top_5": [
+          "事务、系统、介质故障区别",
+          "检查点到底省了什么恢复工作",
+          "Git 合并冲突解决实操",
+          "WAL 到底先写日志还是先写数据页",
+          "崩溃恢复中UNDO与REDO的判定"
+        ],
+        "first_relevant_rank": 2,
+        "elapsed_ms": 169.8
+      },
+      {
+        "split": "开发",
+        "query": "查询每班前三名，包括并列学生",
+        "criterion": "正文讲解组内排名、并列或按组取最高分的 SQL。",
+        "expected_titles": [
+          "窗口函数三种排名区别",
+          "SQL查每门课最高分学生写法"
+        ],
+        "top_5": [
+          "SQL查每门课最高分学生写法",
+          "窗口函数三种排名区别",
+          "COUNT(*)与COUNT(列)的NULL差异",
+          "相关子查询逐行执行怎么理解",
+          "除运算到底在求什么：选全课学生"
+        ],
+        "first_relevant_rank": 1,
+        "elapsed_ms": 188.1
+      },
+      {
+        "split": "留出",
+        "query": "同一程序派生出孩子以后，父亲修改变量会改变孩子手中的值吗",
+        "criterion": "正文解释 fork 后父子进程的变量或地址空间。",
+        "expected_titles": [
+          "fork后父子进程变量互不影响吗"
+        ],
+        "top_5": [
+          "fork后父子进程变量互不影响吗",
+          "Python 默认参数重创建误解讨论",
+          "pdb 断点跟踪循环求和调试",
+          "深拷贝和浅拷贝到底差在哪",
+          "上下文切换开销来源讨论"
+        ],
+        "first_relevant_rank": 1,
+        "elapsed_ms": 184.7
+      },
+      {
+        "split": "留出",
+        "query": "测试已经走过了每一行，怎么还能漏掉缺陷",
+        "criterion": "正文区分测试覆盖与测试效果。",
+        "expected_titles": [
+          "测试覆盖率够高就够了吗"
+        ],
+        "top_5": [
+          "交叉验证里的数据泄漏怎么发生",
+          "Dropout 为什么能抑制过拟合讨论",
+          "测试覆盖率够高就够了吗",
+          "过拟合与偏差方差权衡讨论",
+          "单元测试和集成测试到底怎么分工"
+        ],
+        "first_relevant_rank": 3,
+        "elapsed_ms": 193.2
+      },
+      {
+        "split": "留出",
+        "query": "物理内存加大了反而调入更多页面，这种反常现象如何解释",
+        "criterion": "正文讨论 FIFO 置换和 Belady 异常。",
+        "expected_titles": [
+          "FIFO页面置换与Belady异常讨论"
+        ],
+        "top_5": [
+          "FIFO页面置换与Belady异常讨论",
+          "fork后父子进程变量互不影响吗",
+          "内存抖动是什么及如何缓解",
+          "SJF非抢占会饿死进程吗",
+          "多级页表为何省内存"
+        ],
+        "first_relevant_rank": 1,
+        "elapsed_ms": 185.1
+      },
+      {
+        "split": "留出",
+        "query": "复制一份对象以后修改里面的列表，原件竟然也跟着变",
+        "criterion": "正文解释嵌套对象引用与深浅拷贝。",
+        "expected_titles": [
+          "深拷贝和浅拷贝到底差在哪"
+        ],
+        "top_5": [
+          "深拷贝和浅拷贝到底差在哪",
+          "Python 默认参数重创建误解讨论",
+          "fork后父子进程变量互不影响吗",
+          "列表推导式与生成器表达式区别",
+          "相关子查询逐行执行怎么理解"
+        ],
+        "first_relevant_rank": 1,
+        "elapsed_ms": 184.4
+      }
+    ]
+  }
+}

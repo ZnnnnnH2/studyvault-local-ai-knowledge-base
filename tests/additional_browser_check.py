@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from playwright.async_api import async_playwright, expect
+from browser_navigation import open_view
 
 BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE))
@@ -26,7 +27,7 @@ async def check(browser, url):
         await page.screenshot(path=str(output / name))
     await page.goto(url)
     await expect(page.locator('[data-count="conversations"] .value')).to_have_text('25')
-    await page.locator('.nav[data-view="library"]').click()
+    await open_view(page, 'library')
     await page.locator('#query').fill('维护参照完整性')
     await page.locator('#search-button').click()
     await expect(page.locator('.match-snippet')).to_have_count(20)
@@ -54,14 +55,14 @@ async def check(browser, url):
 
     for index, grade in [(1, 'correct'), (0, 'wrong')]:
         if index == 0:
-            await page.locator('.nav[data-view="library"]').click()
+            await open_view(page, 'library')
             await page.locator(f'.conversation-item[data-id="{current_id}"]').click()
         message = page.locator('.message').nth(index)
         await message.locator('.add-review').click()
         await message.locator('[name="question"]').fill('外键如何维护参照完整性？')
         await message.locator('.review-form button').click()
         await expect(message.locator('.added-review')).to_be_visible()
-        await page.locator('.nav[data-view="review"]').click()
+        await open_view(page, 'review')
         await expect(page.locator('.review-card')).to_have_count(1)
         await page.locator('.reveal-answer').first.click()
         await page.locator(f'[data-grade="{grade}"]').click()
@@ -69,9 +70,9 @@ async def check(browser, url):
     await screenshot('03-review-history.png')
     await page.reload()
     await page.wait_for_function("window.studyReady === true")
-    await page.locator('.nav[data-view="review"]').click()
+    await open_view(page, 'review')
     await expect(page.locator('#review-history tbody tr')).to_have_count(2)
-    await page.locator('.nav[data-view="stats"]').click()
+    await open_view(page, 'stats')
     await expect(page.locator('#review-stats')).to_have_text('累计复习 2 次 · 答对 1 次 · 答错 1 次')
     assert errors == [], errors
     result = {'passed': True, 'dataset': '25 controlled fixture conversations; not the bundled historical corpus',

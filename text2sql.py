@@ -245,7 +245,9 @@ def validate_sql(sql: str) -> str:
     return cleaned
 
 
-def _authorizer(action: int, *_args: Any) -> int:
+def _authorizer(action: int, table: str | None, *_args: Any) -> int:
+    if action == sqlite3.SQLITE_READ and table in {"local_group_membership", "group_client_identity", "answer_comparison"}:
+        return sqlite3.SQLITE_DENY
     return sqlite3.SQLITE_OK if action in _READONLY_AUTH else sqlite3.SQLITE_DENY
 
 
@@ -267,7 +269,9 @@ def run_readonly(db_path: Path, sql: str, limit: int = ROW_LIMIT) -> dict[str, A
             cursor = connection.execute(sql)
             # SQLite does part of the work lazily while rows are fetched, so the step cap can fire here too.
             fetched = cursor.fetchmany(limit + 1)
-        except sqlite3.OperationalError as exc:
+        except sqlite3.DatabaseError as exc:
+            if getattr(exc, "sqlite_errorcode", None) == sqlite3.SQLITE_AUTH:
+                raise ValueError("查询涉及受保护的数据") from exc
             if "interrupt" in str(exc).lower() or "abort" in str(exc).lower():
                 raise ValueError("查询过于复杂或耗时过长，已中止") from exc
             raise ValueError(f"SQL 执行失败：{exc}") from exc

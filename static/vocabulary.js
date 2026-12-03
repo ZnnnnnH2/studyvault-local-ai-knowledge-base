@@ -2,8 +2,8 @@
    confirmation, and rename/merge management.  Plain script so it shares the
    helpers loaded by app.js. */
 (() => {
-  const vState = {kind: 'tags', query: '', courseId: '', courses: [], items: [], allItems: [],
-    total: 0, seq: 0, loaded: false, pointId: null, pointOffset: 0, pointNotesSeq: 0};
+  const vState = {kind: 'tags', query: '', courseId: '', courses: [], items: [], offset:0,
+    total: 0, seq: 0, loaded: false, pointId: null, pointOffset: 0, pointNotesSeq: 0, listContext:null};
   let datalistSeq = 0;
 
   const termName = (kind, item) => kind === 'tag' ? item.tag_name : item.point_name;
@@ -12,11 +12,12 @@
   const relationLabel = relation => ({exact: '同名', similar: '相近', contains: '包含', all: '已有'}[relation] || '已有');
   const relationClass = relation => ({exact: 'exact', similar: 'similar', contains: 'contains'}[relation] || 'all');
 
-  function endpoint(kind, q, courseId) {
-    if (kind === 'tag') return `/api/tags?q=${encodeURIComponent(q || '')}&limit=200`;
-    const params = new URLSearchParams({q: q || '', limit: 200});
-    if (courseId) params.set('course_id', courseId);
-    return `/api/knowledge-points/suggest?${params}`;
+  const listSize=24;
+  function endpoint(kind,q,courseId,offset=0,limit=listSize,excludeId=null) {
+    const params=new URLSearchParams({q:q || '',offset,limit});
+    if (kind==='point' && courseId) params.set('course_id',courseId);
+    if (excludeId) params.set('exclude_id',excludeId);
+    return (kind==='tag'?'/api/tags?':'/api/knowledge-points/suggest?')+params;
   }
 
   async function loadCourses() {
@@ -42,36 +43,26 @@
     $('#vocab-create-form button').textContent = points ? '新建知识点' : '新建标签';
   }
 
-  function mergeCandidates(item) {
-    const kind = vState.kind === 'tags' ? 'tag' : 'point';
-    return vState.allItems.filter(candidate => {
-      if (termId(kind, candidate) === termId(kind, item)) return false;
-      if (kind === 'point' && Number(candidate.course_id) !== Number(item.course_id)) return false;
-      return true;
-    });
-  }
-
   function renderRows() {
     const kind = vState.kind === 'tags' ? 'tag' : 'point';
     const name = item => termName(kind, item);
     const id = item => termId(kind, item);
     $('#vocab-list').innerHTML = vState.items.length ? vState.items.map(item => {
-      const candidates = mergeCandidates(item);
-      const options = candidates.length
-        ? candidates.map(candidate => `<option value="${id(candidate)}">${escapeHtml(name(candidate))}${kind === 'point' ? ` · ${escapeHtml(candidate.course_name)}` : ''}</option>`).join('')
-        : '';
-      return `<article class="vocab-row" data-id="${id(item)}" data-kind="${kind}" data-course="${item.course_id || ''}">
+      const visible=item.library_count ?? item.conversation_count, archived=item.conversation_count-visible;
+      return `<article tabindex="-1" class="vocab-row${item.conflicting_courses ? ' knowledge-conflict-row' : ''}" data-id="${id(item)}" data-kind="${kind}" data-course="${item.course_id || ''}">
         <div class="vocab-row-main">
           <strong class="vocab-name">${escapeHtml(name(item))}</strong>
-          <span class="pill">${item.conversation_count} 个会话</span>
+          ${visible ? `<button type="button" class="pill vocab-related" aria-label="查看「${escapeHtml(name(item))}」的 ${visible} 个会话">${visible} 个会话</button>` : '<span class="pill">0 个会话</span>'}
+          ${archived ? `<small class="muted">另有 ${archived} 个已归档</small>` : ''}
           ${kind === 'point' ? `<span class="vocab-course muted">${escapeHtml(item.course_name)}</span>` : ''}
+          ${item.conflicting_courses ? `<span class="knowledge-conflict-label">另有 ${item.conflicting_courses} 门课使用同名知识点</span>` : ''}
           ${item.aliases?.length ? `<span class="vocab-alias muted">别名：${item.aliases.map(escapeHtml).join('、')}</span>` : ''}
         </div>
         <div class="vocab-row-actions">
           ${kind === 'point' ? `<button class="small-button point-notes-open" type="button" data-id="${id(item)}">笔记 ${item.note_count || 0}</button>` : ''}
           <button class="small-button vocab-rename" type="button">重命名</button>
           <details class="vocab-merge"><summary class="small-button">合并…</summary>
-            ${candidates.length ? `<form class="vocab-merge-form"><label>合并到<select name="target" required>${options}</select></label><button class="small-button" type="submit">确认合并</button><p class="field-hint">本词条的会话关联会转到目标；旧名保留为别名。</p></form>` : '<p class="field-hint">没有其他可合并的词汇。</p>'}
+            <div data-merge-body></div>
           </details>
         </div>
         <div class="vocab-row-edit hidden"></div>
@@ -88,6 +79,8 @@
     const edit = row.querySelector('.vocab-row-edit');
     const notesButton = row.querySelector('.point-notes-open');
     if (notesButton) notesButton.onclick = () => openPointNotes(itemId);
+    const related=row.querySelector('.vocab-related');
+    if (related) related.onclick=run(()=>window.libraryTagFilter.openTerm(kind,item));
     row.querySelector('.vocab-rename').onclick = () => {
       edit.classList.remove('hidden');
       edit.innerHTML = `<form class="vocab-rename-form">
@@ -106,6 +99,7 @@
         const url = kind === 'tag' ? `/api/tags/${itemId}` : `/api/knowledge-points/${itemId}`;
         try {
           await api(url, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
+          if (kind === 'point') window.dependencyReview?.changed();
         } catch (error) {
           if (error.status === 409) {
             form.querySelector('.vocab-edit-error').textContent = error.message;
@@ -119,11 +113,51 @@
       form.elements.name.focus();
       form.elements.name.select();
     };
-    const mergeForm = row.querySelector('.vocab-merge-form');
-    if (mergeForm) mergeForm.onsubmit = run(async event => {
+    const details=row.querySelector('.vocab-merge');
+    details.ontoggle=()=>{
+      if (details.open && !details.querySelector('form')) mountMerge(details,kind,item);
+    };
+  }
+
+  function mountMerge(details,kind,item) {
+    const itemId=termId(kind,item), body=details.querySelector('[data-merge-body]');
+    body.innerHTML=`<label class="vocab-target-search">查找合并目标<input type="search" maxlength="50" placeholder="输入名称或别名"></label>
+      <form class="vocab-merge-form"><label>合并到<select name="target" required disabled></select></label>
+      <button class="small-button" type="submit" disabled>确认合并</button><p class="field-hint">本词条的会话关联会转到目标，旧名保留为别名。</p></form>
+      <p role="status" class="field-hint"></p><div class="pagination" data-target-pages></div><p role="alert"></p>`;
+    const mergeForm=body.querySelector('form'),select=mergeForm.elements.target,submit=mergeForm.querySelector('button');
+    const field=body.querySelector('input'),pages=body.querySelector('[data-target-pages]'),alert=body.querySelector('[role=alert]');
+    const limit=20;
+    let sequence=0,offset=0,timer,rows=[];
+    async function choices() {
+      const token=++sequence;
+      submit.disabled=true;select.disabled=true;alert.textContent='';
+      try {
+        const data=await api(endpoint(kind,field.value,item.course_id,offset,limit,itemId));
+        if (token!==sequence || !body.isConnected) return;
+        rows=data.items;
+        select.replaceChildren(new Option('请选择合并目标',''));
+        for (const target of rows) {
+          const text=termName(kind,target)+(kind==='point'?' · '+target.course_name:'');
+          select.add(new Option(text,termId(kind,target)));
+        }
+        select.disabled=!rows.length;
+        body.querySelector('[role=status]').textContent=data.total ? `${offset+1}–${offset+rows.length} / ${data.total} 个可合并词条` : '没有匹配的可合并词条。';
+        pages.innerHTML=data.total>limit ? `<button class="small-button" data-step="-1" ${offset?'':'disabled'}>上一页</button>
+          <button class="small-button" data-step="1" ${offset+limit<data.total?'':'disabled'}>下一页</button>` : '';
+        for (const b of pages.querySelectorAll('button')) b.onclick=()=>{offset+=Number(b.dataset.step)*limit;choices();};
+      } catch (error) {
+        if (token!==sequence || !body.isConnected) return;
+        alert.textContent=error.message;pages.innerHTML='<button type="button" class="small-button">重新读取目标</button>';
+        pages.querySelector('button').onclick=()=>choices();
+      }
+    }
+    field.oninput=()=>{offset=0;sequence++;submit.disabled=true;select.disabled=true;clearTimeout(timer);timer=setTimeout(choices,120);};
+    select.onchange=()=>{submit.disabled=!select.value;};
+    mergeForm.onsubmit = run(async event => {
       event.preventDefault();
       const target = Number(mergeForm.elements.target.value);
-      const targetItem = vState.allItems.find(entry => termId(kind, entry) === target);
+      const targetItem = rows.find(entry => termId(kind, entry) === target);
       if (!targetItem) throw new Error('请选择合并目标');
       const payload = kind === 'tag' ? {source_tag_id: itemId} : {source_point_id: itemId};
       const url = kind === 'tag' ? `/api/tags/${target}/merge` : `/api/knowledge-points/${target}/merge`;
@@ -131,26 +165,45 @@
       button.disabled = true;
       try {
         await post(url, payload);
+        if (kind === 'point') window.dependencyReview?.changed();
         toast(`已把「${termName(kind, item)}」合并到「${termName(kind, targetItem)}」；旧名保留为别名`);
         await refreshAll();
       } finally {
         button.disabled = false;
       }
     });
+    choices();
   }
 
+  function listBusy(busy) {
+    const list=$('#vocab-list');
+    list.inert=busy;list.setAttribute('aria-busy',String(busy));
+    $('#vocab-list-pages').inert=busy;
+  }
   async function loadList() {
     const sequence = ++vState.seq;
     const kind = vState.kind === 'tags' ? 'tag' : 'point';
-    const data = await api(endpoint(kind, vState.query, vState.courseId));
+    listBusy(true);
+    let data;
+    try {data=await api(endpoint(kind,vState.query,vState.courseId,vState.offset));}
+    finally {if(sequence===vState.seq) listBusy(false);}
     if (sequence !== vState.seq) return;
     vState.items = data.items || [];
     vState.total = data.total || 0;
     $('#vocab-count').textContent = `${vState.total} 个`;
-    const all = vState.query ? await api(endpoint(kind, '', vState.courseId)) : data;
-    if (sequence !== vState.seq) return;
-    vState.allItems = all.items || [];
+    if (!vState.items.length && vState.offset) {
+      vState.offset=Math.max(0,(Math.ceil(vState.total/listSize)-1)*listSize);
+      return loadList();
+    }
     renderRows();
+    $('#vocab-list').dataset.query=vState.query;
+    const pages=$('#vocab-list-pages');
+    pages.innerHTML=vState.total>listSize ? `<button type="button" class="small-button" data-step="-1" ${vState.offset?'':'disabled'}>上一页</button>
+      <span>第 ${vState.offset/listSize+1} / ${Math.ceil(vState.total/listSize)} 页</span>
+      <button type="button" class="small-button" data-step="1" ${vState.offset+listSize<vState.total?'':'disabled'}>下一页</button>` : '';
+    for (const b of pages.querySelectorAll('button')) b.onclick=run(async()=>{
+      vState.offset+=Number(b.dataset.step)*listSize;await loadList();$('#vocab-list .vocab-row')?.focus({preventScroll:true});
+    });
   }
 
   async function refreshAll() {
@@ -186,10 +239,10 @@
   }
 
   async function openPointNotes(pointId) {
+    vState.listContext = {kind:vState.kind, query:$('#vocab-query').value, courseId:$('#vocab-course').value,
+      pointId:Number(pointId),offset:vState.offset};
     vState.pointId = Number(pointId);
     vState.pointOffset = 0;
-    vState.query = '';
-    $('#vocab-query').value = '';
     $('#vocab-create-conflict').classList.add('hidden');
     $('#vocab-main').classList.add('hidden');
     $('#point-notes-view').classList.remove('hidden');
@@ -200,13 +253,17 @@
     const sequence = ++vState.pointNotesSeq;
     const data = await api(`/api/knowledge-points/${vState.pointId}/notes?limit=20&offset=${vState.pointOffset}`);
     if (sequence !== vState.pointNotesSeq) return;
+    if (vState.pointOffset > 0 && !data.items.length) {
+      vState.pointOffset = Math.max(0, Math.ceil(data.total/20)-1)*20;
+      await loadPointNotes(); return;
+    }
     vState.kind = 'points';
     vState.courseId = String(data.point.course_id);
     $('#vocab-course').value = vState.courseId;
     syncKindUi();
     $('#point-notes-title').textContent = data.point.point_name;
     $('#point-notes-eyebrow').textContent = `${data.point.course_name} · ${data.total} 条笔记`;
-    $('#point-notes-summary').textContent = '消息批注保留原消息作为依据；独立笔记直接写在这个知识点下。';
+    $('#point-notes-summary').textContent = '批注按所选知识点归类，未选择时继承会话主知识点（已确认优先）。独立笔记直接保存在本知识点下。';
     const list = $('#point-note-list');
     list.innerHTML = data.items.length ? data.items.map(item => {
       if (item.source === 'message') {
@@ -214,7 +271,7 @@
           <div class="point-note-meta"><span class="pill">${item.annotation_type === 'NOTE' ? '消息笔记' : `消息笔记 · ${escapeHtml(NOTE_LABELS[item.annotation_type] || item.annotation_type)}`}</span><small>${escapeHtml(item.title)} · 消息 #${item.seq_no} · ${escapeHtml(utcText(item.created_at))} UTC</small></div>
           <p class="point-note-content">${escapeHtml(item.content)}</p>
           ${item.message_excerpt ? `<p class="point-note-excerpt muted">原消息：${escapeHtml(item.message_excerpt)}</p>` : ''}
-          <button class="small-button point-note-jump" type="button" data-cid="${item.conversation_id}" data-mid="${item.message_id}">查看原消息</button>
+          <button class="small-button point-note-jump" type="button" data-note="${item.id}" data-cid="${item.conversation_id}" data-mid="${item.message_id}">查看原消息</button>
         </article>`;
       }
       const modified = item.updated_at && new Date(item.updated_at).getTime() - new Date(item.created_at).getTime() > 1000;
@@ -229,8 +286,7 @@
     $('#point-notes-previous').disabled = data.offset === 0;
     $('#point-notes-next').disabled = data.offset + data.limit >= data.total;
     list.querySelectorAll('.point-note-jump').forEach(button => button.onclick = run(async () => {
-      await switchView('library');
-      await openConversation(button.dataset.cid, button.dataset.mid);
+      await openLibraryMessage(button.dataset.cid, button.dataset.mid);
     }));
     list.querySelectorAll('.point-note-delete').forEach(button => button.onclick = run(async () => {
       button.disabled = true;
@@ -270,6 +326,7 @@
     vState.kind = nextKind;
     if (courseId) vState.courseId = String(courseId);
     if (changed) {
+      vState.offset=0;
       vState.query = '';
       $('#vocab-query').value = '';
     }
@@ -288,7 +345,9 @@
   async function createTerm(name, allowSimilar) {
     const kind = vState.kind === 'tags' ? 'tag' : 'point';
     const url = kind === 'tag' ? '/api/tags' : '/api/knowledge-points';
-    return api(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(createPayload(name, allowSimilar))});
+    const result = await api(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(createPayload(name, allowSimilar))});
+    if (kind === 'point' && result.created) window.dependencyReview?.changed();
+    return result;
   }
 
   function renderCreateConflict(detail, name) {
@@ -345,19 +404,23 @@
 
   $$('[data-vocab-kind]').forEach(button => button.onclick = run(async () => {
     vState.kind = button.dataset.vocabKind;
+    vState.offset=0;
     vState.query = $('#vocab-query').value.trim();
     $('#vocab-create-conflict').classList.add('hidden');
     syncKindUi();
     await loadList();
   }));
   $('#vocab-course').onchange = run(async () => {
+    vState.offset=0;
     vState.courseId = $('#vocab-course').value;
     await loadList();
   });
   let queryTimer;
   $('#vocab-query').oninput = () => {
     clearTimeout(queryTimer);
+    ++vState.seq;listBusy(true);
     queryTimer = setTimeout(run(async () => {
+      vState.offset=0;
       vState.query = $('#vocab-query').value.trim();
       await loadList();
     }), 180);
@@ -382,9 +445,16 @@
     if (!input || !menu) return;
     let seq = 0, timer, active = -1, lastItems = [], menuQuery = null;
 
-    function hideMenu() { menu.classList.add('hidden'); active = -1; }
+    function hideMenu() {
+      clearTimeout(timer);
+      seq++;
+      menuQuery = null;
+      active = -1;
+      menu.classList.add('hidden');
+    }
 
     function showConflict(detail, name) {
+      if (!input.isConnected || input.value.trim() !== name) return;
       const suggestions = detail?.suggestions || [];
       hideMenu();
       conflict.classList.remove('hidden');
@@ -405,9 +475,13 @@
           anyway.disabled = false;
         }
       });
+      if (container.contains(document.activeElement)) {
+        conflict.querySelector('button')?.focus({preventScroll:true});
+      }
     }
 
     async function linkExisting(id) {
+      hideMenu();
       const payload = kind === 'tag' ? {tag_id: id} : {point_id: id};
       const url = kind === 'tag' ? `/api/conversations/${conversationId}/tags` : `/api/conversations/${conversationId}/points`;
       await post(url, payload);
@@ -418,12 +492,14 @@
     }
 
     async function createNamed(name, allowSimilar) {
+      hideMenu();
       const payload = kind === 'tag'
         ? {tag_name: name, allow_similar: allowSimilar}
         : {point_name: name, allow_similar: allowSimilar};
       const url = kind === 'tag' ? `/api/conversations/${conversationId}/tags` : `/api/conversations/${conversationId}/points`;
       try {
         const result = await post(url, payload);
+        if (kind === 'point') window.dependencyReview?.changed();
         hideMenu();
         conflict.classList.add('hidden');
         input.value = '';
@@ -467,8 +543,7 @@
       }));
     }
 
-    async function search(query) {
-      const current = ++seq;
+    async function search(query, current) {
       menu.classList.remove('hidden');
       menu.innerHTML = '<p class="vocab-empty">正在查找已有词汇…</p>';
       try {
@@ -482,21 +557,35 @@
 
     function queueSearch() {
       clearTimeout(timer);
-      timer = setTimeout(() => search(input.value.trim()), 120);
+      const current = ++seq;
+      timer = setTimeout(() => search(input.value.trim(), current), 120);
     }
 
     input.addEventListener('focus', () => { conflict.classList.add('hidden'); queueSearch(); });
     input.addEventListener('input', () => {
       menuQuery = null;
+      conflict.classList.add('hidden');
       menu.classList.remove('hidden');
       menu.innerHTML = '<p class="vocab-empty">正在查找已有词汇…</p>';
       queueSearch();
     });
-    input.addEventListener('blur', () => setTimeout(hideMenu, 120));
+    container.addEventListener('focusout', event => {
+      if ((event.target === input || menu.contains(event.target)) &&
+          (event.relatedTarget !== input && !menu.contains(event.relatedTarget))) hideMenu();
+    });
+    container.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || event.isComposing ||
+          (menu.classList.contains('hidden') && conflict.classList.contains('hidden'))) return;
+      event.preventDefault();
+      conflict.classList.add('hidden');
+      input.focus({preventScroll:true});
+      hideMenu();
+    });
     input.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { hideMenu(); input.blur(); return; }
+      if (event.isComposing || event.keyCode === 229) return;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
+        if (menu.classList.contains('hidden')) { queueSearch(); return; }
         const options = [...menu.querySelectorAll('.vocab-option')];
         if (!options.length) return;
         active = event.key === 'ArrowDown' ? Math.min(options.length - 1, active + 1) : Math.max(0, active - 1);
@@ -506,6 +595,7 @@
       }
       if (event.key === 'Enter') {
         event.preventDefault();
+        if (event.repeat) return;
         const query = input.value.trim();
         if (!query) return;
         // If the user presses Enter before the debounced search returns, do not
@@ -515,7 +605,7 @@
           run(async () => createNamed(query, false))();
           return;
         }
-        const activeOption = menu.querySelector('.vocab-option.active') || menu.querySelector('.vocab-option');
+        const activeOption = menu.querySelector('.vocab-option.active') || menu.querySelector('.vocab-option.vocab-default');
         if (activeOption) activeOption.click();
         else run(async () => createNamed(query, false))();
       }
@@ -599,10 +689,46 @@
       if (!picker.contains(event.target)) picker.querySelector('.vocab-picker-menu')?.classList.add('hidden');
     });
   });
-  $('#point-notes-back').onclick = run(async () => {
+  async function restoreList(saved) {
     showMain();
+    await loadCourses();
+    vState.kind = saved?.kind === 'points' ? 'points' : 'tags';
+    vState.query = String(saved?.query || '').slice(0,50);
+    vState.courseId = String(saved?.courseId || '');
+    vState.offset=Number.isSafeInteger(saved?.offset) && saved.offset>=0 ? Math.floor(saved.offset/listSize)*listSize : 0;
+    $('#vocab-query').value = vState.query;
+    $('#vocab-course').value = vState.courseId;
+    syncKindUi();
     await loadList();
-  });
+    const opener = saved?.relatedId ? document.querySelector(`.vocab-row[data-id="${Number(saved.relatedId)}"] .vocab-related`)
+      : [...document.querySelectorAll('.point-notes-open')].find(b => Number(b.dataset.id) === Number(saved?.pointId));
+    opener?.focus({preventScroll:true});
+  }
+  function captureViewState() {
+    const notes = !$('#point-notes-view').classList.contains('hidden');
+    return {kind:vState.kind, query:$('#vocab-query').value, courseId:$('#vocab-course').value,offset:vState.offset,
+      relatedId:document.activeElement?.matches('.vocab-related')?Number(document.activeElement.closest('.vocab-row').dataset.id):null,
+      notes, pointId:vState.pointId, pointOffset:vState.pointOffset, listContext:vState.listContext,
+      focusNote:Number(document.activeElement?.closest('.point-note-jump')?.dataset.note)||null};
+  }
+  async function restoreViewState(saved) {
+    if (!saved || typeof saved !== 'object') return;
+    if (!saved.notes || !Number.isSafeInteger(saved.pointId)) {await restoreList(saved); return;}
+    vState.listContext = saved.listContext;
+    vState.pointId = saved.pointId;
+    vState.pointOffset = Number.isSafeInteger(saved.pointOffset) && saved.pointOffset >= 0 ? saved.pointOffset : 0;
+    $('#vocab-main').classList.add('hidden');
+    $('#point-notes-view').classList.remove('hidden');
+    try {await loadPointNotes();}
+    catch (error) {
+      if (error.status !== 404) throw error;
+      await restoreList(saved.listContext || saved);
+      toast('原知识点已移除，已返回词库'); return;
+    }
+    const source = [...document.querySelectorAll('.point-note-jump')].find(b=>Number(b.dataset.note)===saved.focusNote);
+    source?.focus({preventScroll:true});
+  }
+  $('#point-notes-back').onclick = run(() => restoreList(vState.listContext));
   $('#point-notes-previous').onclick = run(async () => {
     vState.pointOffset = Math.max(0, vState.pointOffset - 20);
     await loadPointNotes();
@@ -630,5 +756,5 @@
   });
   refreshTagVocabulary();
   window.vocabulary = {load, selectTab, openPointNotes, refreshTagVocabulary, mountTagEditor, mountPointEditor,
-    focusTag, wireCurationInput, termName, normalize: value => String(value || '').trim()};
+    focusTag, wireCurationInput, termName, captureViewState, restoreViewState, normalize: value => String(value || '').trim()};
 })();

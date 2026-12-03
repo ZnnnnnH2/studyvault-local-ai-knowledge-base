@@ -4,8 +4,10 @@ import json
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.async_api import async_playwright, expect
+from browser_navigation import open_view
 
 BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE))
@@ -33,7 +35,7 @@ async def check(browser, url):
 
     await page.goto(url)
     await page.wait_for_function("window.studyReady === true")
-    await page.locator('.nav[data-view="vocab"]').click()
+    await open_view(page, 'vocab')
     await expect(page.locator('#vocab-title')).to_have_text('标签词库')
     await expect(row_for('数据库')).to_have_count(1)
 
@@ -82,7 +84,7 @@ async def check(browser, url):
     await screenshot('02-vocab-points.png')
 
     # Conversation detail: existing vocab appears in the picker; new terms are created explicitly.
-    await page.locator('.nav[data-view="library"]').click()
+    await open_view(page, 'library')
     await page.locator('.conversation-item').first.click()
     await expect(page.locator('#tag-editor .vocab-picker-input')).to_be_visible()
     tag_input = page.locator('#tag-editor .vocab-picker-input')
@@ -93,12 +95,61 @@ async def check(browser, url):
     await tag_input.press('Enter')
     await expect(page.locator('#tag-editor .vocab-chip:has-text("错题")')).to_have_count(1)
 
-    # A second near-duplicate uses the picker's own confirmation panel.
+    # Submit before the debounced search starts. The confirmation takes keyboard
+    # focus and remains unobstructed past the 120ms suggestion delay.
+    conflict = page.locator('#tag-editor .vocab-picker-conflict')
+    menu = page.locator('#tag-editor .vocab-picker-menu')
+    existing = conflict.locator('.vocab-use-existing').first
     await tag_input.fill('错题整理')
     await tag_input.press('Enter')
-    await expect(page.locator('#tag-editor .vocab-picker-conflict')).to_be_visible()
-    await expect(page.locator('#tag-editor .vocab-picker-conflict')).to_contain_text('已有相近标签')
-    await page.locator('#tag-editor .vocab-picker-conflict .vocab-use-existing').first.click()
+    await expect(conflict).to_contain_text('已有相近标签')
+    await expect(existing).to_be_focused()
+    await page.wait_for_timeout(220)
+    await expect(menu).to_be_hidden()
+    await existing.press('Tab')
+    await expect(conflict.locator('.vocab-create-anyway')).to_be_focused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(existing).to_be_focused()
+    await existing.press('Escape')
+    await expect(tag_input).to_be_focused()
+    await expect(conflict).to_be_hidden()
+    await expect(menu).to_be_hidden()
+
+    # The same action is selected by Enter after the suggestions have rendered.
+    await tag_input.fill('')
+    await tag_input.fill('错题整理')
+    await expect(menu.locator('.vocab-default')).to_be_visible()
+    await tag_input.press('Enter')
+    await expect(existing).to_be_focused()
+    await existing.press('Escape')
+
+    # Also release a real, already-issued suggestion after the 409 is displayed.
+    started, release = asyncio.Event(), asyncio.Event()
+    def is_delayed(url):
+        return parse_qs(urlsplit(url).query).get('q') == ['错题整理']
+    async def held_suggestion(route):
+        if is_delayed(route.request.url):
+            started.set()
+            await release.wait()
+        await route.continue_()
+    pattern = '**/api/tags?*'
+    await page.route(pattern, held_suggestion)
+    try:
+        await tag_input.fill('')
+        await tag_input.fill('错题整理')
+        await asyncio.wait_for(started.wait(), timeout=5)
+        await tag_input.press('Enter')
+        await expect(existing).to_be_focused()
+        async with page.expect_response(lambda r: '/api/tags?' in r.url and is_delayed(r.url)) as reply:
+            release.set()
+        await (await reply.value).finished()
+        await page.evaluate('() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')
+        await expect(menu).to_be_hidden()
+        await expect(existing).to_be_focused()
+        await existing.click()
+    finally:
+        release.set()
+        await page.unroute(pattern, held_suggestion)
     await expect(page.locator('#tag-editor .vocab-chip:has-text("错题整理")')).to_have_count(0)
     # Linking a tag requests a fresh conversation detail; let the editor remount
     # before typing into the point picker, otherwise fill/press can target two

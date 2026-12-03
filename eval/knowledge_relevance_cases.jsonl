@@ -1,0 +1,36 @@
+{"id":"D01","split":"development","query":"两个表之间怎么防止挂空的引用","criterion":"解释外键对不存在父记录的引用约束或级联行为。","relevant":[15,18]}
+{"id":"D02","split":"development","query":"怎么找到一条查询慢在哪里","criterion":"用执行计划或索引使用情况诊断 SQL 查询性能。","relevant":[26,27]}
+{"id":"D03","split":"development","query":"这一列有空值，数的时候算几个人","criterion":"区分按行计数与按列计数时跳过 NULL。","relevant":[8]}
+{"id":"D04","split":"development","query":"学生能参加好几个社团，一个社团也有好多人，建表时这种联系怎么放","criterion":"将多对多联系转换为独立关系表。","relevant":[22]}
+{"id":"D05","split":"development","query":"假装先把资源给他，怎么知道所有进程最后都有机会执行完","criterion":"以试分配和安全序列判断资源分配可行性。","relevant":[49]}
+{"id":"D06","split":"development","query":"急事排在前面，为什么被低优先级的线程一直拖住","criterion":"用任务阻塞或锁解释优先级反转。","relevant":[46]}
+{"id":"D07","split":"development","query":"想让没用的特征权重直接变成零，惩罚项选哪种","criterion":"比较 L1/L2 惩罚得到零系数或稀疏解的性质。","relevant":[65]}
+{"id":"D08","split":"development","query":"跑单元测试，不想真请求支付接口，有什么办法假装它正常返回","criterion":"用 mock 替代真实依赖创建可控的测试。","relevant":[78]}
+{"id":"D09","split":"development","query":"两个变量的内容一样，它们一定指着同一个对象吗","criterion":"区分相等与对象标识。","relevant":[86]}
+{"id":"D10","split":"development","query":"左边的学生一行都不能丢，右边成绩的条件加在哪儿","criterion":"比较 LEFT JOIN 的 ON 与 WHERE 过滤对保留行的影响。","relevant":[7]}
+{"id":"D11","split":"development","query":"莫扎特长笛协奏曲第二乐章","criterion":"需要该协奏曲的第二乐章资料。","relevant":[]}
+{"id":"D12","split":"development","query":"北海道十一月海钓的鱼种","criterion":"需要北海道当季海钓对象资料。","relevant":[]}
+{"id":"D13","split":"development","query":"金丝雀换羽季需要多久","criterion":"需要鸟类换羽周期资料。","relevant":[]}
+{"id":"D14","split":"development","query":"修复中提琴的乌木指板","criterion":"需要弦乐器指板维护资料。","relevant":[]}
+{"id":"D15","split":"development","query":"如何制作藏红花炖饭","criterion":"需要具体食谱。","relevant":[]}
+{"id":"D16","split":"development","query":"今早冰岛火山喷发的位置","criterion":"需要冰岛火山喷发地点资料。","relevant":[]}
+{"id":"D17","split":"development","query":"PostGIS 把经纬度投影到米制坐标系用哪个函数","criterion":"需要 PostGIS 空间坐标变换资料，关系代数投影不支持此题。","relevant":[]}
+{"id":"D18","split":"development","query":"陶笛指孔位置怎么调整音才准","criterion":"需要乐器音孔与音准资料。","relevant":[]}
+{"id":"H01","split":"holdout","query":"成绩一样的人想并列，下一位要不要跳一个名次","criterion":"比较排名函数的并列和跳号行为。","relevant":[12]}
+{"id":"H02","split":"holdout","query":"先把某些行筛掉，再筛一组人，两个条件分别写哪儿","criterion":"区分分组前行条件和分组后条件。","relevant":[6]}
+{"id":"H03","split":"holdout","query":"锁一直拿着，去掉其中一个等待的箭头能打破那个圈吗","criterion":"用等待图环或循环等待条件说明死锁。","relevant":[33,50]}
+{"id":"H04","split":"holdout","query":"磁盘只朝一个方向接活，到头再回起点是哪种调度","criterion":"讨论扫描和循环扫描磁盘调度的方向差异。","relevant":[59]}
+{"id":"H05","split":"holdout","query":"给同一个文件起了两个名字，删掉一个为什么另一个还能读","criterion":"解释硬链接、目录项与 inode 的关系。","relevant":[57]}
+{"id":"H06","split":"holdout","query":"先拿全体样本算平均值再去分训练集，是不是偷偷看了考试答案","criterion":"说明预处理前划分数据或通过交叉验证防止泄漏。","relevant":[61]}
+{"id":"H07","split":"holdout","query":"一千个里面只有一个正例，全猜负怎么也能拿高分","criterion":"说明类别不平衡下准确率的局限或合适指标。","relevant":[60,63]}
+{"id":"H08","split":"holdout","query":"两个分支都改了同一行，合到一起的时候该保留谁的","criterion":"说明如何识别、解决并完成 Git 合并冲突。","relevant":[82]}
+{"id":"H09","split":"holdout","query":"一批测试都要先造同样的临时对象，有没有统一准备和收尾的做法","criterion":"解释 pytest fixture 的共享设置或清理。","relevant":[79]}
+{"id":"H10","split":"holdout","query":"拆开两张表再拼回去，怎么查会不会冒出原来没有的行","criterion":"用无损连接判定防止分解后重连出现伪元组。","relevant":[21]}
+{"id":"H11","split":"holdout","query":"铜版画印刷时应该先把棉纸浸泡多少分钟","criterion":"需要版画印刷用纸处理资料。","relevant":[]}
+{"id":"H12","split":"holdout","query":"木星卫星之间的轨道共振怎么计算周期","criterion":"需要天体轨道力学资料。","relevant":[]}
+{"id":"H13","split":"holdout","query":"三角钢琴的延音踏板怎么调行程","criterion":"需要钢琴部件或调校资料。","relevant":[]}
+{"id":"H14","split":"holdout","query":"山地自行车轮胎的最佳胎压和路面有关吗","criterion":"需要自行车轮胎与路况资料。","relevant":[]}
+{"id":"H15","split":"holdout","query":"十七世纪荷兰油画颜料配比","criterion":"需要绘画史或颜料配比资料。","relevant":[]}
+{"id":"H16","split":"holdout","query":"黑白胶片显影液的温度和冲洗时间怎么对应","criterion":"需要胶片化学冲洗资料。","relevant":[]}
+{"id":"H17","split":"holdout","query":"给 JSONB 字段建 GIN 索引时 jsonb_path_ops 支持哪些运算符","criterion":"需要 PostgreSQL JSONB GIN 操作符类资料，通用 B 树与复合索引资料不足。","relevant":[]}
+{"id":"H18","split":"holdout","query":"机械表的游丝是怎样把摆轮恢复到中心位置的","criterion":"需要机械表游丝与摆轮运行原理。","relevant":[]}

@@ -1,0 +1,344 @@
+{
+  "started_at": "2026-12-03T09:07:53.992468+00:00",
+  "source_at_start": "d1951aaf379cf826020de6a8fb0e9007f4526184cb8c1a6b9f589098ae420ef0",
+  "python": "3.11.15",
+  "local_vectors": true,
+  "parallel_processes": 3,
+  "checks": [
+    {
+      "name": "SQLite / API",
+      "command": [
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-q"
+      ],
+      "passed": true,
+      "seconds": 482.42,
+      "output": "F:\\Code\\studyvault-local-ai-knowledge-base\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n  from starlette.testclient import TestClient as TestClient  # noqa\n----------------------------------------------------------------------\nRan 282 tests in 480.428s\n\nOK"
+    },
+    {
+      "name": "browser_check",
+      "command": [
+        "tests/browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 16.3,
+      "output": "{\n  \"passed\": true,\n  \"browser\": \"Microsoft Edge (headless)\",\n  \"javascript_errors\": [],\n  \"checks\": [\n    \"20/5 pagination\",\n    \"draft stable/no request loop\",\n    \"annotation save\",\n    \"filter resets page\",\n    \"empty results\",\n    \"late detail ignored\",\n    \"late list ignored\",\n    \"request error and retry\",\n    \"create immediately due card\",\n    \"correct/wrong review\",\n    \"reload preserves cards\",\n    \"current JSON and course Markdown downloads\",\n    \"historical snapshot download hashes\",\n    \"statistics view\"\n  ]\n}"
+    },
+    {
+      "name": "additional_browser_check",
+      "command": [
+        "tests/additional_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 16.72,
+      "output": "{\n  \"passed\": true,\n  \"dataset\": \"25 controlled fixture conversations; not the bundled historical corpus\",\n  \"javascript_errors\": [],\n  \"checks\": [\n    \"matching snippet and safe highlight\",\n    \"jump to matched message #2\",\n    \"edit course summary and tags in browser\",\n    \"original message unchanged\",\n    \"curation provenance visible\",\n    \"correct/wrong review logs visible\",\n    \"history survives reload\",\n    \"review outcome statistics\"\n  ],\n  \"screenshots\": [\n    \"01-message-search.png\",\n    \"02-manual-curation.png\",\n    \"03-review-history.png\"\n  ]\n}"
+    },
+    {
+      "name": "annotation_points_browser_check",
+      "command": [
+        "tests/annotation_points_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 14.84,
+      "output": "{\n  \"passed\": true,\n  \"dataset\": \"5 controlled fixture conversations; not the bundled historical corpus\",\n  \"javascript_errors\": [],\n  \"checks\": [\n    \"message note saves two direct point links\",\n    \"knowledge point page aggregates a message note and an independent note\",\n    \"independent note can be edited in place\",\n    \"message note jumps back to the source message\"\n  ],\n  \"screenshots\": [\n    \"01-note-point-link.png\",\n    \"02-point-notes.png\"\n  ]\n}"
+    },
+    {
+      "name": "usability_browser_check",
+      "command": [
+        "tests/usability_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 30.08,
+      "output": "{\n  \"passed\": true,\n  \"dataset\": \"25 controlled conversations, one temporary upload and round-trip backup restore\",\n  \"browser\": \"Microsoft Edge headless\",\n  \"javascript_errors\": [],\n  \"external_page_requests\": [],\n  \"checks\": [\n    \"Markdown headings tables math\",\n    \"safe rendering of script/image input\",\n    \"copy code\",\n    \"favorites filter\",\n    \"restore filters selected conversation and message position after reload\",\n    \"error book: doubt appears, resolve, reopen from mastered, jump to source\",\n    \"answer hidden until reveal\",\n    \"Space and 2 keyboard review\",\n    \"edit suspend resume card without losing history\",\n    \"upload NEW DUPLICATE INVALID preview\",\n    \"background import progress\",\n    \"complete SQLite download includes learning state\",\n    \"restore preview does not write data\",\n    \"confirmed restore removes later import\",\n    \"download pre-restore safety snapshot\"\n  ],\n  \"screenshots\": [\n    \"01-markdown-math-code.png\",\n    \"02-favorite-reading.png\",\n    \"03-error-book.png\",\n    \"04-recall-before-answer.png\",\n    \"05-card-management.png\",\n    \"06-import-preview.png\",\n    \"07-import-progress.png\",\n    \"08-complete-backup-restore.png\"\n  ]\n}"
+    },
+    {
+      "name": "vocabulary_browser_check",
+      "command": [
+        "tests/vocabulary_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 17.97,
+      "output": "{\n  \"passed\": true,\n  \"dataset\": \"5 controlled fixture conversations; not the bundled historical corpus\",\n  \"javascript_errors\": [],\n  \"checks\": [\n    \"existing vocabulary listed with usage\",\n    \"near-duplicate tag prompts and can be explicitly created\",\n    \"tag merge moves links and keeps alias\",\n    \"tag rename keeps alias\",\n    \"point near-duplicate prompt and merge\",\n    \"conversation picker selects existing term\",\n    \"conversation picker prompts on near-duplicate\",\n    \"detail creates a new point\",\n    \"deep-reading topic adopted through the tag picker\"\n  ],\n  \"screenshots\": [\n    \"01-vocab-tags.png\",\n    \"02-vocab-points.png\",\n    \"03-conversation-picker.png\",\n    \"04-existing-tag-menu.png\"\n  ]\n}"
+    },
+    {
+      "name": "import_history_browser_check",
+      "command": [
+        "tests/import_history_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 18.05,
+      "output": "PASS: upload, update, source branches, card lineage, archive/delete, saved Q&A follow-up and sibling fork after reload\nF:\\Code\\studyvault-local-ai-knowledge-base\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n  from starlette.testclient import TestClient as TestClient  # noqa"
+    },
+    {
+      "name": "knowledge_browser_check",
+      "command": [
+        "tests/knowledge_browser_check.py",
+        "--local-model"
+      ],
+      "passed": true,
+      "seconds": 19.03,
+      "output": "Knowledge browser checks passed with local bge-m3 inference"
+    },
+    {
+      "name": "study_share_browser_check",
+      "command": [
+        "tests/study_share_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 40.36,
+      "output": "{\"browser\": \"Microsoft Edge\", \"checked\": [\"材料入库\", \"仅选中来源问答\", \"引文定位\", \"创建小组\", \"问答和统计页签键盘操作\", \"删除来源后的历史引用\", \"含表情片段选择\", \"逐项核对\", \"共享端脱敏结果\", \"第二成员独立服务\", \"成员退出\", \"窄屏布局\", \"十万字讲义定位\", \"键盘增删中文句子\", \"成员更新提示\", \"同步保留选区\", \"双窗口替换冲突与恢复\", \"掉线保留阅读内容\", \"刷新后返回回答及引文\", \"34份材料跨页键盘选择\", \"32份材料问答覆盖范围\", \"120处隐私命中分页、跳到未核对项与原文定位\", \"切换小组后重新核对目标\", \"已保存回答的网络重试去重\", \"原文修改后拦截旧选区并重新手选\"]}"
+    },
+    {
+      "name": "learning_lab_browser_check",
+      "command": [
+        "tests/learning_lab_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 9.92,
+      "output": "匿名判断与揭晓、范围文件导入、计划完成、个人薄弱题、统计与周报下载、窄屏均通过"
+    },
+    {
+      "name": "navigation_browser_check",
+      "command": [
+        "tests/navigation_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 10.17,
+      "output": "PASS: finder keyboard input, same-origin link, selected message, back and reload filters, mobile reader and return"
+    },
+    {
+      "name": "knowledge_navigation_browser_check",
+      "command": [
+        "tests/knowledge_navigation_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 22.86,
+      "output": "Knowledge navigation browser checks passed"
+    },
+    {
+      "name": "import_workbench_browser_check",
+      "command": [
+        "tests/import_workbench_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 10.44,
+      "output": "{\"preview\": 38, \"selected\": 37, \"first_attempt_success\": 36, \"retries\": 1, \"data_widths\": [360, 390, 768, 1280], \"javascript_errors\": []}\nF:\\Code\\studyvault-local-ai-knowledge-base\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n  from starlette.testclient import TestClient as TestClient  # noqa"
+    },
+    {
+      "name": "reader_window_browser_check",
+      "command": [
+        "tests/reader_window_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 9.77,
+      "output": "PASS: actionable dashboard, exact dated task, annotation jump, 95-message paging, reload and direct return"
+    },
+    {
+      "name": "knowledge_edges_browser_check",
+      "command": [
+        "tests/knowledge_edges_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 10.08,
+      "output": "Knowledge edge-case browser checks passed"
+    },
+    {
+      "name": "layout_browser_check",
+      "command": [
+        "tests/layout_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 12.2,
+      "output": "PASS: 12 views at 320, 390, 768, and 1440 pixels"
+    },
+    {
+      "name": "navigation_startup_back_check",
+      "command": [
+        "tests/navigation_startup_back_check.py"
+      ],
+      "passed": true,
+      "seconds": 8.81,
+      "output": "PASS: browser Back during startup restores the URL, active view and saved citation."
+    },
+    {
+      "name": "card_edit_browser_check",
+      "command": [
+        "tests/card_edit_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 12.06,
+      "output": "PASS: two Edge tabs, two field conflicts, background refresh, independent choices, focus, 320px"
+    },
+    {
+      "name": "chapter_review_browser_check",
+      "command": [
+        "tests/chapter_review_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 10.78,
+      "output": "Chapter review browser checks passed"
+    },
+    {
+      "name": "citation_browser_check",
+      "command": [
+        "tests/citation_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 18.81,
+      "output": "PASS: repeated Chinese quote, emoji/CRLF offsets, exact library highlight, shifted text, edited candidates, paged ambiguity, reload/back, missing source text and stale browser after a backup switch."
+    },
+    {
+      "name": "citation_export_browser_check",
+      "command": [
+        "tests/citation_export_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 9.08,
+      "output": "PASS: real Markdown and Web Annotation downloads, optional context, exact preview and cancellation after selection changes."
+    },
+    {
+      "name": "db_lab_browser_check",
+      "command": [
+        "tests/db_lab_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 8.09,
+      "output": "PASS: schema constraints, linked table, real index comparison, WAL rollback, narrow layout and return to statistics"
+    },
+    {
+      "name": "dependency_live_browser_check",
+      "command": [
+        "tests/dependency_live_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 15.95,
+      "output": "Live dependency witness browser checks passed {'broadcast_after_commit_ms': 56.3, 'external_api_change_ms': 2442.0}\nF:\\Code\\studyvault-local-ai-knowledge-base\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n  from starlette.testclient import TestClient as TestClient  # noqa"
+    },
+    {
+      "name": "folder_lookup_browser_check",
+      "command": [
+        "tests/folder_lookup_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 10.98,
+      "output": "Folder full-text browser checks passed"
+    },
+    {
+      "name": "import_delta_browser_check",
+      "command": [
+        "tests/import_delta_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 28.05,
+      "output": "{\"matched\": 45, \"added\": 1, \"conflict_character\": 601, \"viewports\": [320, 390, 768], \"javascript_errors\": []}\nF:\\Code\\studyvault-local-ai-knowledge-base\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n  from starlette.testclient import TestClient as TestClient  # noqa"
+    },
+    {
+      "name": "knowledge_relevance_browser_check",
+      "command": [
+        "tests/knowledge_relevance_browser_check.py",
+        "--local-model"
+      ],
+      "passed": true,
+      "seconds": 352.59,
+      "output": "Knowledge relevance browser checks passed\nF:\\Code\\studyvault-local-ai-knowledge-base\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n  from starlette.testclient import TestClient as TestClient  # noqa"
+    },
+    {
+      "name": "material_editor_browser_check",
+      "command": [
+        "tests/material_editor_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 9.8,
+      "output": "PASS: UTF-8 file, CRLF, whitespace, interrupted creation, optimistic conflict, preserved drafts, changed citation, stale delete and save as new."
+    },
+    {
+      "name": "qa_outline_browser_check",
+      "command": [
+        "tests/qa_outline_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 9.94,
+      "output": "PASS: bounded pages, keyboard, ancestor navigation, thread search, out-of-order results and historical citations at 390px.\nF:\\Code\\studyvault-local-ai-knowledge-base\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n  from starlette.testclient import TestClient as TestClient  # noqa"
+    },
+    {
+      "name": "quick_find_browser_check",
+      "command": [
+        "tests/quick_find_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 8.19,
+      "output": "PASS: six-source finder, literal text, drilldown, paging, material preview, card-to-message, recent reading, mobile"
+    },
+    {
+      "name": "rehearsal_browser_check",
+      "command": [
+        "tests/rehearsal_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 10.45,
+      "output": "PASS: filtered rehearsal, local answer reveal, reload, source return, two-tab grading, retry wrongs, formal queue intact"
+    },
+    {
+      "name": "review_grade_browser_check",
+      "command": [
+        "tests/review_grade_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 11.2,
+      "output": "PASS: immediate grade correction, change history, original attempt count, two-tab conflict, keyboard return"
+    },
+    {
+      "name": "saved_search_browser_check",
+      "command": [
+        "tests/saved_search_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 15.97,
+      "output": "Saved-search browser checks passed"
+    },
+    {
+      "name": "study_calendar_browser_check",
+      "command": [
+        "tests/study_calendar_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 9.41,
+      "output": "PASS: month grid, actual day activity, course/type control, exact source and return, refresh, keyboard, mobile"
+    },
+    {
+      "name": "study_packet_browser_check",
+      "command": [
+        "tests/study_packet_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 9.06,
+      "output": "PASS: scoped Markdown, optional Anki APKG/UTF-8 text, keyboard toggle/download, 320px, stale preview and restored focus"
+    },
+    {
+      "name": "vocabulary_associations_browser_check",
+      "command": [
+        "tests/vocabulary_associations_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 10.34,
+      "output": "Vocabulary association browser checks passed\nF:\\Code\\studyvault-local-ai-knowledge-base\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n  from starlette.testclient import TestClient as TestClient  # noqa"
+    },
+    {
+      "name": "vocabulary_scale_browser_check",
+      "command": [
+        "tests/vocabulary_scale_browser_check.py"
+      ],
+      "passed": true,
+      "seconds": 10.41,
+      "output": "{\"terms\": 1002, \"first_page_ms\": 190, \"visible_terms\": 24, \"closed_merge_options\": 0, \"open_merge_options_max\": 21}"
+    }
+  ],
+  "finished_at": "2026-12-03T09:15:56.491037+00:00",
+  "source_at_finish": "d1951aaf379cf826020de6a8fb0e9007f4526184cb8c1a6b9f589098ae420ef0",
+  "unchanged_source": true,
+  "passed": true
+}

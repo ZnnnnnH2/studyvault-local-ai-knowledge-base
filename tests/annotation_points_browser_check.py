@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from playwright.async_api import async_playwright, expect
+from browser_navigation import open_view
 
 BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE))
@@ -30,7 +31,7 @@ async def check(browser, url):
 
     await page.goto(url)
     await page.wait_for_function('window.studyReady === true')
-    await page.locator('.nav[data-view="library"]').click()
+    await open_view(page, 'library')
     await page.locator('.conversation-item').first.click()
     await expect(page.locator('.annotation-form')).to_have_count(2)
 
@@ -48,7 +49,7 @@ async def check(browser, url):
     await screenshot('01-note-point-link.png')
 
     # Open the point page from the vocabulary list and aggregate both notes.
-    await page.locator('.nav[data-view="vocab"]').click()
+    await open_view(page, 'vocab')
     await page.locator('[data-vocab-kind="points"]').click()
     await page.locator('#vocab-course').select_option(label='数据库系统概论')
     row = page.locator('#vocab-list .vocab-row').filter(has=page.locator('.vocab-name:text-is("SQL 与查询")'))

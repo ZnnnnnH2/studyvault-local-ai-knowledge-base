@@ -1,0 +1,12 @@
+{"split":"开发","query":"如果先删除父表中的一行，子表会不会留下悬空的数据","criterion":"正文讨论外键引用或级联删除对孤立子记录的影响。","expected_titles":["订单明细外键与级联删除设计","外键与参照完整性到底保证啥"]}
+{"split":"开发","query":"查询很慢，怎么确认数据库究竟用了哪条访问路径","criterion":"正文说明执行计划或如何诊断索引是否使用。","expected_titles":["看懂 EXPLAIN 执行计划作业讨论","索引失效的常见写法讨论"]}
+{"split":"开发","query":"明明训练很准，一换测试集就不行","criterion":"正文讨论训练与测试表现落差、过拟合诊断或抑制方法。","expected_titles":["过拟合与偏差方差权衡讨论","学习曲线判断过拟合还是欠拟合","Dropout 为什么能抑制过拟合讨论"]}
+{"split":"开发","query":"撤销一次已经推到公共仓库的提交，还想保留历史","criterion":"正文解释保留历史的撤销策略或改写公共分支的后果。","expected_titles":["Git reset 与 revert 到底差在哪","rebase 改写历史与公共分支风险"]}
+{"split":"开发","query":"前几次调用创建的列表为何下次调用还在","criterion":"正文解释 Python 可变默认参数跨次调用复用。","expected_titles":["Python 默认参数重创建误解讨论"]}
+{"split":"开发","query":"两个人同时买最后一件商品，怎样防止卖出两件","criterion":"正文讨论库存并发更新或版本号防超卖。","expected_titles":["版本号乐观锁防超卖讨论"]}
+{"split":"开发","query":"突然断电，重启之后还要把哪些操作重做","criterion":"正文说明崩溃恢复判定、检查点或预写日志的作用。","expected_titles":["崩溃恢复中UNDO与REDO的判定","检查点到底省了什么恢复工作","WAL 到底先写日志还是先写数据页"]}
+{"split":"开发","query":"查询每班前三名，包括并列学生","criterion":"正文讲解组内排名、并列或按组取最高分的 SQL。","expected_titles":["窗口函数三种排名区别","SQL查每门课最高分学生写法"]}
+{"split":"留出","query":"同一程序派生出孩子以后，父亲修改变量会改变孩子手中的值吗","criterion":"正文解释 fork 后父子进程的变量或地址空间。","expected_titles":["fork后父子进程变量互不影响吗"]}
+{"split":"留出","query":"测试已经走过了每一行，怎么还能漏掉缺陷","criterion":"正文区分测试覆盖与测试效果。","expected_titles":["测试覆盖率够高就够了吗"]}
+{"split":"留出","query":"物理内存加大了反而调入更多页面，这种反常现象如何解释","criterion":"正文讨论 FIFO 置换和 Belady 异常。","expected_titles":["FIFO页面置换与Belady异常讨论"]}
+{"split":"留出","query":"复制一份对象以后修改里面的列表，原件竟然也跟着变","criterion":"正文解释嵌套对象引用与深浅拷贝。","expected_titles":["深拷贝和浅拷贝到底差在哪"]}

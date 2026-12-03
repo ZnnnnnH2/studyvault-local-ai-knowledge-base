@@ -78,6 +78,18 @@ class ChatGPTExportTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             app.parse_chatgpt_export(only_system)
 
+    def test_cyclic_visible_and_hidden_parent_chains_do_not_hide_neighbouring_records(self):
+        broken,good=export_fixture()[:2]
+        broken["mapping"]["u1"]["parent"]="a1"
+        candidates=list(app.chatgpt_candidates(self.path,[broken,good]))
+        self.assertIn("可见消息的父链存在循环",candidates[0][1])
+        self.assertEqual(candidates[1][0]["source_id"],"chatgpt-conv-2")
+        broken=export_fixture()[0]
+        broken["mapping"]["tool"]["parent"]="tool"
+        candidates=list(app.chatgpt_candidates(self.path,[broken,good]))
+        self.assertIn("隐藏节点的父链存在循环",candidates[0][1])
+        self.assertIsNotNone(candidates[1][0])
+
     def test_upload_preview_lists_each_conversation_and_imports_selected_ones(self):
         with patch.object(app, 'DB_PATH', self.directory / 'studyvault.db'), TestClient(app.app) as client:
             with self.path.open('rb') as stream:
@@ -93,7 +105,10 @@ class ChatGPTExportTest(unittest.TestCase):
             self.assertEqual((status['imported'], status['results'][0]['title']), (1, '外键和级联删除'))
             with app.connect() as db:
                 row = db.execute("SELECT c.title,co.course_name,s.platform_name,COUNT(m.message_id) FROM conversation c JOIN course co USING(course_id) JOIN conversation_source s USING(source_id) JOIN message m USING(conversation_id) GROUP BY c.conversation_id").fetchone()
-            self.assertEqual(tuple(row), ('外键和级联删除', '数据库系统概论', 'ChatGPT', 4))
+            # The reader still opens the four-turn active path. Both edited messages
+            # have their own IDs too, for branch-specific notes and comparisons.
+            self.assertEqual(tuple(row), ('外键和级联删除', '数据库系统概论', 'ChatGPT', 6))
+            self.assertEqual(len(client.get('/api/conversations/1').json()['messages']), 4)
             with self.path.open('rb') as stream:
                 again = client.post('/api/import/preview', files=[('files', ('conversations.json', stream, 'application/json'))]).json()
             self.assertEqual(again['counts'], {'NEW': 1, 'DUPLICATE': 1, 'INVALID': 0})

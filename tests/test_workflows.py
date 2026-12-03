@@ -166,6 +166,23 @@ class ApiWorkflowTest(DatabaseTest):
         wrong = self.client.post(f"/api/reviews/{card['review_card_id']}/complete?grade=wrong").json()
         self.assertEqual((wrong['review_count'], wrong['interval_days']), (0, 1))
 
+    def test_queue_paginates_and_rejects_a_second_grade_from_stale_tab(self):
+        with app.connect() as db:
+            messages = db.execute("SELECT message_id FROM message ORDER BY message_id LIMIT 12").fetchall()
+            db.executemany("""INSERT INTO review_card(message_id,owner_id,question,answer,due_at)
+                VALUES(?,1,'题干','答案','2000-01-01 08:00:00')""", [(m[0],) for m in messages])
+        queue = self.client.get('/api/reviews/queue',params={'limit':5}).json()
+        second = self.client.get('/api/reviews/queue',params={'limit':5,'offset':5}).json()
+        self.assertEqual(queue['total'],12)
+        self.assertTrue({i['review_card_id'] for i in queue['items']}.isdisjoint(i['review_card_id'] for i in second['items']))
+        card = queue['items'][0]
+        attempt = {'grade':'correct','expected_due':card['due_at'],'expected_log_id':card['last_log_id']}
+        action = f"/api/reviews/{card['review_card_id']}/complete"
+        self.assertEqual(self.client.post(action,params=attempt).status_code,200)
+        self.assertEqual(self.client.post(action,params=dict(attempt,grade='wrong')).status_code,409)
+        self.assertEqual(self.client.get('/api/reviews/history').json()['total'],1)
+        self.assertEqual(self.client.get('/api/reviews/queue',params={'limit':5,'offset':999}).json()['offset'],10)
+
     def test_review_and_annotation_validation_and_ownership(self):
         mid, cid = self.first_message()
         for payload, expected in [({'message_id': mid, 'question': ' ', 'answer': 'a'}, 400),

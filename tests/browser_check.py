@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import uvicorn
 from playwright.async_api import async_playwright, expect
+from browser_navigation import click_topnav_item, open_view
 
 BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE))
@@ -55,9 +56,9 @@ async def regression(browser, base_url: str) -> dict:
     await page.goto(base_url)
     await page.wait_for_function("window.studyReady === true")
     await expect(page.locator('#page-title')).to_have_text('错题本')
-    await page.locator('.nav[data-view="overview"]').click()
+    await open_view(page, 'overview')
     await expect(page.locator('[data-count="conversations"] .value')).to_have_text('25')
-    await page.locator('.nav[data-view="library"]').click()
+    await open_view(page, 'library')
     await expect(page.locator('.conversation-item')).to_have_count(20)
     await expect(page.locator('#page-info')).to_contain_text('第 1 / 2 页')
     await page.locator('.conversation-item').first.click()
@@ -131,7 +132,7 @@ async def regression(browser, base_url: str) -> dict:
 
     for index, grade in [(1, 'correct'), (0, 'wrong')]:
         if index == 0:
-            await page.locator('.nav[data-view="library"]').click()
+            await open_view(page, 'library')
             await page.locator('.conversation-item').first.click()
             await expect(page.locator('.message')).to_have_count(2)
         message = page.locator('.message').nth(index)
@@ -140,14 +141,14 @@ async def regression(browser, base_url: str) -> dict:
         await message.locator('[name="question"]').fill('外键维护什么完整性？')
         await message.locator('.review-form button').click()
         await expect(message.locator('.added-review')).to_have_text('已加入复习')
-        await page.locator('.nav[data-view="review"]').click()
+        await open_view(page, 'review')
         await expect(page.locator('.review-card')).to_have_count(1)
         await page.locator('.reveal-answer').first.click()
         await page.locator(f'[data-grade="{grade}"]').click()
         await expect(page.locator('#review-list')).to_contain_text('今天没卡要复习')
     await page.reload()
     await page.wait_for_function("window.studyReady === true")
-    await page.locator('.nav[data-view="library"]').click()
+    await open_view(page, 'library')
     await page.locator('#query').fill('样例 00')
     await page.locator('#search-button').click()
     await expect(page.locator('.conversation-item')).to_have_count(1)
@@ -155,7 +156,7 @@ async def regression(browser, base_url: str) -> dict:
     await expect(page.locator('.added-review')).to_have_count(2)
 
     async with page.expect_download() as download_info:
-        await page.locator('.topbar-actions a[href="/api/export/conversations.json"]').click()
+        await click_topnav_item(page, 'a[href="/api/export/conversations.json"]')
     download = await download_info.value
     data = json.loads(Path(await download.path()).read_text(encoding='utf-8'))
     assert len(data) == 25 and sum(len(x['messages']) for x in data) == 50
@@ -165,14 +166,14 @@ async def regression(browser, base_url: str) -> dict:
         await page.locator('#course-export').click()
     markdown = Path(await (await download_info.value).path()).read_text(encoding='utf-8')
     assert markdown.count('## SQL 外键学习') == 25
-    await page.locator('.nav[data-view="data"]').click()
+    await open_view(page, 'data')
     for endpoint, name in [('/api/export/structured.jsonl', 'structured_manifest_final.jsonl'),
                            ('/api/export/manual-annotations.jsonl', 'manual_annotations_all.jsonl')]:
         async with page.expect_download() as download_info:
             await page.locator(f'.snapshot-links a[href="{endpoint}"]').click()
         path = Path(await (await download_info.value).path())
         assert hashlib.sha256(path.read_bytes()).digest() == hashlib.sha256((BASE / 'staging' / name).read_bytes()).digest()
-    await page.locator('.nav[data-view="stats"]').click()
+    await open_view(page, 'stats')
     await expect(page.locator('#source-stats')).to_contain_text('Codex')
     assert errors == [], errors
     result = {'passed': True, 'browser': 'Microsoft Edge (headless)', 'javascript_errors': errors,
@@ -216,24 +217,25 @@ async def capture_report(browser, base_url: str) -> dict:
     await expect(message.locator('.annotation.type-question')).to_have_count(1)
     await message.locator('.annotation.type-question').scroll_into_view_if_needed()
     await screenshot('04-new-doubt.png')
-    await page.locator('.nav[data-view="review"]').click()
+    await open_view(page, 'review')
     await expect(page.locator('.review-card').first).to_be_visible()
     await page.locator('.reveal-answer').first.click()
     await screenshot('05-review.png')
-    await page.locator('.nav[data-view="library"]').click()
+    await open_view(page, 'library')
     await expect(page.locator('#conversation-list[aria-busy="false"]')).to_be_visible()
     await expect(page.locator('#page-info')).to_contain_text('第 1 /')
     await screenshot('06-library.png')
-    await page.locator('.nav[data-view="stats"]').click()
+    await open_view(page, 'stats')
     await expect(page.locator('#course-stats .stat-row').first).to_be_visible()
     await screenshot('07-statistics.png')
-    await page.locator('.nav[data-view="ask"]').click()
+    await open_view(page, 'ask')
+    await page.get_by_role('tab', name='数据查询').click()
     await expect(page.locator('#t2s-mode')).not_to_have_text('检测中…')
     await page.locator('#t2s-question').fill('哪门课我还没弄懂的疑问最多？')
     await page.locator('#t2s-form button').click()
     await expect(page.locator('#t2s-result table, #t2s-result .empty-state, #app-status:not(:empty)').first).to_be_visible(timeout=90000)
     await screenshot('08-text2sql.png')
-    await page.locator('.nav[data-view="data"]').click()
+    await open_view(page, 'data')
     from test_chatgpt_export import export_fixture
     export = Path(tempfile.mkdtemp(prefix='studyvault-export-')) / 'conversations.json'
     export.write_text(json.dumps(export_fixture(), ensure_ascii=False), encoding='utf-8')

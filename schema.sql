@@ -232,7 +232,91 @@ CREATE TABLE IF NOT EXISTS review_log (
     ease_after REAL
 );
 CREATE INDEX IF NOT EXISTS idx_review_log_card_time ON review_log(review_card_id, reviewed_at DESC);
+CREATE TABLE IF NOT EXISTS review_grade_receipt (
+    review_log_id INTEGER PRIMARY KEY REFERENCES review_log ON DELETE CASCADE,
+    ticket TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
+    lapses_before INTEGER NOT NULL CHECK(lapses_before>=0)
+);
+CREATE TABLE IF NOT EXISTS review_grade_change (
+    request_id TEXT PRIMARY KEY,
+    review_log_id INTEGER NOT NULL REFERENCES review_grade_receipt ON DELETE CASCADE,
+    prior_ticket TEXT NOT NULL,
+    before_grade TEXT NOT NULL CHECK(before_grade IN ('correct','wrong')),
+    after_grade TEXT NOT NULL CHECK(after_grade IN ('correct','wrong') AND after_grade<>before_grade),
+    changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_review_grade_changes ON review_grade_change(review_log_id);
 CREATE INDEX IF NOT EXISTS idx_curation_record ON audit_log(table_name, record_id, operation, audit_id DESC);
+
+-- A platform may serve several models. Keep the model reported for each answer.
+CREATE TABLE IF NOT EXISTS message_model (
+    message_id INTEGER PRIMARY KEY REFERENCES message(message_id) ON DELETE CASCADE,
+    model_name TEXT NOT NULL CHECK(length(trim(model_name)) BETWEEN 1 AND 200)
+);
+
+CREATE TABLE IF NOT EXISTS answer_comparison (
+    comparison_id INTEGER PRIMARY KEY,
+    owner_id INTEGER NOT NULL REFERENCES app_user(user_id),
+    question TEXT NOT NULL,
+    answer_a INTEGER NOT NULL REFERENCES message(message_id) ON DELETE CASCADE,
+    answer_b INTEGER NOT NULL REFERENCES message(message_id) ON DELETE CASCADE,
+    verdict TEXT CHECK(verdict IN ('A','B','both','neither','unsure')),
+    evidence_side TEXT CHECK(evidence_side IN ('A','B')),
+    evidence_quote TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK(answer_a <> answer_b),
+    CHECK((verdict IS NULL AND evidence_side IS NULL AND evidence_quote IS NULL) OR
+          (verdict IS NOT NULL AND evidence_side IS NOT NULL AND evidence_quote IS NOT NULL))
+);
+
+CREATE TABLE IF NOT EXISTS exam_plan (
+    plan_id INTEGER PRIMARY KEY,
+    owner_id INTEGER NOT NULL REFERENCES app_user(user_id),
+    course_id INTEGER NOT NULL REFERENCES course(course_id),
+    title TEXT NOT NULL, start_date TEXT NOT NULL, exam_date TEXT NOT NULL,
+    daily_minutes INTEGER NOT NULL CHECK(daily_minutes BETWEEN 5 AND 720),
+    revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1),
+    CHECK(start_date < exam_date)
+);
+CREATE TABLE IF NOT EXISTS exam_task (
+    task_id INTEGER PRIMARY KEY,
+    plan_id INTEGER NOT NULL REFERENCES exam_plan(plan_id) ON DELETE CASCADE,
+    study_date TEXT NOT NULL, chapter TEXT NOT NULL, activity TEXT NOT NULL,
+    minutes INTEGER NOT NULL CHECK(minutes > 0),
+    done INTEGER NOT NULL DEFAULT 0 CHECK(done IN (0,1)),
+    active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
+    UNIQUE(plan_id,study_date,chapter,activity)
+);
+CREATE TABLE IF NOT EXISTS exam_plan_day (
+    plan_id INTEGER NOT NULL REFERENCES exam_plan ON DELETE CASCADE,
+    study_date TEXT NOT NULL,
+    available_minutes INTEGER NOT NULL CHECK(available_minutes BETWEEN 0 AND 720),
+    PRIMARY KEY(plan_id,study_date)
+);
+CREATE TABLE IF NOT EXISTS exam_plan_chapter (
+    plan_id INTEGER NOT NULL REFERENCES exam_plan ON DELETE CASCADE,
+    position INTEGER NOT NULL, chapter TEXT NOT NULL,
+    PRIMARY KEY(plan_id,position), UNIQUE(plan_id,chapter)
+);
+CREATE TABLE IF NOT EXISTS exam_plan_calendar (
+    plan_id INTEGER PRIMARY KEY REFERENCES exam_plan ON DELETE CASCADE,
+    calendar_uid TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16))))
+        CHECK(length(calendar_uid)=32 AND calendar_uid NOT GLOB '*[^0-9a-f]*'),
+    changed_at TEXT NOT NULL DEFAULT (strftime('%Y%m%dT%H%M%SZ','now'))
+        CHECK(length(changed_at)=16 AND changed_at GLOB '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z')
+);
+CREATE TRIGGER IF NOT EXISTS exam_plan_calendar_change AFTER UPDATE OF revision ON exam_plan BEGIN
+    UPDATE exam_plan_calendar SET changed_at=strftime('%Y%m%dT%H%M%SZ','now') WHERE plan_id=NEW.plan_id;
+END;
+CREATE TABLE IF NOT EXISTS exam_source_question (
+    source_question_id INTEGER PRIMARY KEY,
+    owner_id INTEGER NOT NULL REFERENCES app_user(user_id),
+    course_id INTEGER NOT NULL REFERENCES course(course_id),
+    point_id INTEGER NOT NULL REFERENCES knowledge_point(point_id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK(kind IN ('paper','web')),
+    source_title TEXT NOT NULL, source_url TEXT, question TEXT NOT NULL,
+    UNIQUE(owner_id,course_id,point_id,kind,source_title,question)
+);
 
 CREATE TABLE IF NOT EXISTS conversation_state (
     owner_id INTEGER NOT NULL REFERENCES app_user(user_id),

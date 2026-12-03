@@ -73,6 +73,39 @@ class UsabilityTest(DatabaseTest):
         for invalid in ({'question': ' '}, {'due_at': '2030-01-01T00:00:00'}, {}):
             self.assertEqual(self.client.patch(f'/api/reviews/cards/{rid}', json=invalid).status_code, 400)
 
+    def test_concurrent_card_edits_merge_independent_fields_and_expose_conflicts(self):
+        rid=self.make_card()['review_card_id']
+        url=f'/api/reviews/cards/{rid}'
+        baseline=self.client.get('/api/reviews/cards?editable=true').json()['items'][0]['edit_guard']
+        def change(guard,**values):
+            return self.client.patch(url,json={**values,'guard':{'key':guard['key'],'versions':{
+                name:guard['versions'][name] for name in values}}})
+        change(baseline,answer='甲窗口核对过的答案').raise_for_status()
+        change(baseline,question='乙窗口修订的问题').raise_for_status()
+        retry=change(baseline,answer='甲窗口核对过的答案')
+        self.assertEqual(retry.status_code,200)
+        conflict=change(baseline,answer='乙窗口的旧草稿',status='SUSPENDED')
+        self.assertEqual(conflict.status_code,409)
+        problem=conflict.json()['detail']
+        self.assertEqual(problem['code'],'card_changed')
+        self.assertEqual(list(problem['fields']),['answer'])
+        self.assertEqual(problem['fields']['answer']['value'],'甲窗口核对过的答案')
+        live=self.client.get('/api/reviews/cards?editable=true').json()['items'][0]
+        self.assertEqual((live['question'],live['answer'],live['status']),('乙窗口修订的问题','甲窗口核对过的答案','ACTIVE'))
+        with app.connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM audit_log WHERE operation='EDIT_CARD'").fetchone()[0],2)
+        change(live['edit_guard'],answer='手工核对后的答案',status='SUSPENDED').raise_for_status()
+        with app.connect() as db:
+            db.execute('DELETE FROM review_card WHERE review_card_id=?',(rid,))
+        replacement=self.make_card()['review_card_id']
+        self.assertEqual(replacement,rid)
+        stale=change(baseline,answer='写到旧卡的草稿')
+        self.assertEqual((stale.status_code,stale.json()['detail']['code']),(409,'card_replaced'))
+        fresh=self.client.get('/api/reviews/cards?editable=true').json()['items'][0]
+        self.assertNotEqual(fresh['edit_guard']['key'],baseline['key'])
+        self.assertEqual(fresh['answer'],'参照完整性')
+        self.assertNotIn('edit_guard',self.client.get('/api/reviews/cards').json()['items'][0])
+
     def test_favorites_progress_and_preferences_persist(self):
         self.client.post('/api/library/favorite', json={'conversation_id': self.cid, 'is_favorite': True})
         self.client.post('/api/library/progress', json={'conversation_id': self.cid, 'message_id': self.mid})

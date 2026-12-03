@@ -1,4 +1,5 @@
 studyvault.db
+studyvault-group.db
 backups/
 __pycache__/
 .venv/

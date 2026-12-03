@@ -1,0 +1,2260 @@
+{
+  "corpus_sha256": "0fe4fb3042a219b9fd2749bfc160273ffc29bc87865691218d7c3f305d336bdd",
+  "labels_sha256": "9030c7bbb8f2985b346e922c5960bb259fecca3f11d45c3bc7ff3f23611d3b13",
+  "modes": {
+    "keyword": {
+      "metrics": {
+        "development": {
+          "positives": 10,
+          "hit_1": 0,
+          "hit_5": 0,
+          "mrr_5": 0.0,
+          "unanswerable": 8,
+          "empty": 8,
+          "unrelated_returned": 0,
+          "median_ms": 5.5,
+          "p95_ms": 11.3
+        },
+        "holdout": {
+          "positives": 10,
+          "hit_1": 0,
+          "hit_5": 0,
+          "mrr_5": 0.0,
+          "unanswerable": 8,
+          "empty": 8,
+          "unrelated_returned": 0,
+          "median_ms": 5.3,
+          "p95_ms": 6.1
+        },
+        "legacy": {
+          "positives": 12,
+          "hit_1": 0,
+          "hit_5": 0,
+          "mrr_5": 0.0,
+          "unanswerable": 0,
+          "empty": 0,
+          "unrelated_returned": 0,
+          "median_ms": 5.5,
+          "p95_ms": 5.9
+        }
+      },
+      "cases": [
+        {
+          "id": "D01",
+          "split": "development",
+          "query": "两个表之间怎么防止挂空的引用",
+          "criterion": "解释外键对不存在父记录的引用约束或级联行为。",
+          "expected_titles": [
+            "外键与参照完整性到底保证啥",
+            "订单明细外键与级联删除设计"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 11.3
+        },
+        {
+          "id": "D02",
+          "split": "development",
+          "query": "怎么找到一条查询慢在哪里",
+          "criterion": "用执行计划或索引使用情况诊断 SQL 查询性能。",
+          "expected_titles": [
+            "看懂 EXPLAIN 执行计划作业讨论",
+            "索引失效的常见写法讨论"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 6.4
+        },
+        {
+          "id": "D03",
+          "split": "development",
+          "query": "这一列有空值，数的时候算几个人",
+          "criterion": "区分按行计数与按列计数时跳过 NULL。",
+          "expected_titles": [
+            "COUNT(*)与COUNT(列)的NULL差异"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.6
+        },
+        {
+          "id": "D04",
+          "split": "development",
+          "query": "学生能参加好几个社团，一个社团也有好多人，建表时这种联系怎么放",
+          "criterion": "将多对多联系转换为独立关系表。",
+          "expected_titles": [
+            "多对多E-R图转关系模式作业讨论"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.5
+        },
+        {
+          "id": "D05",
+          "split": "development",
+          "query": "假装先把资源给他，怎么知道所有进程最后都有机会执行完",
+          "criterion": "以试分配和安全序列判断资源分配可行性。",
+          "expected_titles": [
+            "银行家算法安全序列怎么找"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 6.0
+        },
+        {
+          "id": "D06",
+          "split": "development",
+          "query": "急事排在前面，为什么被低优先级的线程一直拖住",
+          "criterion": "用任务阻塞或锁解释优先级反转。",
+          "expected_titles": [
+            "优先级反转是怎么回事"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.5
+        },
+        {
+          "id": "D07",
+          "split": "development",
+          "query": "想让没用的特征权重直接变成零，惩罚项选哪种",
+          "criterion": "比较 L1/L2 惩罚得到零系数或稀疏解的性质。",
+          "expected_titles": [
+            "L1与L2正则化稀疏解之争"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.8
+        },
+        {
+          "id": "D08",
+          "split": "development",
+          "query": "跑单元测试，不想真请求支付接口，有什么办法假装它正常返回",
+          "criterion": "用 mock 替代真实依赖创建可控的测试。",
+          "expected_titles": [
+            "什么时候该用 mock 替身"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.9
+        },
+        {
+          "id": "D09",
+          "split": "development",
+          "query": "两个变量的内容一样，它们一定指着同一个对象吗",
+          "criterion": "区分相等与对象标识。",
+          "expected_titles": [
+            "is 和 == 到底差在哪"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.5
+        },
+        {
+          "id": "D10",
+          "split": "development",
+          "query": "左边的学生一行都不能丢，右边成绩的条件加在哪儿",
+          "criterion": "比较 LEFT JOIN 的 ON 与 WHERE 过滤对保留行的影响。",
+          "expected_titles": [
+            "LEFT JOIN 右表条件位置辨析"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.6
+        },
+        {
+          "id": "D11",
+          "split": "development",
+          "query": "莫扎特长笛协奏曲第二乐章",
+          "criterion": "需要该协奏曲的第二乐章资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.6
+        },
+        {
+          "id": "D12",
+          "split": "development",
+          "query": "北海道十一月海钓的鱼种",
+          "criterion": "需要北海道当季海钓对象资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.3
+        },
+        {
+          "id": "D13",
+          "split": "development",
+          "query": "金丝雀换羽季需要多久",
+          "criterion": "需要鸟类换羽周期资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.8
+        },
+        {
+          "id": "D14",
+          "split": "development",
+          "query": "修复中提琴的乌木指板",
+          "criterion": "需要弦乐器指板维护资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.5
+        },
+        {
+          "id": "D15",
+          "split": "development",
+          "query": "如何制作藏红花炖饭",
+          "criterion": "需要具体食谱。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.4
+        },
+        {
+          "id": "D16",
+          "split": "development",
+          "query": "今早冰岛火山喷发的位置",
+          "criterion": "需要冰岛火山喷发地点资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.4
+        },
+        {
+          "id": "D17",
+          "split": "development",
+          "query": "PostGIS 把经纬度投影到米制坐标系用哪个函数",
+          "criterion": "需要 PostGIS 空间坐标变换资料，关系代数投影不支持此题。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.4
+        },
+        {
+          "id": "D18",
+          "split": "development",
+          "query": "陶笛指孔位置怎么调整音才准",
+          "criterion": "需要乐器音孔与音准资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.0
+        },
+        {
+          "id": "H01",
+          "split": "holdout",
+          "query": "成绩一样的人想并列，下一位要不要跳一个名次",
+          "criterion": "比较排名函数的并列和跳号行为。",
+          "expected_titles": [
+            "窗口函数三种排名区别"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.8
+        },
+        {
+          "id": "H02",
+          "split": "holdout",
+          "query": "先把某些行筛掉，再筛一组人，两个条件分别写哪儿",
+          "criterion": "区分分组前行条件和分组后条件。",
+          "expected_titles": [
+            "WHERE 和 HAVING 执行顺序讨论"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.3
+        },
+        {
+          "id": "H03",
+          "split": "holdout",
+          "query": "锁一直拿着，去掉其中一个等待的箭头能打破那个圈吗",
+          "criterion": "用等待图环或循环等待条件说明死锁。",
+          "expected_titles": [
+            "死锁检测等待图到底怎么看",
+            "死锁四条件：互斥占有等待与循环"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.4
+        },
+        {
+          "id": "H04",
+          "split": "holdout",
+          "query": "磁盘只朝一个方向接活，到头再回起点是哪种调度",
+          "criterion": "讨论扫描和循环扫描磁盘调度的方向差异。",
+          "expected_titles": [
+            "SCAN与C-SCAN磁盘调度区别"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 6.1
+        },
+        {
+          "id": "H05",
+          "split": "holdout",
+          "query": "给同一个文件起了两个名字，删掉一个为什么另一个还能读",
+          "criterion": "解释硬链接、目录项与 inode 的关系。",
+          "expected_titles": [
+            "inode、硬链接与软链接区别"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.5
+        },
+        {
+          "id": "H06",
+          "split": "holdout",
+          "query": "先拿全体样本算平均值再去分训练集，是不是偷偷看了考试答案",
+          "criterion": "说明预处理前划分数据或通过交叉验证防止泄漏。",
+          "expected_titles": [
+            "交叉验证里的数据泄漏怎么发生"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.5
+        },
+        {
+          "id": "H07",
+          "split": "holdout",
+          "query": "一千个里面只有一个正例，全猜负怎么也能拿高分",
+          "criterion": "说明类别不平衡下准确率的局限或合适指标。",
+          "expected_titles": [
+            "精确率与召回率的关系讨论",
+            "不平衡分类评估指标讨论"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 4.9
+        },
+        {
+          "id": "H08",
+          "split": "holdout",
+          "query": "两个分支都改了同一行，合到一起的时候该保留谁的",
+          "criterion": "说明如何识别、解决并完成 Git 合并冲突。",
+          "expected_titles": [
+            "Git 合并冲突解决实操"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.2
+        },
+        {
+          "id": "H09",
+          "split": "holdout",
+          "query": "一批测试都要先造同样的临时对象，有没有统一准备和收尾的做法",
+          "criterion": "解释 pytest fixture 的共享设置或清理。",
+          "expected_titles": [
+            "pytest fixture 写法讨论"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.3
+        },
+        {
+          "id": "H10",
+          "split": "holdout",
+          "query": "拆开两张表再拼回去，怎么查会不会冒出原来没有的行",
+          "criterion": "用无损连接判定防止分解后重连出现伪元组。",
+          "expected_titles": [
+            "无损连接分解到底怎么判断"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.3
+        },
+        {
+          "id": "H11",
+          "split": "holdout",
+          "query": "铜版画印刷时应该先把棉纸浸泡多少分钟",
+          "criterion": "需要版画印刷用纸处理资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.3
+        },
+        {
+          "id": "H12",
+          "split": "holdout",
+          "query": "木星卫星之间的轨道共振怎么计算周期",
+          "criterion": "需要天体轨道力学资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.3
+        },
+        {
+          "id": "H13",
+          "split": "holdout",
+          "query": "三角钢琴的延音踏板怎么调行程",
+          "criterion": "需要钢琴部件或调校资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.0
+        },
+        {
+          "id": "H14",
+          "split": "holdout",
+          "query": "山地自行车轮胎的最佳胎压和路面有关吗",
+          "criterion": "需要自行车轮胎与路况资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 4.9
+        },
+        {
+          "id": "H15",
+          "split": "holdout",
+          "query": "十七世纪荷兰油画颜料配比",
+          "criterion": "需要绘画史或颜料配比资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.3
+        },
+        {
+          "id": "H16",
+          "split": "holdout",
+          "query": "黑白胶片显影液的温度和冲洗时间怎么对应",
+          "criterion": "需要胶片化学冲洗资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.5
+        },
+        {
+          "id": "H17",
+          "split": "holdout",
+          "query": "给 JSONB 字段建 GIN 索引时 jsonb_path_ops 支持哪些运算符",
+          "criterion": "需要 PostgreSQL JSONB GIN 操作符类资料，通用 B 树与复合索引资料不足。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.2
+        },
+        {
+          "id": "H18",
+          "split": "holdout",
+          "query": "机械表的游丝是怎样把摆轮恢复到中心位置的",
+          "criterion": "需要机械表游丝与摆轮运行原理。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.7
+        },
+        {
+          "id": "L01",
+          "split": "legacy",
+          "query": "如果先删除父表中的一行，子表会不会留下悬空的数据",
+          "criterion": "正文讨论外键引用或级联删除对孤立子记录的影响。",
+          "expected_titles": [
+            "订单明细外键与级联删除设计",
+            "外键与参照完整性到底保证啥"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.4
+        },
+        {
+          "id": "L02",
+          "split": "legacy",
+          "query": "查询很慢，怎么确认数据库究竟用了哪条访问路径",
+          "criterion": "正文说明执行计划或如何诊断索引是否使用。",
+          "expected_titles": [
+            "看懂 EXPLAIN 执行计划作业讨论",
+            "索引失效的常见写法讨论"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.5
+        },
+        {
+          "id": "L03",
+          "split": "legacy",
+          "query": "明明训练很准，一换测试集就不行",
+          "criterion": "正文讨论训练与测试表现落差、过拟合诊断或抑制方法。",
+          "expected_titles": [
+            "过拟合与偏差方差权衡讨论",
+            "学习曲线判断过拟合还是欠拟合",
+            "Dropout 为什么能抑制过拟合讨论"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.9
+        },
+        {
+          "id": "L04",
+          "split": "legacy",
+          "query": "撤销一次已经推到公共仓库的提交，还想保留历史",
+          "criterion": "正文解释保留历史的撤销策略或改写公共分支的后果。",
+          "expected_titles": [
+            "Git reset 与 revert 到底差在哪",
+            "rebase 改写历史与公共分支风险"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.7
+        },
+        {
+          "id": "L05",
+          "split": "legacy",
+          "query": "前几次调用创建的列表为何下次调用还在",
+          "criterion": "正文解释 Python 可变默认参数跨次调用复用。",
+          "expected_titles": [
+            "Python 默认参数重创建误解讨论"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.5
+        },
+        {
+          "id": "L06",
+          "split": "legacy",
+          "query": "两个人同时买最后一件商品，怎样防止卖出两件",
+          "criterion": "正文讨论库存并发更新或版本号防超卖。",
+          "expected_titles": [
+            "版本号乐观锁防超卖讨论"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.5
+        },
+        {
+          "id": "L07",
+          "split": "legacy",
+          "query": "突然断电，重启之后还要把哪些操作重做",
+          "criterion": "正文说明崩溃恢复判定、检查点或预写日志的作用。",
+          "expected_titles": [
+            "崩溃恢复中UNDO与REDO的判定",
+            "检查点到底省了什么恢复工作",
+            "WAL 到底先写日志还是先写数据页"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.1
+        },
+        {
+          "id": "L08",
+          "split": "legacy",
+          "query": "查询每班前三名，包括并列学生",
+          "criterion": "正文讲解组内排名、并列或按组取最高分的 SQL。",
+          "expected_titles": [
+            "窗口函数三种排名区别",
+            "SQL查每门课最高分学生写法"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.2
+        },
+        {
+          "id": "L09",
+          "split": "legacy",
+          "query": "同一程序派生出孩子以后，父亲修改变量会改变孩子手中的值吗",
+          "criterion": "正文解释 fork 后父子进程的变量或地址空间。",
+          "expected_titles": [
+            "fork后父子进程变量互不影响吗"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.7
+        },
+        {
+          "id": "L10",
+          "split": "legacy",
+          "query": "测试已经走过了每一行，怎么还能漏掉缺陷",
+          "criterion": "正文区分测试覆盖与测试效果。",
+          "expected_titles": [
+            "测试覆盖率够高就够了吗"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.0
+        },
+        {
+          "id": "L11",
+          "split": "legacy",
+          "query": "物理内存加大了反而调入更多页面，这种反常现象如何解释",
+          "criterion": "正文讨论 FIFO 置换和 Belady 异常。",
+          "expected_titles": [
+            "FIFO页面置换与Belady异常讨论"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.2
+        },
+        {
+          "id": "L12",
+          "split": "legacy",
+          "query": "复制一份对象以后修改里面的列表，原件竟然也跟着变",
+          "criterion": "正文解释嵌套对象引用与深浅拷贝。",
+          "expected_titles": [
+            "深拷贝和浅拷贝到底差在哪"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 5.4
+        }
+      ]
+    },
+    "offline": {
+      "metrics": {
+        "development": {
+          "positives": 10,
+          "hit_1": 5,
+          "hit_5": 8,
+          "mrr_5": 0.6083,
+          "unanswerable": 8,
+          "empty": 8,
+          "unrelated_returned": 0,
+          "median_ms": 17.4,
+          "p95_ms": 43.3
+        },
+        "holdout": {
+          "positives": 10,
+          "hit_1": 8,
+          "hit_5": 8,
+          "mrr_5": 0.8,
+          "unanswerable": 8,
+          "empty": 5,
+          "unrelated_returned": 12,
+          "median_ms": 15.6,
+          "p95_ms": 22.6
+        },
+        "legacy": {
+          "positives": 12,
+          "hit_1": 8,
+          "hit_5": 10,
+          "mrr_5": 0.7361,
+          "unanswerable": 0,
+          "empty": 0,
+          "unrelated_returned": 0,
+          "median_ms": 16.1,
+          "p95_ms": 19.2
+        }
+      },
+      "cases": [
+        {
+          "id": "D01",
+          "split": "development",
+          "query": "两个表之间怎么防止挂空的引用",
+          "criterion": "解释外键对不存在父记录的引用约束或级联行为。",
+          "expected_titles": [
+            "外键与参照完整性到底保证啥",
+            "订单明细外键与级联删除设计"
+          ],
+          "top_5": [
+            "多级反馈队列调度怎么运转",
+            "UNION 与 UNION ALL 怎么选",
+            "自然连接与等值连接区别辨析",
+            "关系代数选择投影连接怎么理解",
+            "版本号乐观锁防超卖讨论"
+          ],
+          "rank_at_5": null,
+          "total": 6,
+          "elapsed_ms": 43.3
+        },
+        {
+          "id": "D02",
+          "split": "development",
+          "query": "怎么找到一条查询慢在哪里",
+          "criterion": "用执行计划或索引使用情况诊断 SQL 查询性能。",
+          "expected_titles": [
+            "看懂 EXPLAIN 执行计划作业讨论",
+            "索引失效的常见写法讨论"
+          ],
+          "top_5": [
+            "可重复读到底会不会幻读",
+            "相关子查询逐行执行怎么理解",
+            "看懂 EXPLAIN 执行计划作业讨论",
+            "聚簇索引和非聚簇索引怎么区分"
+          ],
+          "rank_at_5": 3,
+          "total": 4,
+          "elapsed_ms": 17.1
+        },
+        {
+          "id": "D03",
+          "split": "development",
+          "query": "这一列有空值，数的时候算几个人",
+          "criterion": "区分按行计数与按列计数时跳过 NULL。",
+          "expected_titles": [
+            "COUNT(*)与COUNT(列)的NULL差异"
+          ],
+          "top_5": [
+            "COUNT(*)与COUNT(列)的NULL差异"
+          ],
+          "rank_at_5": 1,
+          "total": 1,
+          "elapsed_ms": 18.2
+        },
+        {
+          "id": "D04",
+          "split": "development",
+          "query": "学生能参加好几个社团，一个社团也有好多人，建表时这种联系怎么放",
+          "criterion": "将多对多联系转换为独立关系表。",
+          "expected_titles": [
+            "多对多E-R图转关系模式作业讨论"
+          ],
+          "top_5": [
+            "银行家算法安全序列怎么找"
+          ],
+          "rank_at_5": null,
+          "total": 1,
+          "elapsed_ms": 19.3
+        },
+        {
+          "id": "D05",
+          "split": "development",
+          "query": "假装先把资源给他，怎么知道所有进程最后都有机会执行完",
+          "criterion": "以试分配和安全序列判断资源分配可行性。",
+          "expected_titles": [
+            "银行家算法安全序列怎么找"
+          ],
+          "top_5": [
+            "SJF非抢占会饿死进程吗",
+            "死锁四条件：互斥占有等待与循环",
+            "多级反馈队列调度怎么运转",
+            "银行家算法安全序列怎么找"
+          ],
+          "rank_at_5": 4,
+          "total": 4,
+          "elapsed_ms": 19.2
+        },
+        {
+          "id": "D06",
+          "split": "development",
+          "query": "急事排在前面，为什么被低优先级的线程一直拖住",
+          "criterion": "用任务阻塞或锁解释优先级反转。",
+          "expected_titles": [
+            "优先级反转是怎么回事"
+          ],
+          "top_5": [
+            "优先级反转是怎么回事",
+            "多级反馈队列调度怎么运转",
+            "SJF非抢占会饿死进程吗"
+          ],
+          "rank_at_5": 1,
+          "total": 3,
+          "elapsed_ms": 18.4
+        },
+        {
+          "id": "D07",
+          "split": "development",
+          "query": "想让没用的特征权重直接变成零，惩罚项选哪种",
+          "criterion": "比较 L1/L2 惩罚得到零系数或稀疏解的性质。",
+          "expected_titles": [
+            "L1与L2正则化稀疏解之争"
+          ],
+          "top_5": [
+            "L1与L2正则化稀疏解之争",
+            "过拟合与偏差方差权衡讨论"
+          ],
+          "rank_at_5": 1,
+          "total": 2,
+          "elapsed_ms": 17.6
+        },
+        {
+          "id": "D08",
+          "split": "development",
+          "query": "跑单元测试，不想真请求支付接口，有什么办法假装它正常返回",
+          "criterion": "用 mock 替代真实依赖创建可控的测试。",
+          "expected_titles": [
+            "什么时候该用 mock 替身"
+          ],
+          "top_5": [
+            "单元测试和集成测试到底怎么分工",
+            "什么时候该用 mock 替身"
+          ],
+          "rank_at_5": 2,
+          "total": 2,
+          "elapsed_ms": 18.5
+        },
+        {
+          "id": "D09",
+          "split": "development",
+          "query": "两个变量的内容一样，它们一定指着同一个对象吗",
+          "criterion": "区分相等与对象标识。",
+          "expected_titles": [
+            "is 和 == 到底差在哪"
+          ],
+          "top_5": [
+            "is 和 == 到底差在哪",
+            "fork后父子进程变量互不影响吗",
+            "Python 默认参数重创建误解讨论",
+            "进程与线程地址空间辨析",
+            "Git reset 与 revert 到底差在哪"
+          ],
+          "rank_at_5": 1,
+          "total": 5,
+          "elapsed_ms": 17.1
+        },
+        {
+          "id": "D10",
+          "split": "development",
+          "query": "左边的学生一行都不能丢，右边成绩的条件加在哪儿",
+          "criterion": "比较 LEFT JOIN 的 ON 与 WHERE 过滤对保留行的影响。",
+          "expected_titles": [
+            "LEFT JOIN 右表条件位置辨析"
+          ],
+          "top_5": [
+            "LEFT JOIN 右表条件位置辨析",
+            "给定函数依赖求候选码的思路",
+            "COUNT(*)与COUNT(列)的NULL差异"
+          ],
+          "rank_at_5": 1,
+          "total": 3,
+          "elapsed_ms": 19.3
+        },
+        {
+          "id": "D11",
+          "split": "development",
+          "query": "莫扎特长笛协奏曲第二乐章",
+          "criterion": "需要该协奏曲的第二乐章资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 16.5
+        },
+        {
+          "id": "D12",
+          "split": "development",
+          "query": "北海道十一月海钓的鱼种",
+          "criterion": "需要北海道当季海钓对象资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 16.0
+        },
+        {
+          "id": "D13",
+          "split": "development",
+          "query": "金丝雀换羽季需要多久",
+          "criterion": "需要鸟类换羽周期资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 16.2
+        },
+        {
+          "id": "D14",
+          "split": "development",
+          "query": "修复中提琴的乌木指板",
+          "criterion": "需要弦乐器指板维护资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 14.9
+        },
+        {
+          "id": "D15",
+          "split": "development",
+          "query": "如何制作藏红花炖饭",
+          "criterion": "需要具体食谱。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 16.5
+        },
+        {
+          "id": "D16",
+          "split": "development",
+          "query": "今早冰岛火山喷发的位置",
+          "criterion": "需要冰岛火山喷发地点资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 16.2
+        },
+        {
+          "id": "D17",
+          "split": "development",
+          "query": "PostGIS 把经纬度投影到米制坐标系用哪个函数",
+          "criterion": "需要 PostGIS 空间坐标变换资料，关系代数投影不支持此题。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 18.2
+        },
+        {
+          "id": "D18",
+          "split": "development",
+          "query": "陶笛指孔位置怎么调整音才准",
+          "criterion": "需要乐器音孔与音准资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 15.1
+        },
+        {
+          "id": "H01",
+          "split": "holdout",
+          "query": "成绩一样的人想并列，下一位要不要跳一个名次",
+          "criterion": "比较排名函数的并列和跳号行为。",
+          "expected_titles": [
+            "窗口函数三种排名区别"
+          ],
+          "top_5": [
+            "窗口函数三种排名区别",
+            "SQL查每门课最高分学生写法",
+            "pdb 断点跟踪循环求和调试"
+          ],
+          "rank_at_5": 1,
+          "total": 3,
+          "elapsed_ms": 15.7
+        },
+        {
+          "id": "H02",
+          "split": "holdout",
+          "query": "先把某些行筛掉，再筛一组人，两个条件分别写哪儿",
+          "criterion": "区分分组前行条件和分组后条件。",
+          "expected_titles": [
+            "WHERE 和 HAVING 执行顺序讨论"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 17.2
+        },
+        {
+          "id": "H03",
+          "split": "holdout",
+          "query": "锁一直拿着，去掉其中一个等待的箭头能打破那个圈吗",
+          "criterion": "用等待图环或循环等待条件说明死锁。",
+          "expected_titles": [
+            "死锁检测等待图到底怎么看",
+            "死锁四条件：互斥占有等待与循环"
+          ],
+          "top_5": [
+            "死锁检测等待图到底怎么看",
+            "死锁四条件：互斥占有等待与循环",
+            "优先级反转是怎么回事",
+            "2PL 与死锁的误区讨论",
+            "哲学家就餐解法讨论"
+          ],
+          "rank_at_5": 1,
+          "total": 15,
+          "elapsed_ms": 20.8
+        },
+        {
+          "id": "H04",
+          "split": "holdout",
+          "query": "磁盘只朝一个方向接活，到头再回起点是哪种调度",
+          "criterion": "讨论扫描和循环扫描磁盘调度的方向差异。",
+          "expected_titles": [
+            "SCAN与C-SCAN磁盘调度区别"
+          ],
+          "top_5": [
+            "SCAN与C-SCAN磁盘调度区别",
+            "多级反馈队列调度怎么运转",
+            "前驱图判断冲突可串行化没懂",
+            "时间片轮转平均周转时间计算",
+            "SJF非抢占会饿死进程吗"
+          ],
+          "rank_at_5": 1,
+          "total": 12,
+          "elapsed_ms": 18.6
+        },
+        {
+          "id": "H05",
+          "split": "holdout",
+          "query": "给同一个文件起了两个名字，删掉一个为什么另一个还能读",
+          "criterion": "解释硬链接、目录项与 inode 的关系。",
+          "expected_titles": [
+            "inode、硬链接与软链接区别"
+          ],
+          "top_5": [
+            "inode、硬链接与软链接区别"
+          ],
+          "rank_at_5": 1,
+          "total": 1,
+          "elapsed_ms": 14.6
+        },
+        {
+          "id": "H06",
+          "split": "holdout",
+          "query": "先拿全体样本算平均值再去分训练集，是不是偷偷看了考试答案",
+          "criterion": "说明预处理前划分数据或通过交叉验证防止泄漏。",
+          "expected_titles": [
+            "交叉验证里的数据泄漏怎么发生"
+          ],
+          "top_5": [
+            "交叉验证里的数据泄漏怎么发生",
+            "批量、随机、小批量梯度下降区别"
+          ],
+          "rank_at_5": 1,
+          "total": 2,
+          "elapsed_ms": 16.0
+        },
+        {
+          "id": "H07",
+          "split": "holdout",
+          "query": "一千个里面只有一个正例，全猜负怎么也能拿高分",
+          "criterion": "说明类别不平衡下准确率的局限或合适指标。",
+          "expected_titles": [
+            "精确率与召回率的关系讨论",
+            "不平衡分类评估指标讨论"
+          ],
+          "top_5": [
+            "不平衡分类评估指标讨论"
+          ],
+          "rank_at_5": 1,
+          "total": 1,
+          "elapsed_ms": 15.1
+        },
+        {
+          "id": "H08",
+          "split": "holdout",
+          "query": "两个分支都改了同一行，合到一起的时候该保留谁的",
+          "criterion": "说明如何识别、解决并完成 Git 合并冲突。",
+          "expected_titles": [
+            "Git 合并冲突解决实操"
+          ],
+          "top_5": [
+            "Git 合并冲突解决实操"
+          ],
+          "rank_at_5": 1,
+          "total": 1,
+          "elapsed_ms": 15.4
+        },
+        {
+          "id": "H09",
+          "split": "holdout",
+          "query": "一批测试都要先造同样的临时对象，有没有统一准备和收尾的做法",
+          "criterion": "解释 pytest fixture 的共享设置或清理。",
+          "expected_titles": [
+            "pytest fixture 写法讨论"
+          ],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 16.0
+        },
+        {
+          "id": "H10",
+          "split": "holdout",
+          "query": "拆开两张表再拼回去，怎么查会不会冒出原来没有的行",
+          "criterion": "用无损连接判定防止分解后重连出现伪元组。",
+          "expected_titles": [
+            "无损连接分解到底怎么判断"
+          ],
+          "top_5": [
+            "无损连接分解到底怎么判断"
+          ],
+          "rank_at_5": 1,
+          "total": 1,
+          "elapsed_ms": 15.5
+        },
+        {
+          "id": "H11",
+          "split": "holdout",
+          "query": "铜版画印刷时应该先把棉纸浸泡多少分钟",
+          "criterion": "需要版画印刷用纸处理资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 15.1
+        },
+        {
+          "id": "H12",
+          "split": "holdout",
+          "query": "木星卫星之间的轨道共振怎么计算周期",
+          "criterion": "需要天体轨道力学资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 15.0
+        },
+        {
+          "id": "H13",
+          "split": "holdout",
+          "query": "三角钢琴的延音踏板怎么调行程",
+          "criterion": "需要钢琴部件或调校资料。",
+          "expected_titles": [],
+          "top_5": [
+            "pdb 断点跟踪循环求和调试"
+          ],
+          "rank_at_5": null,
+          "total": 1,
+          "elapsed_ms": 14.3
+        },
+        {
+          "id": "H14",
+          "split": "holdout",
+          "query": "山地自行车轮胎的最佳胎压和路面有关吗",
+          "criterion": "需要自行车轮胎与路况资料。",
+          "expected_titles": [],
+          "top_5": [
+            "随机森林特征随机性讨论"
+          ],
+          "rank_at_5": null,
+          "total": 1,
+          "elapsed_ms": 18.5
+        },
+        {
+          "id": "H15",
+          "split": "holdout",
+          "query": "十七世纪荷兰油画颜料配比",
+          "criterion": "需要绘画史或颜料配比资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 15.1
+        },
+        {
+          "id": "H16",
+          "split": "holdout",
+          "query": "黑白胶片显影液的温度和冲洗时间怎么对应",
+          "criterion": "需要胶片化学冲洗资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 15.0
+        },
+        {
+          "id": "H17",
+          "split": "holdout",
+          "query": "给 JSONB 字段建 GIN 索引时 jsonb_path_ops 支持哪些运算符",
+          "criterion": "需要 PostgreSQL JSONB GIN 操作符类资料，通用 B 树与复合索引资料不足。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 22.6
+        },
+        {
+          "id": "H18",
+          "split": "holdout",
+          "query": "机械表的游丝是怎样把摆轮恢复到中心位置的",
+          "criterion": "需要机械表游丝与摆轮运行原理。",
+          "expected_titles": [],
+          "top_5": [
+            "事务ACID含义梳理",
+            "事务、系统、介质故障区别",
+            "rebase 改写历史与公共分支风险",
+            "检查点到底省了什么恢复工作",
+            "WAL 到底先写日志还是先写数据页"
+          ],
+          "rank_at_5": null,
+          "total": 10,
+          "elapsed_ms": 22.0
+        },
+        {
+          "id": "L01",
+          "split": "legacy",
+          "query": "如果先删除父表中的一行，子表会不会留下悬空的数据",
+          "criterion": "正文讨论外键引用或级联删除对孤立子记录的影响。",
+          "expected_titles": [
+            "订单明细外键与级联删除设计",
+            "外键与参照完整性到底保证啥"
+          ],
+          "top_5": [
+            "订单明细外键与级联删除设计"
+          ],
+          "rank_at_5": 1,
+          "total": 1,
+          "elapsed_ms": 15.8
+        },
+        {
+          "id": "L02",
+          "split": "legacy",
+          "query": "查询很慢，怎么确认数据库究竟用了哪条访问路径",
+          "criterion": "正文说明执行计划或如何诊断索引是否使用。",
+          "expected_titles": [
+            "看懂 EXPLAIN 执行计划作业讨论",
+            "索引失效的常见写法讨论"
+          ],
+          "top_5": [
+            "UNION 与 UNION ALL 怎么选",
+            "聚簇索引和非聚簇索引怎么区分",
+            "索引失效的常见写法讨论",
+            "看懂 EXPLAIN 执行计划作业讨论",
+            "为什么索引用B+树而不是B树"
+          ],
+          "rank_at_5": 3,
+          "total": 21,
+          "elapsed_ms": 19.2
+        },
+        {
+          "id": "L03",
+          "split": "legacy",
+          "query": "明明训练很准，一换测试集就不行",
+          "criterion": "正文讨论训练与测试表现落差、过拟合诊断或抑制方法。",
+          "expected_titles": [
+            "过拟合与偏差方差权衡讨论",
+            "学习曲线判断过拟合还是欠拟合",
+            "Dropout 为什么能抑制过拟合讨论"
+          ],
+          "top_5": [
+            "Dropout 为什么能抑制过拟合讨论",
+            "过拟合与偏差方差权衡讨论",
+            "交叉验证里的数据泄漏怎么发生"
+          ],
+          "rank_at_5": 1,
+          "total": 3,
+          "elapsed_ms": 15.3
+        },
+        {
+          "id": "L04",
+          "split": "legacy",
+          "query": "撤销一次已经推到公共仓库的提交，还想保留历史",
+          "criterion": "正文解释保留历史的撤销策略或改写公共分支的后果。",
+          "expected_titles": [
+            "Git reset 与 revert 到底差在哪",
+            "rebase 改写历史与公共分支风险"
+          ],
+          "top_5": [
+            "rebase 改写历史与公共分支风险",
+            "Git reset 与 revert 到底差在哪",
+            "功能分支和 PR 流程怎么走"
+          ],
+          "rank_at_5": 1,
+          "total": 3,
+          "elapsed_ms": 16.1
+        },
+        {
+          "id": "L05",
+          "split": "legacy",
+          "query": "前几次调用创建的列表为何下次调用还在",
+          "criterion": "正文解释 Python 可变默认参数跨次调用复用。",
+          "expected_titles": [
+            "Python 默认参数重创建误解讨论"
+          ],
+          "top_5": [
+            "Python 默认参数重创建误解讨论"
+          ],
+          "rank_at_5": 1,
+          "total": 1,
+          "elapsed_ms": 15.1
+        },
+        {
+          "id": "L06",
+          "split": "legacy",
+          "query": "两个人同时买最后一件商品，怎样防止卖出两件",
+          "criterion": "正文讨论库存并发更新或版本号防超卖。",
+          "expected_titles": [
+            "版本号乐观锁防超卖讨论"
+          ],
+          "top_5": [
+            "CHECK约束与触发器的分工",
+            "版本号乐观锁防超卖讨论",
+            "功能分支和 PR 流程怎么走",
+            "inode、硬链接与软链接区别",
+            "Bagging和Boosting区别搞懂了吗"
+          ],
+          "rank_at_5": 2,
+          "total": 6,
+          "elapsed_ms": 16.2
+        },
+        {
+          "id": "L07",
+          "split": "legacy",
+          "query": "突然断电，重启之后还要把哪些操作重做",
+          "criterion": "正文说明崩溃恢复判定、检查点或预写日志的作用。",
+          "expected_titles": [
+            "崩溃恢复中UNDO与REDO的判定",
+            "检查点到底省了什么恢复工作",
+            "WAL 到底先写日志还是先写数据页"
+          ],
+          "top_5": [
+            "事务、系统、介质故障区别"
+          ],
+          "rank_at_5": null,
+          "total": 1,
+          "elapsed_ms": 16.1
+        },
+        {
+          "id": "L08",
+          "split": "legacy",
+          "query": "查询每班前三名，包括并列学生",
+          "criterion": "正文讲解组内排名、并列或按组取最高分的 SQL。",
+          "expected_titles": [
+            "窗口函数三种排名区别",
+            "SQL查每门课最高分学生写法"
+          ],
+          "top_5": [
+            "SQL查每门课最高分学生写法",
+            "窗口函数三种排名区别",
+            "COUNT(*)与COUNT(列)的NULL差异",
+            "聚簇索引和非聚簇索引怎么区分",
+            "复合索引最左前缀原则讨论"
+          ],
+          "rank_at_5": 1,
+          "total": 9,
+          "elapsed_ms": 16.1
+        },
+        {
+          "id": "L09",
+          "split": "legacy",
+          "query": "同一程序派生出孩子以后，父亲修改变量会改变孩子手中的值吗",
+          "criterion": "正文解释 fork 后父子进程的变量或地址空间。",
+          "expected_titles": [
+            "fork后父子进程变量互不影响吗"
+          ],
+          "top_5": [
+            "fork后父子进程变量互不影响吗",
+            "Python 默认参数重创建误解讨论"
+          ],
+          "rank_at_5": 1,
+          "total": 2,
+          "elapsed_ms": 16.0
+        },
+        {
+          "id": "L10",
+          "split": "legacy",
+          "query": "测试已经走过了每一行，怎么还能漏掉缺陷",
+          "criterion": "正文区分测试覆盖与测试效果。",
+          "expected_titles": [
+            "测试覆盖率够高就够了吗"
+          ],
+          "top_5": [
+            "NOT IN 遇 NULL 为何查不出结果",
+            "COUNT(*)与COUNT(列)的NULL差异"
+          ],
+          "rank_at_5": null,
+          "total": 2,
+          "elapsed_ms": 15.8
+        },
+        {
+          "id": "L11",
+          "split": "legacy",
+          "query": "物理内存加大了反而调入更多页面，这种反常现象如何解释",
+          "criterion": "正文讨论 FIFO 置换和 Belady 异常。",
+          "expected_titles": [
+            "FIFO页面置换与Belady异常讨论"
+          ],
+          "top_5": [
+            "FIFO页面置换与Belady异常讨论",
+            "fork后父子进程变量互不影响吗",
+            "内存抖动是什么及如何缓解"
+          ],
+          "rank_at_5": 1,
+          "total": 3,
+          "elapsed_ms": 16.2
+        },
+        {
+          "id": "L12",
+          "split": "legacy",
+          "query": "复制一份对象以后修改里面的列表，原件竟然也跟着变",
+          "criterion": "正文解释嵌套对象引用与深浅拷贝。",
+          "expected_titles": [
+            "深拷贝和浅拷贝到底差在哪"
+          ],
+          "top_5": [
+            "深拷贝和浅拷贝到底差在哪"
+          ],
+          "rank_at_5": 1,
+          "total": 1,
+          "elapsed_ms": 15.5
+        }
+      ]
+    },
+    "vector": {
+      "metrics": {
+        "development": {
+          "positives": 10,
+          "hit_1": 5,
+          "hit_5": 10,
+          "mrr_5": 0.7167,
+          "unanswerable": 8,
+          "empty": 8,
+          "unrelated_returned": 0,
+          "median_ms": 118.8,
+          "p95_ms": 170.9
+        },
+        "holdout": {
+          "positives": 10,
+          "hit_1": 9,
+          "hit_5": 10,
+          "mrr_5": 0.925,
+          "unanswerable": 8,
+          "empty": 5,
+          "unrelated_returned": 12,
+          "median_ms": 156.2,
+          "p95_ms": 245.0
+        },
+        "legacy": {
+          "positives": 12,
+          "hit_1": 8,
+          "hit_5": 12,
+          "mrr_5": 0.8056,
+          "unanswerable": 0,
+          "empty": 0,
+          "unrelated_returned": 0,
+          "median_ms": 145.9,
+          "p95_ms": 168.7
+        }
+      },
+      "cases": [
+        {
+          "id": "D01",
+          "split": "development",
+          "query": "两个表之间怎么防止挂空的引用",
+          "criterion": "解释外键对不存在父记录的引用约束或级联行为。",
+          "expected_titles": [
+            "外键与参照完整性到底保证啥",
+            "订单明细外键与级联删除设计"
+          ],
+          "top_5": [
+            "自然连接与等值连接区别辨析",
+            "关系代数选择投影连接怎么理解",
+            "外键与参照完整性到底保证啥",
+            "版本号乐观锁防超卖讨论",
+            "CHECK约束与触发器的分工"
+          ],
+          "rank_at_5": 3,
+          "total": 38,
+          "elapsed_ms": 148.1
+        },
+        {
+          "id": "D02",
+          "split": "development",
+          "query": "怎么找到一条查询慢在哪里",
+          "criterion": "用执行计划或索引使用情况诊断 SQL 查询性能。",
+          "expected_titles": [
+            "看懂 EXPLAIN 执行计划作业讨论",
+            "索引失效的常见写法讨论"
+          ],
+          "top_5": [
+            "聚簇索引和非聚簇索引怎么区分",
+            "相关子查询逐行执行怎么理解",
+            "看懂 EXPLAIN 执行计划作业讨论",
+            "网格搜索和随机搜索调参怎么选",
+            "可重复读到底会不会幻读"
+          ],
+          "rank_at_5": 3,
+          "total": 25,
+          "elapsed_ms": 109.1
+        },
+        {
+          "id": "D03",
+          "split": "development",
+          "query": "这一列有空值，数的时候算几个人",
+          "criterion": "区分按行计数与按列计数时跳过 NULL。",
+          "expected_titles": [
+            "COUNT(*)与COUNT(列)的NULL差异"
+          ],
+          "top_5": [
+            "COUNT(*)与COUNT(列)的NULL差异",
+            "关系代数选择投影连接怎么理解",
+            "多级反馈队列调度怎么运转",
+            "窗口函数三种排名区别",
+            "主键与唯一约束的 NULL 之争"
+          ],
+          "rank_at_5": 1,
+          "total": 17,
+          "elapsed_ms": 122.8
+        },
+        {
+          "id": "D04",
+          "split": "development",
+          "query": "学生能参加好几个社团，一个社团也有好多人，建表时这种联系怎么放",
+          "criterion": "将多对多联系转换为独立关系表。",
+          "expected_titles": [
+            "多对多E-R图转关系模式作业讨论"
+          ],
+          "top_5": [
+            "多对多E-R图转关系模式作业讨论",
+            "银行家算法安全序列怎么找",
+            "关系代数选择投影连接怎么理解",
+            "用关系代数找没选某课的学生",
+            "聚簇索引和非聚簇索引怎么区分"
+          ],
+          "rank_at_5": 1,
+          "total": 14,
+          "elapsed_ms": 119.6
+        },
+        {
+          "id": "D05",
+          "split": "development",
+          "query": "假装先把资源给他，怎么知道所有进程最后都有机会执行完",
+          "criterion": "以试分配和安全序列判断资源分配可行性。",
+          "expected_titles": [
+            "银行家算法安全序列怎么找"
+          ],
+          "top_5": [
+            "SJF非抢占会饿死进程吗",
+            "银行家算法安全序列怎么找",
+            "多级反馈队列调度怎么运转",
+            "死锁四条件：互斥占有等待与循环",
+            "信号量P操作与初值误解讨论"
+          ],
+          "rank_at_5": 2,
+          "total": 18,
+          "elapsed_ms": 146.3
+        },
+        {
+          "id": "D06",
+          "split": "development",
+          "query": "急事排在前面，为什么被低优先级的线程一直拖住",
+          "criterion": "用任务阻塞或锁解释优先级反转。",
+          "expected_titles": [
+            "优先级反转是怎么回事"
+          ],
+          "top_5": [
+            "优先级反转是怎么回事",
+            "SJF非抢占会饿死进程吗",
+            "多级反馈队列调度怎么运转",
+            "用户级线程和内核级线程到底差在哪",
+            "进程与线程地址空间辨析"
+          ],
+          "rank_at_5": 1,
+          "total": 18,
+          "elapsed_ms": 149.1
+        },
+        {
+          "id": "D07",
+          "split": "development",
+          "query": "想让没用的特征权重直接变成零，惩罚项选哪种",
+          "criterion": "比较 L1/L2 惩罚得到零系数或稀疏解的性质。",
+          "expected_titles": [
+            "L1与L2正则化稀疏解之争"
+          ],
+          "top_5": [
+            "L1与L2正则化稀疏解之争",
+            "过拟合与偏差方差权衡讨论",
+            "随机森林特征随机性讨论",
+            "Python 默认参数重创建误解讨论",
+            "订单明细外键与级联删除设计"
+          ],
+          "rank_at_5": 1,
+          "total": 14,
+          "elapsed_ms": 138.8
+        },
+        {
+          "id": "D08",
+          "split": "development",
+          "query": "跑单元测试，不想真请求支付接口，有什么办法假装它正常返回",
+          "criterion": "用 mock 替代真实依赖创建可控的测试。",
+          "expected_titles": [
+            "什么时候该用 mock 替身"
+          ],
+          "top_5": [
+            "单元测试和集成测试到底怎么分工",
+            "什么时候该用 mock 替身",
+            "Dropout 为什么能抑制过拟合讨论",
+            "交叉验证里的数据泄漏怎么发生",
+            "pytest fixture 写法讨论"
+          ],
+          "rank_at_5": 2,
+          "total": 28,
+          "elapsed_ms": 116.4
+        },
+        {
+          "id": "D09",
+          "split": "development",
+          "query": "两个变量的内容一样，它们一定指着同一个对象吗",
+          "criterion": "区分相等与对象标识。",
+          "expected_titles": [
+            "is 和 == 到底差在哪"
+          ],
+          "top_5": [
+            "fork后父子进程变量互不影响吗",
+            "is 和 == 到底差在哪",
+            "Python 默认参数重创建误解讨论",
+            "深拷贝和浅拷贝到底差在哪",
+            "相关子查询逐行执行怎么理解"
+          ],
+          "rank_at_5": 2,
+          "total": 10,
+          "elapsed_ms": 144.2
+        },
+        {
+          "id": "D10",
+          "split": "development",
+          "query": "左边的学生一行都不能丢，右边成绩的条件加在哪儿",
+          "criterion": "比较 LEFT JOIN 的 ON 与 WHERE 过滤对保留行的影响。",
+          "expected_titles": [
+            "LEFT JOIN 右表条件位置辨析"
+          ],
+          "top_5": [
+            "LEFT JOIN 右表条件位置辨析",
+            "用关系代数找没选某课的学生",
+            "窗口函数三种排名区别",
+            "给定函数依赖求候选码的思路",
+            "SQL查每门课最高分学生写法"
+          ],
+          "rank_at_5": 1,
+          "total": 29,
+          "elapsed_ms": 161.4
+        },
+        {
+          "id": "D11",
+          "split": "development",
+          "query": "莫扎特长笛协奏曲第二乐章",
+          "criterion": "需要该协奏曲的第二乐章资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 99.0
+        },
+        {
+          "id": "D12",
+          "split": "development",
+          "query": "北海道十一月海钓的鱼种",
+          "criterion": "需要北海道当季海钓对象资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 111.1
+        },
+        {
+          "id": "D13",
+          "split": "development",
+          "query": "金丝雀换羽季需要多久",
+          "criterion": "需要鸟类换羽周期资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 103.7
+        },
+        {
+          "id": "D14",
+          "split": "development",
+          "query": "修复中提琴的乌木指板",
+          "criterion": "需要弦乐器指板维护资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 117.9
+        },
+        {
+          "id": "D15",
+          "split": "development",
+          "query": "如何制作藏红花炖饭",
+          "criterion": "需要具体食谱。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 104.3
+        },
+        {
+          "id": "D16",
+          "split": "development",
+          "query": "今早冰岛火山喷发的位置",
+          "criterion": "需要冰岛火山喷发地点资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 115.0
+        },
+        {
+          "id": "D17",
+          "split": "development",
+          "query": "PostGIS 把经纬度投影到米制坐标系用哪个函数",
+          "criterion": "需要 PostGIS 空间坐标变换资料，关系代数投影不支持此题。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 170.9
+        },
+        {
+          "id": "D18",
+          "split": "development",
+          "query": "陶笛指孔位置怎么调整音才准",
+          "criterion": "需要乐器音孔与音准资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 115.3
+        },
+        {
+          "id": "H01",
+          "split": "holdout",
+          "query": "成绩一样的人想并列，下一位要不要跳一个名次",
+          "criterion": "比较排名函数的并列和跳号行为。",
+          "expected_titles": [
+            "窗口函数三种排名区别"
+          ],
+          "top_5": [
+            "窗口函数三种排名区别",
+            "SQL查每门课最高分学生写法",
+            "批量、随机、小批量梯度下降区别",
+            "银行家算法安全序列怎么找",
+            "UNION 与 UNION ALL 怎么选"
+          ],
+          "rank_at_5": 1,
+          "total": 22,
+          "elapsed_ms": 125.5
+        },
+        {
+          "id": "H02",
+          "split": "holdout",
+          "query": "先把某些行筛掉，再筛一组人，两个条件分别写哪儿",
+          "criterion": "区分分组前行条件和分组后条件。",
+          "expected_titles": [
+            "WHERE 和 HAVING 执行顺序讨论"
+          ],
+          "top_5": [
+            "WHERE 和 HAVING 执行顺序讨论",
+            "LEFT JOIN 右表条件位置辨析",
+            "银行家算法安全序列怎么找",
+            "死锁四条件：互斥占有等待与循环",
+            "索引失效的常见写法讨论"
+          ],
+          "rank_at_5": 1,
+          "total": 24,
+          "elapsed_ms": 128.1
+        },
+        {
+          "id": "H03",
+          "split": "holdout",
+          "query": "锁一直拿着，去掉其中一个等待的箭头能打破那个圈吗",
+          "criterion": "用等待图环或循环等待条件说明死锁。",
+          "expected_titles": [
+            "死锁检测等待图到底怎么看",
+            "死锁四条件：互斥占有等待与循环"
+          ],
+          "top_5": [
+            "死锁检测等待图到底怎么看",
+            "死锁四条件：互斥占有等待与循环",
+            "优先级反转是怎么回事",
+            "哲学家就餐解法讨论",
+            "2PL 与死锁的误区讨论"
+          ],
+          "rank_at_5": 1,
+          "total": 18,
+          "elapsed_ms": 128.2
+        },
+        {
+          "id": "H04",
+          "split": "holdout",
+          "query": "磁盘只朝一个方向接活，到头再回起点是哪种调度",
+          "criterion": "讨论扫描和循环扫描磁盘调度的方向差异。",
+          "expected_titles": [
+            "SCAN与C-SCAN磁盘调度区别"
+          ],
+          "top_5": [
+            "SCAN与C-SCAN磁盘调度区别",
+            "前驱图判断冲突可串行化没懂",
+            "上下文切换开销来源讨论",
+            "多级反馈队列调度怎么运转",
+            "进程与线程地址空间辨析"
+          ],
+          "rank_at_5": 1,
+          "total": 15,
+          "elapsed_ms": 188.4
+        },
+        {
+          "id": "H05",
+          "split": "holdout",
+          "query": "给同一个文件起了两个名字，删掉一个为什么另一个还能读",
+          "criterion": "解释硬链接、目录项与 inode 的关系。",
+          "expected_titles": [
+            "inode、硬链接与软链接区别"
+          ],
+          "top_5": [
+            "inode、硬链接与软链接区别",
+            "自然连接与等值连接区别辨析",
+            "fork后父子进程变量互不影响吗",
+            "可重复读到底会不会幻读",
+            "版本号乐观锁防超卖讨论"
+          ],
+          "rank_at_5": 1,
+          "total": 15,
+          "elapsed_ms": 157.3
+        },
+        {
+          "id": "H06",
+          "split": "holdout",
+          "query": "先拿全体样本算平均值再去分训练集，是不是偷偷看了考试答案",
+          "criterion": "说明预处理前划分数据或通过交叉验证防止泄漏。",
+          "expected_titles": [
+            "交叉验证里的数据泄漏怎么发生"
+          ],
+          "top_5": [
+            "交叉验证里的数据泄漏怎么发生",
+            "过拟合与偏差方差权衡讨论",
+            "批量、随机、小批量梯度下降区别",
+            "学习曲线判断过拟合还是欠拟合",
+            "Dropout 为什么能抑制过拟合讨论"
+          ],
+          "rank_at_5": 1,
+          "total": 22,
+          "elapsed_ms": 127.8
+        },
+        {
+          "id": "H07",
+          "split": "holdout",
+          "query": "一千个里面只有一个正例，全猜负怎么也能拿高分",
+          "criterion": "说明类别不平衡下准确率的局限或合适指标。",
+          "expected_titles": [
+            "精确率与召回率的关系讨论",
+            "不平衡分类评估指标讨论"
+          ],
+          "top_5": [
+            "不平衡分类评估指标讨论",
+            "除运算到底在求什么：选全课学生",
+            "学习曲线判断过拟合还是欠拟合",
+            "测试覆盖率够高就够了吗",
+            "Dropout 为什么能抑制过拟合讨论"
+          ],
+          "rank_at_5": 1,
+          "total": 9,
+          "elapsed_ms": 116.5
+        },
+        {
+          "id": "H08",
+          "split": "holdout",
+          "query": "两个分支都改了同一行，合到一起的时候该保留谁的",
+          "criterion": "说明如何识别、解决并完成 Git 合并冲突。",
+          "expected_titles": [
+            "Git 合并冲突解决实操"
+          ],
+          "top_5": [
+            "Git 合并冲突解决实操",
+            "功能分支和 PR 流程怎么走",
+            "rebase 改写历史与公共分支风险",
+            "自然连接与等值连接区别辨析",
+            "LEFT JOIN 右表条件位置辨析"
+          ],
+          "rank_at_5": 1,
+          "total": 21,
+          "elapsed_ms": 116.6
+        },
+        {
+          "id": "H09",
+          "split": "holdout",
+          "query": "一批测试都要先造同样的临时对象，有没有统一准备和收尾的做法",
+          "criterion": "解释 pytest fixture 的共享设置或清理。",
+          "expected_titles": [
+            "pytest fixture 写法讨论"
+          ],
+          "top_5": [
+            "单元测试和集成测试到底怎么分工",
+            "什么时候该用 mock 替身",
+            "交叉验证里的数据泄漏怎么发生",
+            "pytest fixture 写法讨论",
+            "测试覆盖率够高就够了吗"
+          ],
+          "rank_at_5": 4,
+          "total": 28,
+          "elapsed_ms": 218.6
+        },
+        {
+          "id": "H10",
+          "split": "holdout",
+          "query": "拆开两张表再拼回去，怎么查会不会冒出原来没有的行",
+          "criterion": "用无损连接判定防止分解后重连出现伪元组。",
+          "expected_titles": [
+            "无损连接分解到底怎么判断"
+          ],
+          "top_5": [
+            "无损连接分解到底怎么判断",
+            "关系代数选择投影连接怎么理解",
+            "相关子查询逐行执行怎么理解",
+            "第二范式到底在消除什么依赖",
+            "LEFT JOIN 右表条件位置辨析"
+          ],
+          "rank_at_5": 1,
+          "total": 35,
+          "elapsed_ms": 245.0
+        },
+        {
+          "id": "H11",
+          "split": "holdout",
+          "query": "铜版画印刷时应该先把棉纸浸泡多少分钟",
+          "criterion": "需要版画印刷用纸处理资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 210.0
+        },
+        {
+          "id": "H12",
+          "split": "holdout",
+          "query": "木星卫星之间的轨道共振怎么计算周期",
+          "criterion": "需要天体轨道力学资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 123.2
+        },
+        {
+          "id": "H13",
+          "split": "holdout",
+          "query": "三角钢琴的延音踏板怎么调行程",
+          "criterion": "需要钢琴部件或调校资料。",
+          "expected_titles": [],
+          "top_5": [
+            "pdb 断点跟踪循环求和调试"
+          ],
+          "rank_at_5": null,
+          "total": 1,
+          "elapsed_ms": 162.8
+        },
+        {
+          "id": "H14",
+          "split": "holdout",
+          "query": "山地自行车轮胎的最佳胎压和路面有关吗",
+          "criterion": "需要自行车轮胎与路况资料。",
+          "expected_titles": [],
+          "top_5": [
+            "随机森林特征随机性讨论"
+          ],
+          "rank_at_5": null,
+          "total": 1,
+          "elapsed_ms": 142.0
+        },
+        {
+          "id": "H15",
+          "split": "holdout",
+          "query": "十七世纪荷兰油画颜料配比",
+          "criterion": "需要绘画史或颜料配比资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 155.2
+        },
+        {
+          "id": "H16",
+          "split": "holdout",
+          "query": "黑白胶片显影液的温度和冲洗时间怎么对应",
+          "criterion": "需要胶片化学冲洗资料。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 158.5
+        },
+        {
+          "id": "H17",
+          "split": "holdout",
+          "query": "给 JSONB 字段建 GIN 索引时 jsonb_path_ops 支持哪些运算符",
+          "criterion": "需要 PostgreSQL JSONB GIN 操作符类资料，通用 B 树与复合索引资料不足。",
+          "expected_titles": [],
+          "top_5": [],
+          "rank_at_5": null,
+          "total": 0,
+          "elapsed_ms": 198.7
+        },
+        {
+          "id": "H18",
+          "split": "holdout",
+          "query": "机械表的游丝是怎样把摆轮恢复到中心位置的",
+          "criterion": "需要机械表游丝与摆轮运行原理。",
+          "expected_titles": [],
+          "top_5": [
+            "事务、系统、介质故障区别",
+            "检查点到底省了什么恢复工作",
+            "rebase 改写历史与公共分支风险",
+            "事务ACID含义梳理",
+            "WAL 到底先写日志还是先写数据页"
+          ],
+          "rank_at_5": null,
+          "total": 10,
+          "elapsed_ms": 179.4
+        },
+        {
+          "id": "L01",
+          "split": "legacy",
+          "query": "如果先删除父表中的一行，子表会不会留下悬空的数据",
+          "criterion": "正文讨论外键引用或级联删除对孤立子记录的影响。",
+          "expected_titles": [
+            "订单明细外键与级联删除设计",
+            "外键与参照完整性到底保证啥"
+          ],
+          "top_5": [
+            "订单明细外键与级联删除设计",
+            "外键与参照完整性到底保证啥",
+            "WAL 到底先写日志还是先写数据页",
+            "第二范式到底在消除什么依赖",
+            "inode、硬链接与软链接区别"
+          ],
+          "rank_at_5": 1,
+          "total": 27,
+          "elapsed_ms": 154.9
+        },
+        {
+          "id": "L02",
+          "split": "legacy",
+          "query": "查询很慢，怎么确认数据库究竟用了哪条访问路径",
+          "criterion": "正文说明执行计划或如何诊断索引是否使用。",
+          "expected_titles": [
+            "看懂 EXPLAIN 执行计划作业讨论",
+            "索引失效的常见写法讨论"
+          ],
+          "top_5": [
+            "聚簇索引和非聚簇索引怎么区分",
+            "为什么索引用B+树而不是B树",
+            "索引失效的常见写法讨论",
+            "看懂 EXPLAIN 执行计划作业讨论",
+            "UNION 与 UNION ALL 怎么选"
+          ],
+          "rank_at_5": 3,
+          "total": 32,
+          "elapsed_ms": 168.7
+        },
+        {
+          "id": "L03",
+          "split": "legacy",
+          "query": "明明训练很准，一换测试集就不行",
+          "criterion": "正文讨论训练与测试表现落差、过拟合诊断或抑制方法。",
+          "expected_titles": [
+            "过拟合与偏差方差权衡讨论",
+            "学习曲线判断过拟合还是欠拟合",
+            "Dropout 为什么能抑制过拟合讨论"
+          ],
+          "top_5": [
+            "交叉验证里的数据泄漏怎么发生",
+            "过拟合与偏差方差权衡讨论",
+            "Dropout 为什么能抑制过拟合讨论",
+            "学习曲线判断过拟合还是欠拟合",
+            "单元测试和集成测试到底怎么分工"
+          ],
+          "rank_at_5": 2,
+          "total": 29,
+          "elapsed_ms": 133.4
+        },
+        {
+          "id": "L04",
+          "split": "legacy",
+          "query": "撤销一次已经推到公共仓库的提交，还想保留历史",
+          "criterion": "正文解释保留历史的撤销策略或改写公共分支的后果。",
+          "expected_titles": [
+            "Git reset 与 revert 到底差在哪",
+            "rebase 改写历史与公共分支风险"
+          ],
+          "top_5": [
+            "rebase 改写历史与公共分支风险",
+            "Git reset 与 revert 到底差在哪",
+            "功能分支和 PR 流程怎么走",
+            "崩溃恢复中UNDO与REDO的判定",
+            "事务、系统、介质故障区别"
+          ],
+          "rank_at_5": 1,
+          "total": 14,
+          "elapsed_ms": 121.6
+        },
+        {
+          "id": "L05",
+          "split": "legacy",
+          "query": "前几次调用创建的列表为何下次调用还在",
+          "criterion": "正文解释 Python 可变默认参数跨次调用复用。",
+          "expected_titles": [
+            "Python 默认参数重创建误解讨论"
+          ],
+          "top_5": [
+            "Python 默认参数重创建误解讨论",
+            "列表推导式与生成器表达式区别",
+            "多级页表为何省内存",
+            "深拷贝和浅拷贝到底差在哪",
+            "LEFT JOIN 右表条件位置辨析"
+          ],
+          "rank_at_5": 1,
+          "total": 44,
+          "elapsed_ms": 143.8
+        },
+        {
+          "id": "L06",
+          "split": "legacy",
+          "query": "两个人同时买最后一件商品，怎样防止卖出两件",
+          "criterion": "正文讨论库存并发更新或版本号防超卖。",
+          "expected_titles": [
+            "版本号乐观锁防超卖讨论"
+          ],
+          "top_5": [
+            "版本号乐观锁防超卖讨论",
+            "CHECK约束与触发器的分工",
+            "订单明细外键与级联删除设计",
+            "自然连接与等值连接区别辨析",
+            "功能分支和 PR 流程怎么走"
+          ],
+          "rank_at_5": 1,
+          "total": 8,
+          "elapsed_ms": 128.5
+        },
+        {
+          "id": "L07",
+          "split": "legacy",
+          "query": "突然断电，重启之后还要把哪些操作重做",
+          "criterion": "正文说明崩溃恢复判定、检查点或预写日志的作用。",
+          "expected_titles": [
+            "崩溃恢复中UNDO与REDO的判定",
+            "检查点到底省了什么恢复工作",
+            "WAL 到底先写日志还是先写数据页"
+          ],
+          "top_5": [
+            "事务、系统、介质故障区别",
+            "检查点到底省了什么恢复工作",
+            "崩溃恢复中UNDO与REDO的判定",
+            "rebase 改写历史与公共分支风险",
+            "Git reset 与 revert 到底差在哪"
+          ],
+          "rank_at_5": 2,
+          "total": 10,
+          "elapsed_ms": 132.0
+        },
+        {
+          "id": "L08",
+          "split": "legacy",
+          "query": "查询每班前三名，包括并列学生",
+          "criterion": "正文讲解组内排名、并列或按组取最高分的 SQL。",
+          "expected_titles": [
+            "窗口函数三种排名区别",
+            "SQL查每门课最高分学生写法"
+          ],
+          "top_5": [
+            "SQL查每门课最高分学生写法",
+            "窗口函数三种排名区别",
+            "COUNT(*)与COUNT(列)的NULL差异",
+            "相关子查询逐行执行怎么理解",
+            "除运算到底在求什么：选全课学生"
+          ],
+          "rank_at_5": 1,
+          "total": 16,
+          "elapsed_ms": 132.6
+        },
+        {
+          "id": "L09",
+          "split": "legacy",
+          "query": "同一程序派生出孩子以后，父亲修改变量会改变孩子手中的值吗",
+          "criterion": "正文解释 fork 后父子进程的变量或地址空间。",
+          "expected_titles": [
+            "fork后父子进程变量互不影响吗"
+          ],
+          "top_5": [
+            "fork后父子进程变量互不影响吗",
+            "Python 默认参数重创建误解讨论",
+            "版本号乐观锁防超卖讨论"
+          ],
+          "rank_at_5": 1,
+          "total": 3,
+          "elapsed_ms": 154.7
+        },
+        {
+          "id": "L10",
+          "split": "legacy",
+          "query": "测试已经走过了每一行，怎么还能漏掉缺陷",
+          "criterion": "正文区分测试覆盖与测试效果。",
+          "expected_titles": [
+            "测试覆盖率够高就够了吗"
+          ],
+          "top_5": [
+            "交叉验证里的数据泄漏怎么发生",
+            "Dropout 为什么能抑制过拟合讨论",
+            "测试覆盖率够高就够了吗",
+            "单元测试和集成测试到底怎么分工",
+            "银行家算法安全序列怎么找"
+          ],
+          "rank_at_5": 3,
+          "total": 24,
+          "elapsed_ms": 150.3
+        },
+        {
+          "id": "L11",
+          "split": "legacy",
+          "query": "物理内存加大了反而调入更多页面，这种反常现象如何解释",
+          "criterion": "正文讨论 FIFO 置换和 Belady 异常。",
+          "expected_titles": [
+            "FIFO页面置换与Belady异常讨论"
+          ],
+          "top_5": [
+            "FIFO页面置换与Belady异常讨论",
+            "内存抖动是什么及如何缓解",
+            "多级页表为何省内存",
+            "fork后父子进程变量互不影响吗",
+            "上下文切换开销来源讨论"
+          ],
+          "rank_at_5": 1,
+          "total": 16,
+          "elapsed_ms": 165.3
+        },
+        {
+          "id": "L12",
+          "split": "legacy",
+          "query": "复制一份对象以后修改里面的列表，原件竟然也跟着变",
+          "criterion": "正文解释嵌套对象引用与深浅拷贝。",
+          "expected_titles": [
+            "深拷贝和浅拷贝到底差在哪"
+          ],
+          "top_5": [
+            "深拷贝和浅拷贝到底差在哪",
+            "Python 默认参数重创建误解讨论",
+            "列表推导式与生成器表达式区别",
+            "fork后父子进程变量互不影响吗",
+            "Git 合并冲突解决实操"
+          ],
+          "rank_at_5": 1,
+          "total": 21,
+          "elapsed_ms": 148.1
+        }
+      ]
+    }
+  },
+  "conversations": 90,
+  "messages": 559,
+  "model": "bge-m3:latest",
+  "indexed": 559
+}

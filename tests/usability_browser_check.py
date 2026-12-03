@@ -8,6 +8,7 @@ from contextlib import closing
 from pathlib import Path
 
 from playwright.async_api import async_playwright, expect
+from browser_navigation import open_view
 
 BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE))
@@ -16,11 +17,11 @@ from browser_check import serve
 from support import write_bundle, dump_jsonl
 
 
-def upload_bytes(identity):
+def upload_bytes(identity, question='SQL question', answer='SQL answer'):
     return '\n'.join(json.dumps(row) for row in [
         {'type': 'session_meta', 'payload': {'id': identity}},
-        {'type': 'response_item', 'payload': {'role': 'user', 'content': [{'type': 'input_text', 'text': 'SQL question'}]}},
-        {'type': 'response_item', 'payload': {'role': 'assistant', 'content': [{'type': 'output_text', 'text': 'SQL answer'}]}},
+        {'type': 'response_item', 'payload': {'role': 'user', 'content': [{'type': 'input_text', 'text': question}]}},
+        {'type': 'response_item', 'payload': {'role': 'assistant', 'content': [{'type': 'output_text', 'text': answer}]}},
     ]).encode()
 
 
@@ -37,7 +38,7 @@ async def check(browser, url, root):
         await page.screenshot(path=str(output / name))
     await page.goto(url)
     await page.wait_for_function('window.studyReady === true')
-    await page.locator('.nav[data-view="library"]').click()
+    await open_view(page, 'library')
     await page.locator('#query').fill('hello')
     await page.locator('#search-button').click()
     await expect(page.locator('.conversation-item')).to_have_count(1)
@@ -70,7 +71,7 @@ async def check(browser, url, root):
     await message.locator('.annotation-form input[aria-label="批注内容"]').fill('需要再验证外键删除时的行为。')
     await message.locator('.annotation-form button').click()
     await expect(page.locator('.annotation')).to_have_count(1)
-    await page.locator('.nav[data-view="mistakes"]').click()
+    await open_view(page, 'mistakes')
     await expect(page.locator('.eb-item')).to_have_count(1)
     await expect(page.locator('.eb-item .eb-kind')).to_have_text('疑问')
     await expect(page.locator('#eb-summary')).to_contain_text('1个疑问没弄懂')
@@ -90,7 +91,7 @@ async def check(browser, url, root):
     await message.locator('[name="answer"]').fill('外键用于维护参照完整性。')
     await message.locator('.review-form button').click()
     await expect(message.locator('.added-review')).to_be_visible()
-    await page.locator('.nav[data-view="review"]').click()
+    await open_view(page, 'review')
     await expect(page.locator('.review-card')).to_have_count(1)
     await expect(page.locator('.review-answer')).to_be_hidden()
     await expect(page.locator('.review-card .review-actions')).to_be_hidden()
@@ -103,7 +104,26 @@ async def check(browser, url, root):
     await expect(page.locator('#review-history tbody tr')).to_have_count(1)
     await page.locator('.managed-card summary').click()
     form = page.locator('.card-edit-form')
-    await form.locator('[name="question"]').fill('编辑后的问题：外键保护什么？')
+    waiting, release = asyncio.Event(), asyncio.Event()
+    async def delayed_cards(route):
+        response = await route.fetch()
+        waiting.set()
+        await release.wait()
+        await route.fulfill(response=response)
+    await page.route('**/api/reviews/cards?*',delayed_cards)
+    try:
+        await page.evaluate('() => {window.pendingCardRefresh=window.usability.loadCards()}')
+        await asyncio.wait_for(waiting.wait(),5)
+        question=form.locator('[name="question"]')
+        await question.fill('编辑后的问题：外键保护什么？')
+        await question.evaluate('field=>field.setSelectionRange(2,5)')
+    finally:
+        release.set()
+    await page.evaluate('window.pendingCardRefresh')
+    await page.unroute('**/api/reviews/cards?*',delayed_cards)
+    await expect(question).to_be_focused()
+    await expect(question).to_have_value('编辑后的问题：外键保护什么？')
+    assert await question.evaluate('field=>[field.selectionStart,field.selectionEnd]')==[2,5]
     await form.locator('[name="status"]').select_option('SUSPENDED')
     await form.locator('button').click()
     await expect(page.locator('.managed-card summary')).to_contain_text('已暂停')
@@ -118,7 +138,7 @@ async def check(browser, url, root):
     await page.locator('[data-grade="wrong"]').click()
     await expect(page.locator('#review-history tbody tr')).to_have_count(2)
 
-    await page.locator('.nav[data-view="data"]').click()
+    await open_view(page, 'data')
     await page.wait_for_timeout(300)
     async with page.expect_download() as download_info:
         await page.locator('#download-backup').click()
@@ -127,15 +147,19 @@ async def check(browser, url, root):
         assert db.execute('SELECT COUNT(*) FROM review_log').fetchone()[0] == 2
         assert db.execute('SELECT COUNT(*) FROM annotation').fetchone()[0] == 1
         assert db.execute('SELECT COUNT(*) FROM conversation_state WHERE is_favorite=1').fetchone()[0] == 1
-    files = [root/'new.jsonl', root/'duplicate.jsonl', root/'broken.jsonl']
-    for path, content in zip(files, [upload_bytes('browser-new'), upload_bytes('fixture-00'), b'{bad']): path.write_bytes(content)
+    files = [root/'new.jsonl', root/'duplicate.jsonl', root/'conflict.jsonl', root/'broken.jsonl']
+    repeated = upload_bytes('fixture-01', '什么是外键？样例 01', '外键将子表关联到父表，维护参照完整性。')
+    for path, content in zip(files, [upload_bytes('browser-new'), repeated, upload_bytes('fixture-00'), b'{bad']):
+        path.write_bytes(content)
     await page.locator('#import-files').set_input_files(files)
     await page.locator('#import-form button').click()
-    await expect(page.locator('#import-preview')).to_contain_text('新增 1 · 重复 1 · 异常 1')
+    await expect(page.locator('#import-preview')).to_contain_text('新增 1 · 续导 0 · 重复 1 · 待核对 1 · 异常 1')
+    await expect(page.locator('#import-preview tr').filter(has_text='duplicate.jsonl')).to_contain_text('已存在，将跳过')
+    await expect(page.locator('#import-preview tr').filter(has_text='conflict.jsonl')).to_contain_text('没有可识别的重叠')
     await screenshot('06-import-preview.png')
     await page.locator('#start-import').click()
     await expect(page.locator('#import-progress')).to_contain_text('导入完成')
-    await expect(page.locator('#import-progress')).to_contain_text('新增 1')
+    await expect(page.locator('#import-progress')).to_contain_text('已导入 1')
     assert (await (await page.request.get(url+'/api/summary')).json())['counts']['conversations'] == 26
     await screenshot('07-import-progress.png')
     await page.locator('#restore-file').set_input_files(backup)

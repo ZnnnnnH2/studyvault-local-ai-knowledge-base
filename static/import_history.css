@@ -1,0 +1,74 @@
+.history-dialog {
+  width: min(700px, calc(100vw - 36px));
+  max-height: min(82vh, 800px);
+  padding: clamp(18px,3vw,30px);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.history-dialog::backdrop { background: rgb(20 25 22 / .4); }
+.delta-source { display:block; color:var(--muted); overflow-wrap:anywhere; }
+.delta-filters,.delta-line {display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 10px;}
+.delta-filters {margin:12px 0;}
+.delta-filters button[aria-pressed=true] {border-color:var(--ink); color:var(--ink); font-weight:700;}
+.delta-items p,.delta-compare p {white-space:pre-wrap; margin:5px 0;}
+.delta-path {color:var(--ink);}
+.delta-compare {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:12px;}
+.delta-compare section,.delta-tail {border:1px solid var(--line); border-radius:var(--radius); padding:10px;}
+.delta-tail li {padding:4px 0;}
+.delta-events p {margin:4px 0;}
+.delta-tail code {overflow-wrap:anywhere;white-space:normal;}
+.delta-located {outline:2px solid var(--ink);outline-offset:-2px;padding-inline:8px;}
+.backup-diff {width:100%;margin:10px 0;font-variant-numeric:tabular-nums;}
+.backup-diff th:not(:first-child),.backup-diff td {text-align:right;}
+.backup-diff tbody th {font-weight:500;}
+.backup-same {margin:10px 0;}
+#last-safety-backup {border-top:1px solid var(--line);margin-top:16px;padding-top:12px;}
+#last-safety-backup h3 {margin:0;}
+.history-dialog p, .history-dialog li, #import-history td { overflow-wrap: anywhere; }
+.history-dialog p { white-space: pre-wrap; }
+.history-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:12px; }
+.history-danger { background:var(--danger); border-color:var(--danger); }
+.history-remove { color:var(--danger); }
+.history-items { list-style:none; padding:0; }
+.history-items li, .history-chain > li { padding:10px 0; border-bottom:1px solid var(--line); }
+.history-items small { display:block; color:var(--muted); }
+.history-tree details { margin:6px 0 6px calc(var(--branch-level) * 15px); padding:8px 12px; border-left:2px solid var(--line-strong); }
+.history-tree summary { cursor:pointer; overflow-wrap:anywhere; }
+.history-search {display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0 14px;}
+.history-search input[type=search] {min-width:0; flex:1 1 16rem;}
+.history-search input, .history-search select {border:1px solid var(--line-strong); border-radius:var(--radius-sm); background:var(--surface); color:var(--ink); padding:8px 10px; font:inherit;}
+.history-back {margin:6px 0;}
+.history-error {color:var(--danger);}
+.history-items button {text-align:start; overflow-wrap:anywhere;}
+.history-dialog .text-button:disabled {color:var(--muted); cursor:default;}
+#import-form, #restore-form {grid-template-columns:minmax(0,1fr);}
+#import-form label, #restore-form label, #import-files, #restore-file {min-width:0;}
+#import-files, #restore-file {width:100%; box-sizing:border-box;}
+.history-cross-file {display:block; color:var(--muted);}
+#import-history th:first-child, #import-history td:first-child {width:2.5rem; text-align:center;}
+#import-history td:first-child, #import-preview td:first-child {min-width:0;}
+#import-preview .archive-scope, #transfer-current, #transfer-files li {overflow-wrap:anywhere;}
+@media (max-width:600px) {
+  .history-dialog {padding:16px; max-height:86dvh;}
+  .history-search input[type=search] {flex-basis:100%;}
+  #import-history small {font-size:.78rem;}
+  .backup-diff {table-layout:fixed;}
+  .backup-diff th,.backup-diff td {padding:8px 4px;white-space:normal;overflow-wrap:anywhere;}
+  .backup-diff th:first-child {width:34%;}
+  #import-preview table,#import-preview tbody {display:block;}
+  #import-preview thead {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;}
+  #import-preview tbody tr {display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:3px 8px;
+    padding:12px 0;border-bottom:1px solid var(--line);}
+  #import-preview td {padding:0;border:0;min-width:0;overflow-wrap:anywhere;}
+  #import-preview td:first-child {grid-row:1 / 4;}
+  #import-preview td:nth-child(2),#import-preview td:nth-child(5) {grid-column:2 / -1;}
+  #import-preview td:nth-child(3),#import-preview td:nth-child(4) {color:var(--muted);font-size:.8rem;}
+  #import-preview td:nth-child(4)::after {content:" 条消息";}
+  #import-preview td:only-child {grid-column:1 / -1;grid-row:auto;}
+}
+.card-edit-conflict { border-inline-start: 3px solid var(--accent); padding-inline-start: 12px; }
+.card-edit-conflict > div { margin-block: 10px; }
+.card-edit-conflict > div p { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9rem; overflow: auto; }

@@ -1,0 +1,229 @@
+"""搭一个可以直接演示的学习小组：“我”加三位虚构同学，各自一个个人库，同步到同一个小组。
+
+数据全部是合成的：
+- “我”：附带的 90 段演示对话和一学期模拟学习记录（与 ``app.py --demo`` 相同）；
+- 小林、小周、小吴：``staging/classmates_corpus_raw.jsonl`` 里的对话
+  （``staging/generate_classmates_corpus.py`` 生成，推理模型核查过）。
+
+每个人都走真实流程：导入对话 → 体检（规则找候选）→ 本人确认或标“不是” → 弄懂一部分 →
+加入小组 → 预览后同步错题本。小吴有几处 AI 说错了却没发现，体检找不到；
+用他的库打开小组页点“回查我的对话”，能借别人的发现把它们找出来。
+
+    uv run python tools/seed_group_demo.py            # 写到 demo/group/（已在 .gitignore 里）
+    uv run python tools/seed_group_demo.py --force    # 删掉旧的演示库重来
+
+小组服务在种数据期间临时跑在 127.0.0.1:8766，所以这时不能有别的服务占着这个端口。
+完成后按打印出的命令启动三个服务即可演示。不会碰 studyvault.db。
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import random
+import socket
+import sys
+import tempfile
+import threading
+import time
+from contextlib import contextmanager
+from datetime import datetime, timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+OUT = ROOT / "demo" / "group"
+GROUP_URL = "http://127.0.0.1:8766"
+
+# Every DB path is fixed before app is imported, so nothing can touch the real library.
+os.environ["STUDYVAULT_DB"] = str(OUT / "_unused.db")
+os.environ["STUDYVAULT_GROUP_URL"] = GROUP_URL
+os.environ["STUDYVAULT_GROUP_DB"] = str(OUT / "group.db")
+
+import uvicorn  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+import app  # noqa: E402
+import group_server  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location("classmates", ROOT / "staging" / "generate_classmates_corpus.py")
+classmates = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(classmates)
+
+MEMBERS = {"小林": "xiaolin", "小周": "xiaozhou", "小吴": "xiaowu"}
+ME_ALIAS = "小陈"
+# Topics a classmate has since cleared up (their item is marked 弄懂了).
+RESOLVED = {("小林", "除运算到底在求什么：选了全部课程的学生"), ("小林", "3NF 和 BCNF 的区别"),
+            ("小周", "复合索引的最左前缀原则"), ("小吴", "系统崩溃后哪些事务 UNDO、哪些 REDO")}
+# 小林 writes their own note for AI errors instead of keeping the suggested text.
+OWN_WORDS = {"小林"}
+
+
+@contextmanager
+def group_service():
+    with socket.socket() as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind(("127.0.0.1", 8766))
+        except OSError as exc:
+            raise SystemExit("127.0.0.1:8766 被占用了：先停掉正在运行的小组服务再种演示数据") from exc
+        server = uvicorn.Server(uvicorn.Config(group_server.app, log_level="error"))
+        worker = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+        worker.start()
+        deadline = time.monotonic() + 10
+        while not server.started:
+            if not worker.is_alive() or time.monotonic() > deadline:
+                raise RuntimeError("小组服务没有启动")
+            time.sleep(.02)
+        try:
+            yield
+        finally:
+            server.should_exit = True
+            worker.join(10)
+
+
+def bundle(rows: list[dict], specs: dict[str, dict], folder: Path) -> tuple[Path, Path]:
+    """Same record shape as generate_demo_corpus.assemble(), dated inside each topic's syllabus window."""
+    rng = random.Random(20261204)
+    manifest, annotations = [], []
+    for row in rows:
+        spec = specs[row["id"]]
+        start = datetime.fromisoformat(f"2026-{spec['window'][0]}T00:00:00+00:00")
+        end = datetime.fromisoformat(f"2026-{spec['window'][1]}T00:00:00+00:00")
+        began = (start + (end - start) * rng.uniform(.2, .8)).replace(hour=rng.choice([2, 3, 6, 11, 12, 13, 14]), minute=rng.randrange(60))
+        moment, messages = began, []
+        for message in row["messages"]:
+            messages.append({"speaker": message["speaker"], "content": message["content"].strip(),
+                             "created_at": moment.strftime("%Y-%m-%dT%H:%M:%SZ")})
+            moment += timedelta(minutes=rng.randint(1, 6))
+        platform = rng.choice(["ChatGPT", "DeepSeek"])
+        source_id = f"{platform.lower()}-{row['id']}"
+        manifest.append({
+            "platform": platform, "source_id": source_id, "course": spec["course"], "title": row["title"].strip(),
+            "started_at": began.strftime("%Y-%m-%dT%H:%M:%SZ"), "summary": row["summary"].strip(), "messages": messages,
+            "tags": list(dict.fromkeys(t.strip() for t in row["tags"] if t.strip()))[:3] or [spec["point"]],
+            "knowledge_points": [spec["point"]], "message_count": len(messages),
+            "user_message_count": sum(m["speaker"] == "user" for m in messages),
+            "assistant_message_count": sum(m["speaker"] == "assistant" for m in messages)})
+        annotations.append({
+            "platform": platform, "source_id": source_id, "summary_manual": row["summary"].strip(), "intent": row["intent"],
+            "topics": row.get("topics") or [], "key_points": row.get("key_points") or [],
+            "unresolved_questions": row.get("unresolved_questions") or [], "action_items": row.get("action_items") or [],
+            "quality": "有效", "confidence": "medium"})
+    paths = folder / "manifest.jsonl", folder / "annotations.jsonl"
+    for path, records in zip(paths, (manifest, annotations)):
+        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8")
+    return paths
+
+
+def all_candidates(client: TestClient) -> list[dict]:
+    items, offset = [], 0
+    while True:
+        page = client.get("/api/mistakes/candidates", params={"limit": 100, "offset": offset}).json()
+        items += page["items"]
+        offset += 100
+        if offset >= page["total"]:
+            return items
+
+
+def triage(client: TestClient, alias: str | None, rows_by_source: dict[str, tuple[dict, dict]]) -> dict[str, int]:
+    """Decide each proposal the way the student would: planted error or real confusion → keep, else → 不是."""
+    tally = {"confirmed": 0, "rejected": 0, "resolved": 0}
+    for cand in all_candidates(client):
+        with app.connect() as db:
+            source = db.execute("""SELECT c.source_conversation_id FROM conversation c WHERE c.conversation_id=?""",
+                                (cand["conversation_id"],)).fetchone()[0]
+        row, spec = rows_by_source.get(source, (None, None))
+        if cand["annotation_type"] == "CORRECTION":
+            keep = spec["kind"] == "error" and cand["seq_no"] == row.get("wrong_seq")
+            content = f"AI 说「{spec['error']}」，不对。{row['correction'].strip()}" if keep and alias in OWN_WORDS else None
+        else:
+            keep, content = spec["kind"] == "confused", None
+        if keep:
+            result = client.post(f"/api/mistakes/candidates/{cand['candidate_id']}/confirm", json={"content": content} if content else None)
+            result.raise_for_status()
+            tally["confirmed"] += 1
+            if spec and (alias, spec["topic"]) in RESOLVED:
+                client.patch(f"/api/annotations/{result.json()['annotation_id']}", json={"is_resolved": True}).raise_for_status()
+                tally["resolved"] += 1
+        else:
+            client.post(f"/api/mistakes/candidates/{cand['candidate_id']}/reject").raise_for_status()
+            tally["rejected"] += 1
+    return tally
+
+
+def sync(client: TestClient, membership_id: int) -> dict:
+    preview = client.get(f"/api/study/groups/{membership_id}/issues/preview").json()
+    result = client.post(f"/api/study/groups/{membership_id}/issues/sync", json={"mode": "text", "receipt": preview["receipt"]})
+    result.raise_for_status()
+    return result.json()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--force", action="store_true", help="删除 demo/group/ 里旧的演示库后重建")
+    args = parser.parse_args()
+    raw = classmates.load()
+    specs = {s["id"]: s for s in classmates.plan()}
+    missing = [k for k in specs if not raw.get(k, {}).get("verified")]
+    if missing:
+        raise SystemExit(f"同学语料还缺 {len(missing)} 段核查通过的对话：先运行 staging/generate_classmates_corpus.py")
+    OUT.mkdir(parents=True, exist_ok=True)
+    targets = [OUT / "group.db", OUT / "me.db", *(OUT / f"{slug}.db" for slug in MEMBERS.values())]
+    if any(p.exists() for p in targets):
+        if not args.force:
+            raise SystemExit(f"{OUT} 里已有演示库；加 --force 重建")
+        for path in OUT.glob("*.db*"):
+            path.unlink()
+
+    report = {}
+    with group_service(), TestClient(app.app) as client, tempfile.TemporaryDirectory() as tmp:
+        invite = None
+        people = [(ME_ALIAS, "me")] + list(MEMBERS.items())
+        for alias, slug in people:
+            with patch.object(app, "DB_PATH", OUT / f"{slug}.db"):
+                if slug == "me":
+                    app.restore_bundled()
+                    app.seed_demo_activity()
+                    by_source = {}
+                else:
+                    rows = [raw[k] for k, s in specs.items() if s["member"] == alias]
+                    folder = Path(tmp) / slug
+                    folder.mkdir()
+                    app.restore_bundled(*bundle(rows, specs, folder))
+                    with app.connect() as db:
+                        sources = {r[0] for r in db.execute("SELECT source_conversation_id FROM conversation")}
+                    by_source = {s: (raw[s.split("-", 1)[1]], specs[s.split("-", 1)[1]]) for s in sources}
+                scan = client.post("/api/mistakes/scan", json={}).json()
+                # 小陈's proposals stay open: the presenter confirms them live in the 错题本 inbox.
+                tally = triage(client, alias, by_source) if slug != "me" else {"confirmed": 0, "rejected": 0, "resolved": 0}
+                if invite is None:
+                    member = client.post("/api/study/groups", json={"name": "数据库期末互助组", "alias": alias}).json()
+                    invite = client.get("/api/study/groups").json()["items"][0]["invite"]
+                else:
+                    member = client.post("/api/study/groups/join", json={"invite": invite, "alias": alias}).json()
+                synced = sync(client, member["membership_id"])
+                report[alias] = {"conversations": scan["conversations"], "proposed": scan["added"], **tally, "synced": synced["sent"]}
+                if slug == "xiaowu":
+                    recheck = client.get(f"/api/study/groups/{member['membership_id']}/issues/recheck").json()
+                    report[alias]["recheck_hits"] = len(recheck["items"])
+        # 小陈 opens the group again after everyone synced: the shared view everyone sees.
+        with patch.object(app, "DB_PATH", OUT / "me.db"):
+            mid = client.get("/api/study/groups").json()["items"][0]["membership_id"]
+            summary = client.get(f"/api/study/groups/{mid}/issues/summary", params={"course": "数据库系统概论"}).json()
+    for path in OUT.glob("_unused.db*"):   # created by the app's startup hook before any patch applies
+        path.unlink()
+    print(json.dumps({"members": report, "group_totals": summary["totals"],
+                      "top_topics": [(t["point"], t["stuck"], t["cleared"]) for t in summary["topics"][:5]]}, ensure_ascii=False, indent=2))
+    print(f"""
+演示库已写到 {OUT.relative_to(ROOT)}/。分三个终端启动：
+  STUDYVAULT_GROUP_DB=demo/group/group.db uv run uvicorn group_server:app --host 127.0.0.1 --port 8766
+  STUDYVAULT_DB=demo/group/me.db     uv run uvicorn app:app --host 127.0.0.1 --port 8765   # 小陈（我）
+  STUDYVAULT_DB=demo/group/xiaowu.db uv run uvicorn app:app --host 127.0.0.1 --port 8767   # 小吴：点“回查我的对话”
+""")
+
+
+if __name__ == "__main__":
+    main()

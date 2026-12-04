@@ -6,7 +6,9 @@ import secrets
 import sqlite3
 from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
+
+import group_insights
 
 from fastapi import FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, Field, StringConstraints
@@ -44,6 +46,19 @@ class Replacement(EntryVersion):
     content: ShareText
 
 
+class IssueIn(BaseModel):
+    issue_key: str = Field(pattern=r"^[0-9a-f]{32}$")
+    kind: Literal["question", "correction", "card"]
+    course: Name
+    point: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] | None = None
+    content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)] | None = None
+    resolved: bool = False
+
+
+class IssueSync(BaseModel):
+    items: list[IssueIn] = Field(max_length=3000)
+
+
 DDL = """
 CREATE TABLE IF NOT EXISTS study_group (
     group_id INTEGER PRIMARY KEY, name TEXT NOT NULL, invite_hash TEXT NOT NULL UNIQUE,
@@ -67,6 +82,27 @@ CREATE TABLE IF NOT EXISTS shared_entry_identity (
 CREATE TRIGGER IF NOT EXISTS shared_entry_assign_identity AFTER INSERT ON shared_entry BEGIN
     INSERT OR IGNORE INTO shared_entry_identity(entry_id) VALUES(NEW.entry_id);
 END;
+-- 共性问题：成员同步过来的错题本条目。只有课程名、知识点名、类型、经本人核对的一句话
+-- 和是否已弄懂，没有会话标题、原文或个人库里的编号。issue_key 是成员个人库按自己的密钥
+-- 算出的不透明编号，用来在下次同步时对齐同一条错题。
+CREATE TABLE IF NOT EXISTS shared_issue (
+    issue_id INTEGER PRIMARY KEY,
+    member_id INTEGER NOT NULL REFERENCES group_member ON DELETE CASCADE,
+    issue_key TEXT NOT NULL CHECK(length(issue_key)=32),
+    kind TEXT NOT NULL CHECK(kind IN ('question','correction','card')),
+    course TEXT NOT NULL,
+    point TEXT,
+    topic_key TEXT NOT NULL,
+    content TEXT CHECK(content IS NULL OR length(content) BETWEEN 1 AND 400),
+    resolved INTEGER NOT NULL DEFAULT 0 CHECK(resolved IN (0,1)),
+    synced_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(member_id, issue_key)
+);
+CREATE INDEX IF NOT EXISTS shared_issue_topic ON shared_issue(topic_key, member_id);
+CREATE TABLE IF NOT EXISTS member_issue_sync (
+    member_id INTEGER PRIMARY KEY REFERENCES group_member ON DELETE CASCADE,
+    synced_at TEXT NOT NULL, item_count INTEGER NOT NULL CHECK(item_count >= 0)
+);
 CREATE TABLE IF NOT EXISTS shared_publication_request (
     member_id INTEGER NOT NULL REFERENCES group_member ON DELETE CASCADE,
     request_key TEXT NOT NULL, payload_hash TEXT NOT NULL, entry_keys_json TEXT NOT NULL,
@@ -299,3 +335,57 @@ def replace(group_id: int, entry_id: int, payload: Replacement, authorization: s
             raise HTTPException(409, "你在组内已有相同内容的另一条记录") from exc
         mark_changed(db, group_id)
         return {"version":current["version"]+1,"changed":True}
+
+
+@app.post("/groups/{group_id}/issues/sync")
+def sync_issues(group_id: int, payload: IssueSync, authorization: str = Header("")):
+    """Mirror one member's error book: add new items, update changed ones, drop the ones they removed."""
+    keys = [item.issue_key for item in payload.items]
+    if len(set(keys)) != len(keys):
+        raise HTTPException(400, "同步内容里有重复编号")
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        member_id = member(db, group_id, authorization)
+        current = {r["issue_key"]: dict(r) for r in db.execute(
+            "SELECT issue_key,kind,course,point,content,resolved FROM shared_issue WHERE member_id=?", (member_id,))}
+        added = updated = 0
+        for item in payload.items:
+            row = (item.kind, item.course, item.point or None, item.content, int(item.resolved))
+            old = current.pop(item.issue_key, None)
+            if old is None:
+                db.execute("""INSERT INTO shared_issue(member_id,issue_key,kind,course,point,topic_key,content,resolved)
+                              VALUES(?,?,?,?,?,?,?,?)""",
+                           (member_id, item.issue_key, *row[:3], group_insights.topic_key(item.course, item.point), *row[3:]))
+                added += 1
+            elif (old["kind"], old["course"], old["point"], old["content"], old["resolved"]) != row:
+                db.execute("""UPDATE shared_issue SET kind=?,course=?,point=?,topic_key=?,content=?,resolved=?,synced_at=CURRENT_TIMESTAMP
+                              WHERE member_id=? AND issue_key=?""",
+                           (*row[:3], group_insights.topic_key(item.course, item.point), *row[3:], member_id, item.issue_key))
+                updated += 1
+        for stale in current:
+            db.execute("DELETE FROM shared_issue WHERE member_id=? AND issue_key=?", (member_id, stale))
+        db.execute("""INSERT INTO member_issue_sync(member_id,synced_at,item_count) VALUES(?,CURRENT_TIMESTAMP,?)
+                      ON CONFLICT(member_id) DO UPDATE SET synced_at=excluded.synced_at,item_count=excluded.item_count""",
+                   (member_id, len(payload.items)))
+        if added or updated or current:
+            mark_changed(db, group_id)
+        return {"added": added, "updated": updated, "removed": len(current),
+                "unchanged": len(payload.items) - added - updated}
+
+
+@app.get("/groups/{group_id}/issues/summary")
+def issue_summary(group_id: int, authorization: str = Header(""), course: str = Query("", max_length=60)):
+    with database() as db:
+        db.execute("BEGIN")
+        reader = member(db, group_id, authorization)
+        return group_insights.summary(db, group_id, reader, course.strip() or None)
+
+
+@app.get("/groups/{group_id}/issues/report")
+def issue_report(group_id: int, authorization: str = Header(""), course: str = Query("", max_length=60)):
+    with database() as db:
+        db.execute("BEGIN")
+        reader = member(db, group_id, authorization)
+        data = group_insights.summary(db, group_id, reader, course.strip() or None)
+        name = db.execute("SELECT name FROM study_group WHERE group_id=?", (group_id,)).fetchone()[0]
+    return {"filename": f"group-{group_id}-common-issues.md", "markdown": group_insights.markdown(name, data)}

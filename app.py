@@ -40,7 +40,7 @@ DEMO_USER_ID = 1
 DATA_LOCK = threading.RLock()
 
 SCHEMA = "\n".join((BASE_DIR / name).read_text(encoding="utf-8") for name in
-                   ("schema.sql", "import_history_schema.sql", "knowledge_schema.sql", "study_share_schema.sql", "rehearsal_schema.sql"))
+                   ("schema.sql", "import_history_schema.sql", "knowledge_schema.sql", "study_share_schema.sql", "rehearsal_schema.sql", "errorbook_schema.sql"))
 # Columns added after the first release. schema.sql declares them for new databases;
 # init_db() appends them to older databases, so they must stay last in each table.
 MIGRATION_COLUMNS: dict[str, list[tuple[str, str]]] = {
@@ -619,6 +619,7 @@ def import_parsed(parsed: dict[str, Any], platform: str) -> dict[str, Any]:
             db.execute("UPDATE conversation SET updated_at=? WHERE conversation_id=?", (now(), cid))
             db.execute("INSERT INTO audit_log(actor_id,operation,table_name,record_id,after_data) VALUES(?,?,?,?,?)",
                        (DEMO_USER_ID, "IMPORT_CONTINUATION", "conversation", cid, json.dumps({"batch_id": batch, "added": added})))
+            mistake_detect.scan(db, DEMO_USER_ID, [cid])  # 体检：新接上的消息里有没有没弄懂 / AI 答错的地方
             return {"status":"SUCCESS","result_code":"UPDATED","path":str(path),"conversation_id":cid,"messages":added,
                     "new_identities":len(plan["new_identities"]),"new_models":len(plan["new_models"]),
                     **({"source_state":plan["source_state"]} if plan.get("source_state") else {}),
@@ -648,6 +649,7 @@ def import_parsed(parsed: dict[str, Any], platform: str) -> dict[str, Any]:
                 db.execute("INSERT OR IGNORE INTO conversation_point(conversation_id,point_id,source,evidence,status) VALUES(?,?,?,?,?)", (conversation_id, point_id, "rule", json.dumps(matched_terms, ensure_ascii=False), "PROPOSED"))
         db.execute("UPDATE import_job SET total_messages=? WHERE import_job_id=?", (len(parsed["messages"]), job["import_job_id"]))
         db.execute("INSERT INTO audit_log(actor_id,operation,table_name,record_id,after_data) VALUES(?,?,?,?,?)", (DEMO_USER_ID, "IMPORT", "conversation", conversation_id, json.dumps({"source": platform, "path": str(path)}, ensure_ascii=False)))
+        mistake_detect.scan(db, DEMO_USER_ID, [conversation_id])  # 体检：导入时顺手找出错题候选，等学生确认
         return {"status": "SUCCESS", "path": str(path), "conversation_id": conversation_id, "messages": len(parsed["messages"]), "batch_id": batch,"receipt_id":receipt}
 
 
@@ -1732,6 +1734,12 @@ app.include_router(errorbook.create_router(sys.modules[__name__]))
 
 import classify
 app.include_router(classify.create_router(sys.modules[__name__]))
+
+import mistake_detect
+app.include_router(mistake_detect.create_router(sys.modules[__name__]))
+
+import group_issues
+app.include_router(group_issues.create_router(sys.modules[__name__]))
 
 
 for feature in (knowledge, import_history, study_share, learning_lab, rehearsal, study_packet, quick_find, study_calendar, review_grades):

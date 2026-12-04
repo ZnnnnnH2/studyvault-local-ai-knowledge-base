@@ -1,0 +1,63 @@
+# Keep the README's home-page screenshot (docs/readme-home.png) in step with the UI.
+# Pull requests: capture it and attach it as an artifact, so a UI change can be previewed and the
+# capture itself is checked. Pushes to main: capture it again and commit it if the image changed.
+name: README screenshot
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "static/**"
+      - "app.py"
+      - "errorbook.py"
+      - "mistake_detect.py"
+      - "*.sql"
+      - "staging/structured_manifest_final.jsonl"
+      - "staging/manual_annotations_all.jsonl"
+      - "staging/demo_activity.jsonl"
+      - "tools/capture_home.py"
+      - ".github/workflows/readme-screenshot.yml"
+  pull_request:
+    paths:
+      - "static/**"
+      - "app.py"
+      - "errorbook.py"
+      - "mistake_detect.py"
+      - "*.sql"
+      - "tools/capture_home.py"
+      - ".github/workflows/readme-screenshot.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: readme-screenshot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TZ: Asia/Shanghai
+      CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - name: Chinese fonts
+        run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
+      - uses: astral-sh/setup-uv@v6
+      - name: Capture the home page
+        run: uv run --frozen --group dev python tools/capture_home.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: readme-home
+          path: docs/readme-home.png
+      - name: Commit the new screenshot
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          git add docs/readme-home.png
+          if git diff --cached --quiet; then echo "screenshot unchanged"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update README home screenshot"
+          git pull --rebase origin main
+          git push origin HEAD:main

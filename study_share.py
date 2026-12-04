@@ -548,6 +548,11 @@ def compact_preview(result, known):
     return result
 
 
+def membership_identity(row):
+    data=json.dumps(["membership",row["server"],row["group_id"],row["member_token"]]).encode()
+    return hashlib.sha256(data).hexdigest()
+
+
 def create_router(sv):
     router = APIRouter(prefix="/api/study")
     import qa_branch
@@ -763,10 +768,6 @@ def create_router(sv):
         token = existing[0] if existing else personal_token(secret, server, "member", payload.invite)
         result = group_request("/groups/join", {**payload.model_dump(), "member_token": token})
         return save_member(result, generation, server, secret)
-
-    def membership_identity(row):
-        data=json.dumps(["membership",row["server"],row["group_id"],row["member_token"]]).encode()
-        return hashlib.sha256(data).hexdigest()
 
     def membership(db, mid, expected=None):
         row = db.execute("SELECT * FROM local_group_membership WHERE membership_id=? AND owner_id=? AND server=?",

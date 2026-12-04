@@ -53,6 +53,7 @@ TABLES = {
     "knowledge_point":("课程知识点","归类与批注","FROM knowledge_point"),
     "annotation":("消息批注","归类与批注","FROM annotation a JOIN message USING(message_id) JOIN conversation c USING(conversation_id) WHERE a.author_id=c.owner_id AND c.owner_id=:owner"),
     "annotation_point":("批注关联知识点","归类与批注","FROM annotation_point JOIN annotation a USING(annotation_id) JOIN message USING(message_id) JOIN conversation c USING(conversation_id) WHERE a.author_id=c.owner_id AND c.owner_id=:owner"),
+    "mistake_candidate":("体检候选","归类与批注","FROM mistake_candidate WHERE owner_id=:owner"),
     "review_card":("复习卡","复习记录","FROM review_card r JOIN message USING(message_id) JOIN conversation c USING(conversation_id) WHERE r.owner_id=c.owner_id AND c.owner_id=:owner"),
     "review_log":("逐次评分","复习记录","FROM review_log JOIN review_card r USING(review_card_id) JOIN message USING(message_id) JOIN conversation c USING(conversation_id) WHERE r.owner_id=c.owner_id AND c.owner_id=:owner"),
     "import_batch":("导入批次","来源追踪","FROM import_batch WHERE owner_id=:owner"),

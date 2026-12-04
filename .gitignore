@@ -25,3 +25,8 @@ staging/*
 !staging/demo_corpus_raw.jsonl
 !staging/demo_corpus_rejected.jsonl
 !staging/demo_activity.jsonl
+!staging/generate_classmates_corpus.py
+!staging/classmates_corpus_raw.jsonl
+
+# 演示小组的合成个人库（tools/seed_group_demo.py 生成）
+demo/

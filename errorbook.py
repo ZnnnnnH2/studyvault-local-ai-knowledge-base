@@ -59,18 +59,23 @@ class CardFromMistake(BaseModel):
     answer: str | None = None
 
 
+def collect_items(db, owner_id: int, course_id: int | None = None) -> list[dict[str, Any]]:
+    """Every error-book row; an item linked to several points appears once per point."""
+    args: list[Any] = [owner_id]
+    rows = [dict(r) for r in db.execute(ANNOTATION_ITEMS + (" AND c.course_id = ?" if course_id else ""), args + ([course_id] if course_id else []))]
+    rows += [dict(r) for r in db.execute(CARD_ITEMS + (" AND c.course_id = ?" if course_id else ""), args + ([course_id] if course_id else []))]
+    for row in rows:
+        row["is_resolved"] = bool(row["is_resolved"])
+        row["has_card"] = bool(row["has_card"])
+        row["overdue"] = bool(row["overdue"]) if row["overdue"] is not None else False
+    return rows
+
+
 def create_router(backend: Any) -> APIRouter:
     router = APIRouter()
 
     def collect(db, course_id: int | None) -> list[dict[str, Any]]:
-        args: list[Any] = [backend.DEMO_USER_ID]
-        rows = [dict(r) for r in db.execute(ANNOTATION_ITEMS + (" AND c.course_id = ?" if course_id else ""), args + ([course_id] if course_id else []))]
-        rows += [dict(r) for r in db.execute(CARD_ITEMS + (" AND c.course_id = ?" if course_id else ""), args + ([course_id] if course_id else []))]
-        for row in rows:
-            row["is_resolved"] = bool(row["is_resolved"])
-            row["has_card"] = bool(row["has_card"])
-            row["overdue"] = bool(row["overdue"]) if row["overdue"] is not None else False
-        return rows
+        return collect_items(db, backend.DEMO_USER_ID, course_id)
 
     @router.get("/api/mistakes")
     def mistakes(

@@ -26,6 +26,7 @@ StudyVault 把会话写进本地 SQLite，默认只在 `127.0.0.1` 提供服务�
 - `staging/structured_manifest_final.jsonl`、`staging/manual_annotations_all.jsonl` 和两份统计报告：90 段学习对话及其会话级标注，供 `--restore-bundled` 恢复。
 - `staging/demo_activity.jsonl`：一学期的模拟学习记录（批注、复习卡、复习历史、收藏、阅读进度），供 `--demo` 在恢复后补上。
 - `staging/demo_corpus_raw.jsonl` 与 `staging/demo_corpus_rejected.jsonl`：生成过程的原始结果和核查记录。
+- `staging/classmates_corpus_raw.jsonl`：小组演示用的三位虚构同学（小林、小周、小吴）的 21 段对话，由 `staging/generate_classmates_corpus.py` 用同样的流程生成和核查。`tools/seed_group_demo.py` 用它在 `demo/group/` 下搭出四个个人库和一个小组库；这个目录不进仓库，随时可以重建。
 
 这些对话由 `staging/generate_demo_corpus.py` 生成：课程、知识点、话题以及每段“AI 答错”对话里 AI 要说错的那句话由人手写，对话正文由大模型按话题写出，再由推理模型逐段核查，有计划外错误的会被修正后重新核查。它们不含真实人名、账号或私人对话，可以公开。
 

@@ -38,12 +38,26 @@ function highlightHtml(value, query = state.searchQuery) {
   }
   return output + escapeHtml(text.slice(cursor));
 }
-function toast(text) {
-  $('#toast').textContent = text;
-  $('#toast').classList.add('show');
-  setTimeout(() => $('#toast').classList.remove('show'), 2600);
+// One live toast. A new message restarts its timer (the old one used to close the next toast early);
+// hovering or focusing it pauses the countdown; errors stay until dismissed.
+let toastTimer = 0;
+function toast(text, {error = false} = {}) {
+  const box = $('#toast');
+  clearTimeout(toastTimer);
+  box.classList.toggle('is-error', error);
+  box.querySelector('[data-toast-text]').textContent = text;
+  box.classList.add('show');
+  const arm = () => { clearTimeout(toastTimer); if (!error) toastTimer = setTimeout(() => box.classList.remove('show'), 3200); };
+  box.onpointerenter = box.onfocusin = () => clearTimeout(toastTimer);
+  box.onpointerleave = box.onfocusout = arm;
+  arm();
 }
-function showError(error) { $('#app-status').textContent = error.message || '操作失败，请重试。'; }
+function showError(error) {
+  const message = error.message || '操作失败，请重试。';
+  $('#app-status').textContent = message;
+  // The status line sits at the top of the page; far down a long list it is out of sight.
+  if (window.scrollY > 160) toast(message, {error: true});
+}
 function run(action) { return async event => { try { $('#app-status').textContent = ''; await action(event); } catch (error) { showError(error); } }; }
 function updateSelection() {
   $$('.conversation-item').forEach(item => {
@@ -756,3 +770,18 @@ document.addEventListener('keydown', event => {
 // usability.js 依赖这个 Promise：初始化完成后才解锁导航、恢复偏好。
 const initialLoad = Promise.all([loadSummary(), loadFilters()]).then(() => switchView('mistakes'));
 initialLoad.catch(showError);
+
+// 演示模式：投影时整体放大一档。只改根字号，所以用 rem 写的字号和间距一起放大。
+(() => {
+  const button = $('#present-toggle');
+  if (!button) return;
+  const apply = on => {
+    document.documentElement.toggleAttribute('data-present', on);
+    button.setAttribute('aria-pressed', String(on));
+    try { localStorage.setItem('sv-present', on ? '1' : ''); } catch {}
+  };
+  let saved = false;
+  try { saved = localStorage.getItem('sv-present') === '1'; } catch {}
+  apply(saved);
+  button.onclick = () => apply(!document.documentElement.hasAttribute('data-present'));
+})();

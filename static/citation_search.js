@@ -13,13 +13,13 @@ export function currentTextSearch(host) {
     if (!host.open || !fetchText) return;
     const id=++revision;
     input.disabled=true;form.querySelector('button').disabled=true;
-    report.textContent='正在读取资料全文…';
+    report.textContent='加载中…';
     try {
       const value=await fetchText();
       if (id!==revision || !host.open) return;
       source=value;folded=asciiLower(source);body.textContent=source;
       needle=input.value='';position=-1;index=count=0;prev.disabled=next.disabled=true;
-      report.textContent='已载入本次打开时的全文。搜索结果仅供人工核对。';
+      report.textContent='已加载全文';
       input.disabled=false;form.querySelector('button').disabled=false;input.focus();
     } catch (error) {
       if (id===revision && host.open) {report.textContent=error.message;body.replaceChildren();}
@@ -28,7 +28,7 @@ export function currentTextSearch(host) {
   function draw() {
     prev.disabled=index<=1;next.disabled=index>=count;
     if (position<0) {
-      body.textContent=source;report.textContent=needle?'全文中没有这个字词。':'请输入要查找的字词。';return;
+      body.textContent=source;report.textContent=needle?'没有找到匹配的文字':'请输入要搜索的文字';return;
     }
     const mark=document.createElement('mark');
     mark.textContent=source.slice(position,position+needle.length);
@@ -36,7 +36,7 @@ export function currentTextSearch(host) {
     let line=1;
     const breaks=/\r\n|[\n\r\v\f\u001c-\u001e\u0085\u2028\u2029]/gu;
     for (let match=breaks.exec(source);match && match.index<position;match=breaks.exec(source)) ++line;
-    report.textContent=`手动查找第 ${index} / ${count} 处 · 当前全文第 ${line} 行`;
+    report.textContent=`第 ${index} / ${count} 处 · 第 ${line} 行`;
     body.scrollTop+=mark.getBoundingClientRect().top-body.getBoundingClientRect().top-body.clientHeight/3;
   }
   form.onsubmit=e=>{
@@ -51,7 +51,7 @@ export function currentTextSearch(host) {
     if (asciiLower(input.value.trim())===needle) return;
     if (position>=0) body.textContent=source;
     needle='';position=-1;index=count=0;prev.disabled=next.disabled=true;
-    report.textContent='按回车或点「查找」核对这个词。';
+    report.textContent='按 Enter 搜索';
   };
   prev.onclick=()=>{if (index>1) {position=folded.lastIndexOf(needle,position-1);--index;draw();}};
   next.onclick=()=>{if (index<count) {position=folded.indexOf(needle,position+1);++index;draw();}};

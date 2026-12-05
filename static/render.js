@@ -30,7 +30,7 @@
   async function copyText(text) {
     if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text);
     const field = document.createElement('textarea'); field.value = text; document.body.append(field); field.select();
-    const success = document.execCommand('copy'); field.remove(); if (!success) throw new Error('浏览器未允许复制，请手动选择代码');
+    const success = document.execCommand('copy'); field.remove(); if (!success) throw new Error('无法复制，请手动选择代码');
   }
   function render(node, source, query = '') {
     node.classList.add('rendered-content');

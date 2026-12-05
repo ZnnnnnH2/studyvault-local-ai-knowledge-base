@@ -62,9 +62,9 @@ async def check(page,url,source,target,capture):
     merge=source_row.locator('.vocab-merge-form')
     await expect(merge.locator('select')).to_be_enabled()
     assert await merge.locator('option').count()<=21
-    await source_row.get_by_label('查找合并目标').fill('重点概念 0999')
+    await source_row.get_by_label('搜索合并目标').fill('重点概念 0999')
     await merge.locator('select').select_option(str(target))
-    await merge.get_by_role('button',name='确认合并').click()
+    await merge.get_by_role('button',name='合并',exact=True).click()
     await expect(source_row).to_have_count(0)
     with app.connect() as db:
         assert db.execute("SELECT count(*) FROM conversation_tag WHERE tag_id=?",(target,)).fetchone()[0]==3
@@ -73,7 +73,7 @@ async def check(page,url,source,target,capture):
     await page.locator('#clear-library-filters').click()
     await page.locator('#choose-library-tag').click()
     chooser=page.get_by_role('dialog',name='选择会话标签')
-    find=chooser.get_by_label('按名称或别名查找')
+    find=chooser.get_by_label('搜索名称或别名')
     await find.fill('课堂别名'); await find.press('ArrowDown')
     tag=chooser.locator('[data-choices] button').filter(has_text='重点概念 0999')
     await expect(tag).to_be_focused()
@@ -87,11 +87,11 @@ async def check(page,url,source,target,capture):
     await page.locator('#query').press('Enter')
     await expect(page.locator('#page-info')).to_contain_text('共 2 条')
     await page.locator('#saved-searches-open').click()
-    saved=page.get_by_role('dialog',name='保存的检索')
+    saved=page.get_by_role('dialog',name='保存的搜索')
     await saved.get_by_role('button',name='保存当前条件').click()
     await expect(saved).to_contain_text('标签「重点概念 0999」')
-    await saved.get_by_label('检索名称').fill('外键标签交集')
-    await saved.get_by_role('button',name='保存检索',exact=True).click()
+    await saved.get_by_label('名称',exact=True).fill('外键标签交集')
+    await saved.get_by_role('button',name='保存',exact=True).click()
     await saved.locator('[data-open]').click()
     await expect(saved).to_have_count(0)
     await expect(page.locator('#saved-searches-open')).to_contain_text('外键标签交集')
@@ -120,7 +120,7 @@ async def check(page,url,source,target,capture):
     await page.locator('#choose-library-tag').click()
     await expect(chooser).to_be_visible()
     assert await chooser.evaluate('el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().right<=innerWidth')
-    await chooser.get_by_role('button',name='查看全部标签的会话').click()
+    await chooser.get_by_role('button',name='清除标签筛选').click()
     await expect(page.locator('#tag-filter')).to_have_value('')
     assert not errors,errors
     return {'terms':1002,'first_page_ms':elapsed,'visible_terms':24,'closed_merge_options':0,'open_merge_options_max':21}

@@ -4,8 +4,8 @@
   const entry=document.getElementById('saved-searches-open');
   if (!entry) return;
   const h=escapeHtml;
-  const annotations={open:'有未解决批注',resolved:'有已解决批注'};
-  const reviews={due:'有到期复习',active:'已有复习卡',none:'尚无复习卡'};
+  const annotations={open:'有未解决的批注',resolved:'有已解决的批注'};
+  const reviews={due:'有到期的复习卡',active:'有复习卡',none:'没有复习卡'};
   const refs={course:'课程',source:'来源',point:'知识点',tag:'标签'};
   const pageSize=10;
   let active=null, manager=null;
@@ -24,9 +24,9 @@
   }
   function summary(c,labels,missing=[]) {
     const parts=[];
-    if (c.q) parts.push(`${c.search_mode==='hybrid'?'混合检索':'关键词'}「${c.q}」`);
+    if (c.q) parts.push(`${c.search_mode==='hybrid'?'关键词与语义':'关键词'}「${c.q}」`);
     for (const [key,label] of Object.entries(refs)) {
-      if (labels[key]) parts.push(`${label}「${labels[key]}」${missing.includes(key)?'（已移除）':''}`);
+      if (labels[key]) parts.push(`${label}「${labels[key]}」${missing.includes(key)?'（已删除）':''}`);
     }
     if (c.annotation_status) parts.push(annotations[c.annotation_status]);
     if (c.review_status) parts.push(reviews[c.review_status]);
@@ -35,8 +35,8 @@
   }
   function sync() {
     const name=active && equal(active.criteria,currentCriteria()) ? active.name : '';
-    entry.textContent=name ? '保存的检索 · '+name : '保存的检索';
-    entry.title=name ? '管理保存的检索：'+name : '保存当前条件或打开已有检索';
+    entry.textContent=name ? '保存的搜索 · '+name : '保存的搜索';
+    entry.title=name ? '管理保存的搜索：'+name : '保存当前条件，或打开保存的搜索';
     entry.setAttribute('aria-haspopup','dialog');
   }
   function focusResult() {
@@ -52,7 +52,7 @@
     manager=dialog;
     dialog.className='knowledge-dialog saved-search-dialog';
     dialog.setAttribute('aria-labelledby','saved-search-title');
-    dialog.innerHTML='<div class="panel-head"><h2 id="saved-search-title">保存的检索</h2><button class="small-button" type="button" data-close>关闭</button></div><div data-body></div>';
+    dialog.innerHTML='<div class="panel-head"><h2 id="saved-search-title">保存的搜索</h2><button class="small-button" type="button" data-close>关闭</button></div><div data-body></div>';
     const body=dialog.querySelector('[data-body]');
     let sequence=0,timer,focusOnClose=()=>entry.focus({preventScroll:true});
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
@@ -64,7 +64,7 @@
 
     function feedback(error) {
       const box=body.querySelector('[role="alert"]');
-      if (box) box.textContent=error.message || '读取失败，请重试';
+      if (box) box.textContent=error.message || '无法完成操作，请重试';
     }
     function action(button,work) {
       return async event=>{
@@ -87,7 +87,7 @@
       if (needsOptions) await loadFilters();
       try {
         await window.studyNavigation.setFilters(fresh.criteria);
-        if (!equal(fresh.criteria,currentCriteria())) throw new Error('筛选项已更新，请重新载入保存的检索');
+        if (!equal(fresh.criteria,currentCriteria())) throw new Error('筛选项已更改，请重新打开这个保存的搜索');
       } catch (error) {
         await window.studyNavigation.setFilters(previous);
         throw error;
@@ -100,7 +100,7 @@
     function showList(focusId=null,locate=false) {
       clearTimeout(timer); sequence++;
       body.innerHTML=`<div class="saved-search-toolbar data-form">
-        <label>查找名称<input type="search" data-find maxlength="80" placeholder="输入检索名称"></label>
+        <label>搜索名称<input type="search" data-find maxlength="80" placeholder="输入名称"></label>
         <label>排序<select data-sort><option value="updated">最近修改</option><option value="name">名称</option></select></label>
         <button class="button" type="button" data-new>保存当前条件</button></div>
         <p class="field-hint" role="status" data-count></p><p role="alert"></p>
@@ -130,12 +130,12 @@
           offset=result.offset;
           if (offset && !result.items.length) {offset=Math.max(0,(Math.ceil(result.total/pageSize)-1)*pageSize); await fetchPage(target); return;}
           const count=body.querySelector('[data-count]');
-          count.textContent=result.total ? `第 ${offset+1}–${offset+result.items.length} 项，共 ${result.total} 个保存的检索` : '';
+          count.textContent=result.total ? `第 ${offset+1}–${offset+result.items.length} 项，共 ${result.total} 项` : '';
           list.innerHTML=result.items.length ? result.items.map(row=>`<div class="saved-search-row">
             <button type="button" data-open="${h(row.search_id)}" class="knowledge-entry"><strong>${h(row.name)}</strong>
               <small>${h(summary(row.criteria,row.labels,row.missing))}</small></button>
             <button type="button" data-edit="${h(row.search_id)}" class="text-button" aria-label="管理 ${h(row.name)}">管理</button></div>`).join('')
-            : `<div class="empty-state">${listQuery?'没有匹配这个名称的检索。':'还没有保存的检索。先在会话库设置条件，再点“保存当前条件”。'}</div>`;
+            : `<div class="empty-state">${listQuery?'没有匹配的名称':'还没有保存的搜索'}</div>`;
           for (const row of result.items) {
             const open=list.querySelector(`[data-open="${CSS.escape(row.search_id)}"]`);
             open.onclick=action(open,()=>apply(row));
@@ -156,7 +156,7 @@
           if (target) (target==='first'?list.querySelector('[data-open]'):list.querySelector(`[data-edit="${CSS.escape(target)}"]`))?.focus();
         } catch (error) {
           if (token!==sequence || !list.isConnected) return;
-          feedback(error); list.innerHTML='<button type="button" class="small-button" data-retry>重新读取</button>';
+          feedback(error); list.innerHTML='<button type="button" class="small-button" data-retry>重试</button>';
           list.querySelector('[data-retry]').onclick=()=>fetchPage();
         } finally {if (token===sequence) {awaitingResults=false;list.removeAttribute('aria-busy');}}
       }
@@ -184,12 +184,12 @@
       clearTimeout(timer); sequence++;
       const criteria=currentCriteria(), labels=controlLabels();
       const saved=row ? summary(row.criteria,row.labels,row.missing) : '';
-      body.innerHTML=`<button class="text-button" data-back type="button">← 返回检索列表</button>
-        <form class="data-form" data-form><label>检索名称<input name="name" required maxlength="80" autocomplete="off"></label>
-        <p class="saved-search-description"><strong>${row?'已保存条件':'当前条件'}</strong> ${h(row?saved:summary(criteria,labels))}</p>
-        ${row?.missing.length?'<p class="field-hint">原筛选项已移除。可在会话库选定替代条件，再回来更新。</p>':''}
-        <p role="alert"></p><div class="knowledge-controls"><button class="button" type="submit">${row?'保存名称':'保存检索'}</button>
-        ${row?'<button type="button" class="small-button" data-replace>使用当前条件更新</button><button type="button" class="text-button" data-delete>删除检索</button>':''}</div>
+      body.innerHTML=`<button class="text-button" data-back type="button">返回列表</button>
+        <form class="data-form" data-form><label>名称<input name="name" required maxlength="80" autocomplete="off"></label>
+        <p class="saved-search-description"><strong>${row?'保存的条件':'当前条件'}</strong> ${h(row?saved:summary(criteria,labels))}</p>
+        ${row?.missing.length?'<p class="field-hint">部分筛选项已删除，可在会话库重新设置后点“用当前条件更新”</p>':''}
+        <p role="alert"></p><div class="knowledge-controls"><button class="button" type="submit">${row?'保存名称':'保存'}</button>
+        ${row?'<button type="button" class="small-button" data-replace>用当前条件更新</button><button type="button" class="text-button" data-delete>删除</button>':''}</div>
         <div data-confirm></div></form>`;
       body.querySelector('[data-back]').onclick=()=>showList(row?.search_id);
       const form=body.querySelector('form'), submit=form.querySelector('[type=submit]');
@@ -199,7 +199,7 @@
       async function finish(savedRow) {
         if (active?.search_id===savedRow.search_id) active=savedRow;
         sync();showList(savedRow.search_id,true);
-        toast(row?'已更新保存的检索':'已保存当前检索');
+        toast(row?'已更新':'已保存');
       }
       form.onsubmit=action(submit,async()=>{
         const fresh=row ? await api(url+'/'+row.search_id,{method:'PATCH',headers:{'Content-Type':'application/json'},
@@ -216,16 +216,16 @@
         confirm.querySelector('[data-no]').onclick=()=>{confirm.replaceChildren();name.focus();};
         yes.focus();
       }
-      form.querySelector('[data-replace]').onclick=()=>confirmAction('更新后的条件：'+summary(criteria,labels),'确认更新条件',async()=>{
+      form.querySelector('[data-replace]').onclick=()=>confirmAction('新条件：'+summary(criteria,labels),'更新条件',async()=>{
         const fresh=await api(url+'/'+row.search_id,{method:'PATCH',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({name:name.value,criteria,version:row.version})});
         await finish(fresh);
       });
-      form.querySelector('[data-delete]').onclick=()=>confirmAction('删除「'+row.name+'」的检索定义？已收录的会话仍可在会话库中阅读。','确认删除检索',async()=>{
+      form.querySelector('[data-delete]').onclick=()=>confirmAction('删除保存的搜索「'+row.name+'」？会话不会被删除。','删除',async()=>{
         await api(`${url}/${row.search_id}?version=${row.version}`,{method:'DELETE'});
         if (active?.search_id===row.search_id) {active=null;sync();}
         if (history.state?.savedLibraryKey===row.search_id) history.replaceState({...history.state,savedLibraryKey:null},'');
-        showList();toast('已删除检索定义');
+        showList();toast('已删除');
       });
     }
     showList();

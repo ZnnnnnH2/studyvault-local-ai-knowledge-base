@@ -60,7 +60,7 @@ async def exercise(base):
             await expect(page.locator('#app-status')).to_contain_text('availability')
             await expect(page.locator('#plan-create [name=exam_date]')).to_have_value('2026-12-12')
             await page.locator('#plan-submit').click()
-            await expect(page.locator('#exam-plans')).to_contain_text('考试日 2026-12-12')
+            await expect(page.locator('#exam-plans')).to_contain_text('考试日期 2026-12-12')
             await expect(page.locator(f'#exam-plans input[data-task="{completed}"]')).to_be_checked()
             await expect(page.locator('#exam-plans .lab-tasks')).not_to_contain_text('2026-12-09')
             async with page.expect_download() as calendar:

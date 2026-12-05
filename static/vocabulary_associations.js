@@ -42,8 +42,8 @@
       const section = place();
       const restoreFocus = section.contains(document.activeElement);
       const empty = library.querySelector('#conversation-list .list-empty');
-      if (empty) empty.textContent = '会话内容匹配 0 条。词库关联按已保存的名称和别名单独查找。';
-      section.innerHTML = `<span><b>词库精确匹配</b> · ${h(label(result.terms[0]))}${result.term_count > 1 ? ` 等 ${result.term_count} 个词条` : ''}</span>
+      if (empty) empty.textContent = '没有内容匹配的会话';
+      section.innerHTML = `<span><b>词库匹配</b> · ${h(label(result.terms[0]))}${result.term_count > 1 ? ` 等 ${result.term_count} 个词条` : ''}</span>
         <button class="text-button" type="button" data-open-associations aria-haspopup="dialog">查看关联会话（${result.total}）</button>`;
       const button = section.querySelector('button');
       button.onclick = () => open(criteria, button);
@@ -51,7 +51,7 @@
     }).catch(error => {
       if (sequence !== token || error.name === 'AbortError') return;
       const section = place();
-      section.innerHTML = '<span>词库关联暂时无法读取。</span><button type="button" class="text-button">重试词库关联</button>';
+      section.innerHTML = '<span>无法加载词库匹配</span><button type="button" class="text-button">重试</button>';
       section.querySelector('button').onclick = () => render(criteria.q);
     });
   }
@@ -67,8 +67,8 @@
     const dialog = document.createElement('dialog');
     dialog.className = 'knowledge-dialog knowledge-results-dialog vocabulary-association-dialog';
     dialog.setAttribute('aria-labelledby','vocab-association-title');
-    dialog.innerHTML = `<div class="panel-head"><h2 id="vocab-association-title">词库关联会话</h2><button type="button" class="small-button" data-close>关闭</button></div>
-      <p data-terms></p><p class="muted">按当前筛选和已保存的词条关联查找，最近更新的会话排在前面。</p>
+    dialog.innerHTML = `<div class="panel-head"><h2 id="vocab-association-title">关联会话</h2><button type="button" class="small-button" data-close>关闭</button></div>
+      <p data-terms></p>
       <label data-kind-label hidden>词条类型<select data-kind><option value="all">全部词条</option><option value="tag">只看标签</option><option value="point">只看知识点</option></select></label>
       <p data-count role="status" tabindex="-1"></p><div data-result-rows></div>
       <nav class="pagination" aria-label="关联会话分页"><button type="button" class="small-button" data-prev>上一页</button><button type="button" class="small-button" data-next>下一页</button></nav>
@@ -102,7 +102,7 @@
       request?.abort(); request = new AbortController();
       el('[role="alert"]').textContent = '';
       retry.hidden = true; rows.inert = true; next.disabled = prev.disabled = true;
-      count.textContent = '正在读取关联会话…';
+      count.textContent = '加载中…';
       try {
         const data = await lookup(criteria, select.value, offset, size, request.signal);
         if (!dialog.open || serialAtStart !== serial) return;
@@ -119,7 +119,7 @@
           <p>${h(item.matches.map(shortLabel).join('、'))}</p></article>`).join('');
         rows.scrollTop = 0; rows.inert = false;
         count.textContent = data.total ? `共 ${data.total} 个会话 · 第 ${Math.floor(offset / size) + 1} / ${Math.ceil(data.total / size)} 页`
-          : data.term_count ? '当前筛选内没有关联会话。' : '词库已更新，当前名称已没有精确匹配。';
+          : data.term_count ? '没有符合筛选条件的关联会话' : '词库已更改，没有匹配的词条';
         prev.disabled = offset === 0;
         next.disabled = offset + size >= data.total;
         el('nav').hidden = data.total <= size;
@@ -139,7 +139,7 @@
         if (!dialog.open || serialAtStart !== serial) return;
         count.textContent = '';
         rows.replaceChildren(); rows.inert = false;
-        el('[role="alert"]').textContent = error.message || '暂时无法读取关联会话';
+        el('[role="alert"]').textContent = error.message || '无法加载关联会话';
         retry.hidden = false;
       }
     }

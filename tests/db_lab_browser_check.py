@@ -27,7 +27,7 @@ async def exercise(url):
             await expect(page.locator('#lab-table')).to_have_value('annotation')
             await page.locator('#db-experiment-mode').select_option('index')
             await page.locator('#lab-index-form button').click()
-            await expect(page.locator('#lab-index-result')).to_contain_text('两组有序结果摘要一致')
+            await expect(page.locator('#lab-index-result')).to_contain_text('两组结果一致')
             await page.locator('#lab-index-result details summary').click()
             await expect(page.locator('#lab-index-result details')).to_contain_text('SHA-256')
             assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')

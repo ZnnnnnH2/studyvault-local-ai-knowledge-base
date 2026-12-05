@@ -23,13 +23,13 @@ export function createCitationReader(dialog, api, navigate) {
   function saveSnapshot(citation) {
     const selector = citation.selectors?.find(s=>s.type==='TextQuoteSelector' && s.exact===citation.quote);
     const heading = document.createElement('b'), exact = document.createElement('strong');
-    heading.textContent='回答保存时的引文'; exact.textContent=citation.quote;
+    heading.textContent='保存时的引文'; exact.textContent=citation.quote;
     snapshot.replaceChildren(heading,document.createTextNode(selector?.prefix || ''),exact,document.createTextNode(selector?.suffix || ''));
   }
   async function open(citation, pointer=null) {
     const version=++active, valid=()=>version===active && dialog.open;
     let result, selection, expanded=false, pageRequest=0;
-    title.textContent=citation.title; status.textContent='正在定位引用…';
+    title.textContent=citation.title; status.textContent='正在定位…';
     choices.replaceChildren(); choices.hidden=true; context.replaceChildren(); context.hidden=true;
     manual.reset(null);
     expand.hidden=true; message.hidden=true; snapshot.hidden=false; saveSnapshot(citation);
@@ -44,7 +44,7 @@ export function createCitationReader(dialog, api, navigate) {
       expand.textContent='展开全文'; expand.setAttribute('aria-expanded','false');
       message.hidden=!(result.source.conversation_id && result.source.message_id);
       if (manual) {
-        status.textContent=`正在核对第 ${match.line} 行的${match.kind==='edited'?'相似文字':'同文位置'}，上方保留了当时的引文。`;
+        status.textContent=`第 ${match.line} 行 · ${match.kind==='edited'?'相似文字':'相同文字'}`;
         for (const b of choices.querySelectorAll('[data-candidate]')) b.setAttribute('aria-pressed',String(Number(b.dataset.candidate)===match.start));
       }
     }
@@ -54,23 +54,23 @@ export function createCitationReader(dialog, api, navigate) {
         try {
           const src=result.source;
           const fresh=await api(`/api/study/source/${src.kind}/${src.id}?source_key=${src.source_key}`);
-          if (fresh.source_fingerprint!==src.fingerprint) throw Error('资料已更新，请重新核对。');
+          if (fresh.source_fingerprint!==src.fingerprint) throw Error('资料已更新，请重试');
           return fresh.content;
         } catch (error) {if (valid()) await loadPage(0);throw error;}
       } : null);
       expand.hidden=true; message.hidden=true; snapshot.hidden=false; selection=null;
       if (result.match) {
         readMatch(result.match);
-        status.textContent=result.state==='relocated' ? `资料已编辑，已按引文和上下文定位到第 ${selection.line} 行。` : `已定位到原文第 ${selection.line} 行。`;
+        status.textContent=result.state==='relocated' ? `资料已修改，引文现位于第 ${selection.line} 行` : `引文位于第 ${selection.line} 行`;
         return;
       }
-      if (result.state==='missing') {status.textContent=result.partial ? '相似上下文过多，已比较的位置没有可靠候选。下方保留了当时的引文。' : '现有资料中未找到能核对的位置。下方保留了当时的引文。';return;}
+      if (result.state==='missing') {status.textContent=result.partial ? '相似内容过多，无法确定引文位置' : '资料中找不到这段引文';return;}
       choices.hidden=false;
-      const identity=result.legacy ? '旧回答只记录了资料编号。' : '';
-      status.textContent=`${identity}${result.partial?'已找到':'有'} ${result.total} 处当前文字可供核对。${result.partial?'相似上下文较多，已优先比较原行附近的文字。':''}请对照当时的引文选择位置。`;
+      const identity=result.legacy ? '这条回答保存较早，无法自动定位。' : '';
+      status.textContent=`${identity}${result.partial?'已找到':'有'} ${result.total} 处可能的位置。${result.partial?'相似内容较多，只比较了原行附近。':''}请对照保存时的引文选择。`;
       const list=document.createElement('ol'); list.className='ss-candidate-quotes'; list.start=offset+1;
       for (const match of result.candidates) {
-        const item=document.createElement('li'), button=textButton(`第 ${match.line} 行 · ${match.kind==='edited'?'相似文字':'引文相同'}`,()=>readMatch(match,true));
+        const item=document.createElement('li'), button=textButton(`第 ${match.line} 行 · ${match.kind==='edited'?'相似文字':'相同文字'}`,()=>readMatch(match,true));
         button.dataset.candidate=String(match.start); button.setAttribute('aria-pressed','false');
         const sample=document.createElement('small');
         const before=Array.from(match.prefix), after=Array.from(match.suffix), chars=Array.from(match.exact);
@@ -80,8 +80,8 @@ export function createCitationReader(dialog, api, navigate) {
       }
       choices.append(list);
       if (pointer && result.total>6) {
-        const prev=textButton('上一页位置',()=>loadPage(Math.max(0,offset-6)));
-        const next=textButton('下一页位置',()=>loadPage(offset+6));
+        const prev=textButton('上一页',()=>loadPage(Math.max(0,offset-6)));
+        const next=textButton('下一页',()=>loadPage(offset+6));
         prev.disabled=offset===0; next.disabled=offset+result.candidates.length>=result.total;
         const count=document.createElement('small');count.textContent=`${offset+1}–${offset+result.candidates.length} / ${result.total}`;
         const nav=document.createElement('div');nav.className='ss-tools';nav.append(prev,count,next);choices.append(nav);
@@ -101,8 +101,8 @@ export function createCitationReader(dialog, api, navigate) {
         }
       } catch (e) {
         if (!valid() || current!==pageRequest) return;
-        status.textContent=e.status===404 ? '原资料已移除。下方保留了当时的引用。' :
-          e.status===409 ? '个人库中的问答记录已更换。下方保留了当时的引文。' : '暂时无法读取资料。下方保留了当时的引用。';
+        status.textContent=e.status===404 ? '资料已删除' :
+          e.status===409 ? '个人库已更换，无法定位引文' : '无法加载资料，请稍后重试';
         choices.replaceChildren();choices.hidden=true;context.hidden=true;snapshot.hidden=false;expand.hidden=true;message.hidden=true;
         manual.reset(null);
       }
@@ -118,7 +118,7 @@ export function createCitationReader(dialog, api, navigate) {
         const chars=Array.from(source.content);
         if (chars.slice(selected.start,selected.end).join('')!==selected.exact) {await loadPage(0);return;}
         const mark=quotation(context,chars.slice(0,selected.start).join(''),selected.exact,chars.slice(selected.end).join(''));
-        expanded=true;expand.textContent='只看引用上下文';expand.setAttribute('aria-expanded','true');
+        expanded=true;expand.textContent='收起全文';expand.setAttribute('aria-expanded','true');
         context.scrollTop+=mark.getBoundingClientRect().top-context.getBoundingClientRect().top-context.clientHeight/3;
       } catch {if(valid()) await loadPage(0);}
     };
@@ -146,7 +146,7 @@ async function legacyPreview(api,citation) {
   const kind=citation.kind==='conversation'?'message':citation.kind;
   const id=citation.kind==='conversation'?citation.message_id:citation.id;
   const current=await api(`/api/study/source/${kind}/${id}`);
-  if (citation.source_key && citation.source_key!==current.source_key) throw Object.assign(Error('原资料已移除'),{status:404});
+  if (citation.source_key && citation.source_key!==current.source_key) throw Object.assign(Error('资料已删除'),{status:404});
   const source={kind,id,source_key:current.source_key,fingerprint:current.source_fingerprint,conversation_id:current.conversation_id,message_id:current.message_id};
   const locations=[];
   if (citation.quote) {
@@ -169,7 +169,7 @@ export async function highlightMessage(source, match, api) {
   if (!content) return;
   if (current.source_fingerprint!==source.fingerprint || current.source_key!==source.source_key) {
     const aside=document.createElement('aside');aside.className='ss-source-context';
-    aside.textContent='打开会话时，原资料已再次更新。请返回引文重新定位。';content.after(aside);return;
+    aside.textContent='资料已更新，无法标出引文。请返回问答重新打开引用。';content.after(aside);return;
   }
   return highlightMessageText(content,current.content,match);
 }
@@ -187,7 +187,7 @@ export function highlightMessageText(content,rawText,match) {
     const aside=document.createElement('aside');aside.className='ss-source-context';
     const before=chars.slice(0,match.start).join('');
     const line=match.line || 1+(before.match(/\r\n|[\n\r\v\f\u001c-\u001e\u0085\u2028\u2029]/gu) || []).length;
-    const label=document.createElement('b');label.textContent=`原始文字 · 第 ${line} 行`;
+    const label=document.createElement('b');label.textContent=`原文 · 第 ${line} 行`;
     mark.textContent=match.exact;
     const prefix=match.prefix ?? chars.slice(Math.max(0,match.start-240),match.start).join('');
     const suffix=match.suffix ?? chars.slice(match.end,match.end+240).join('');

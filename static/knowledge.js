@@ -14,10 +14,10 @@
     return courses.map(c => `<option value="${c.course_id}" ${c.course_id === selected ? 'selected' : ''}>${h(c.course_name)}</option>`).join('');
   }
   function busyRegion() {
-    return '<p class="muted" role="status">正在读取…</p>';
+    return '<p class="muted" role="status">加载中…</p>';
   }
   function retryRegion(region, error, retry) {
-    region.innerHTML = `<p role="alert">${h(error.message || '暂时无法读取数据')}</p><button class="small-button" type="button" data-retry>重新读取</button>`;
+    region.innerHTML = `<p role="alert">${h(error.message || '无法加载数据')}</p><button class="small-button" type="button" data-retry>重试</button>`;
     region.querySelector('[data-retry]').onclick = run(retry);
   }
   function pagination(total) {
@@ -61,20 +61,20 @@
       const submit = event.submitter;
       if (submit) submit.disabled = true;
       try { await action(event); }
-      catch (error) { feedback.textContent = error.message || '操作失败'; }
+      catch (error) { feedback.textContent = error.message || '无法完成操作，请重试'; }
       finally { if (submit) submit.disabled = false; }
     };
   }
 
   function chapterEvidence(item) {
-    const parts = item.manual ? ['手工归入'] : [];
+    const parts = item.manual ? ['手动归入'] : [];
     for (const s of item.match_sources || []) {
       let name = {title:'标题', summary:'摘要', message:'正文 #' + item.match_seq_no}[s.type];
       if (s.type === 'point' || s.type === 'point_alias') {
-        const status = s.status === 'PROPOSED' ? '候选知识点' : '知识点';
+        const status = s.status === 'PROPOSED' ? '待确认的知识点' : '知识点';
         name = s.type === 'point_alias' ? status + '「'+s.canonical+'」的别名「'+s.spelling+'」' : status + '「'+s.canonical+'」';
       }
-      if (name) parts.push(name + ' · ' + s.terms.slice(0,3).join('、') + (s.terms.length > 3 ? ' 等' + s.terms.length + '词' : ''));
+      if (name) parts.push(name + ' · ' + s.terms.slice(0,3).join('、') + (s.terms.length > 3 ? ' 等 ' + s.terms.length + ' 个词' : ''));
     }
     return parts.join(' ｜ ') || item.matched_terms.join('、');
   }
@@ -90,15 +90,15 @@
       if (error.status !== 404 || !courseId) throw error;
       courseId=null; chapterNo=null; page=0; outlineQuery=''; coveredOnly=false; lastSource=null;
       await outlinePanel(panel,token);
-      if (generation===token) toast('原课程已移除，已返回数据库课程目录');
+      if (generation===token) toast('课程已不存在，已切换到数据库课程');
       return;
     }
     if (generation !== token) return;
     courseId = outline.course_id;
     const chapters = outline.chapters;
-    panel.innerHTML = `<div class="knowledge-heading"><div><h2>课程章节</h2>${chapters.length ? '' : '<p class="muted">导入章节标题和匹配词后，可按章查看相关会话。</p>'}</div>
-      <div class="knowledge-controls"><select aria-label="导图课程" data-course>${courseOptions(state.courses,courseId)}</select><button type="button" class="small-button" data-import>导入目录</button></div></div><section data-chapter-review aria-label="课程会话归章"></section>
-      ${chapters.length ? `<div class="knowledge-split"><div class="knowledge-map-box"><div class="knowledge-map-filter"><input type="search" data-outline-search aria-label="筛选章节标题或匹配词" placeholder="筛章节标题或匹配词" maxlength="100"><label><input type="checkbox" data-has-conversations> 只看有会话的章</label></div><p class="muted knowledge-filter-count" role="status" data-chapter-count></p><nav class="knowledge-map" aria-label="课程章节"></nav></div><article class="panel" data-chapter-detail></article></div>` : '<div class="panel empty-state">这门课还没有章节目录。</div>'}`;
+    panel.innerHTML = `<div class="knowledge-heading"><div><h2>章节导图</h2></div>
+      <div class="knowledge-controls"><select aria-label="课程" data-course>${courseOptions(state.courses,courseId)}</select><button type="button" class="small-button" data-import>导入目录</button></div></div><section data-chapter-review aria-label="会话归入章节"></section>
+      ${chapters.length ? `<div class="knowledge-split"><div class="knowledge-map-box"><div class="knowledge-map-filter"><input type="search" data-outline-search aria-label="筛选章节标题或匹配词" placeholder="筛选章节标题或匹配词" maxlength="100"><label><input type="checkbox" data-has-conversations> 只显示有会话的章节</label></div><p class="muted knowledge-filter-count" role="status" data-chapter-count></p><nav class="knowledge-map" aria-label="课程章节"></nav></div><article class="panel" data-chapter-detail></article></div>` : '<div class="panel empty-state">这门课还没有章节目录。导入目录后，可以按章节查看相关会话。</div>'}`;
     panel.querySelector('[data-course]').onchange = run(async event => {
       courseId = Number(event.target.value);
       chapterNo = null; page = 0; outlineQuery = ''; coveredOnly = false;
@@ -113,7 +113,7 @@
         chapterNo = number; page = Math.floor(located.offset/size); outlineQuery = ''; coveredOnly = false;
         window.chapterReview.close(); await load();
         const source = container().querySelector(`[data-chapter-detail] [data-open-cid="${Number(cid)}"]`);
-        if (source) source.focus(); else toast('当前章节中的会话已更新');
+        if (source) source.focus(); else toast('章节中的会话已更新');
       }});
     if (!chapters.length) { await reviewReady; return; }
     const detail = panel.querySelector('[data-chapter-detail]');
@@ -148,7 +148,7 @@
       renderedKey = key;
       detail.innerHTML = `<div class="knowledge-heading"><div><p class="eyebrow">第 ${chapter.chapter_no} 章</p><h2>${h(chapter.title)}</h2><p class="muted">目录来源 · ${h(chapter.source)}</p></div><span class="pill">${data.total} 个会话</span></div>
         <div class="knowledge-keywords">${chapter.keywords.map(k => `<span class="pill">${h(k)}</span>`).join('')}<button type="button" class="text-button" data-edit-terms>调整匹配词</button></div>
-        ${data.items.length ? data.items.map(item => `<button type="button" class="knowledge-entry" data-open-cid="${item.conversation_id}" data-open-mid="${item.matched_message_id || ''}"><strong>${h(item.title)}</strong><small>${h(item.platform_name)} · ${h(chapterEvidence(item))}</small></button>${item.manual ? `<button type="button" class="text-button chapter-remove" data-unassign="${item.conversation_id}" aria-label="取消手工归入 · ${h(item.title)}">取消手工归入</button>` : ''}`).join('') : '<p class="empty-state">本章暂时没有关联会话。</p>'}${pagination(data.total)}`;
+        ${data.items.length ? data.items.map(item => `<button type="button" class="knowledge-entry" data-open-cid="${item.conversation_id}" data-open-mid="${item.matched_message_id || ''}"><strong>${h(item.title)}</strong><small>${h(item.platform_name)} · ${h(chapterEvidence(item))}</small></button>${item.manual ? `<button type="button" class="text-button chapter-remove" data-unassign="${item.conversation_id}" aria-label="取消归入 · ${h(item.title)}">取消归入</button>` : ''}`).join('') : '<p class="empty-state">本章没有相关会话</p>'}${pagination(data.total)}`;
       wirePages(detail, chapterDetail);
       wireJump(detail);
       detail.querySelectorAll('[data-unassign]').forEach(btn => btn.onclick = run(async () => {
@@ -159,7 +159,7 @@
         window.chapterReview.forgetAssignment(cid,chapter.chapter_no);
         await load();
         (container().querySelector(`[data-chapter-detail] [data-open-cid="${cid}"]`) || container().querySelector('[data-edit-terms]'))?.focus();
-        toast('已取消手工归入');
+        toast('已取消归入');
       }));
       detail.querySelector('[data-edit-terms]').onclick = event => editTerms(event.currentTarget,chapter,courseId);
     }
@@ -176,7 +176,7 @@
         ++listGeneration;
         renderedKey = null;
         map.replaceChildren();
-        detail.innerHTML = '<p class="empty-state">没有符合筛选条件的章节。</p><button type="button" class="small-button" data-reset-chapters>清除筛选</button>';
+        detail.innerHTML = '<p class="empty-state">没有符合条件的章节</p><button type="button" class="small-button" data-reset-chapters>清除筛选</button>';
         detail.querySelector('[data-reset-chapters]').onclick = run(async () => {
           search.value = ''; covered.checked = false; search.focus(); await filterChapters();
         });
@@ -206,15 +206,15 @@
     await Promise.all([reviewReady, filterChapters()]);
   }
   function editTerms(trigger, chapter, targetCourse) {
-    const dialog = openDialog('调整本章匹配词', `<form><p>第 ${chapter.chapter_no} 章 · <span data-title>${h(chapter.title)}</span></p>
+    const dialog = openDialog('调整匹配词', `<form><p>第 ${chapter.chapter_no} 章 · <span data-title>${h(chapter.title)}</span></p>
       <label>每行一个匹配词<textarea name="terms" rows="6" autofocus>${h(chapter.keywords.join('\n'))}</textarea></label>
-      <p class="field-hint">章名始终参与匹配。最多可添加 40 个词，每个词限 80 字。</p>
+      <p class="field-hint">章名也会参与匹配。最多 40 个匹配词，每个不超过 80 字。</p>
       <p role="alert"></p><button class="small-button" type="button" data-newest hidden>载入最新匹配词</button><button class="button" type="submit">保存匹配词</button></form>`, trigger);
     const form = dialog.querySelector('form');
     let previous = chapter.keywords, title = chapter.title;
     form.onsubmit = dialogAction(dialog,async () => {
       const keywords = [...new Set(form.elements.terms.value.split(/\r?\n/).map(term=>term.trim()).filter(Boolean))];
-      if (keywords.length>40 || keywords.some(term=>[...term].length>80)) throw new Error('最多可添加 40 个词，每个词限 80 字。');
+      if (keywords.length>40 || keywords.some(term=>[...term].length>80)) throw new Error('最多 40 个匹配词，每个不超过 80 字');
       try {
         await api(`${apiRoot}/outline/${targetCourse}/${chapter.chapter_no}/terms`,{method:'PATCH',
           headers:{'Content-Type':'application/json'},body:JSON.stringify({title,previous,keywords})});
@@ -233,18 +233,18 @@
         throw error;
       }
       dialog.close(); page=0; chapterNo=chapter.chapter_no; await load();
-      container().querySelector('[data-edit-terms]')?.focus(); toast('已保存本章匹配词');
+      container().querySelector('[data-edit-terms]')?.focus(); toast('已保存匹配词');
     });
   }
   function outlineImport(trigger) {
-    const dialog = openDialog('导入课程目录', `<form><p class="muted">每行填写章节号和标题，可在竖线后追加匹配词。相同章节号将更新该章。</p>
+    const dialog = openDialog('导入目录', `<form><p class="muted">每行一章，写章节号和标题，竖线后可加匹配词。章节号已存在时会更新该章。</p>
       <label>目录文件（可选）<input name="file" type="file" accept=".txt,.md,text/plain"></label>
       <label>章节与匹配词<textarea name="chapters" rows="7" required placeholder="第1章 关系模型 | 关系代数、笛卡尔积&#10;第2章 SQL查询 | SELECT、JOIN"></textarea></label>
       <label>目录来源<input name="source" maxlength="120" required value="手工导入目录"></label><p role="alert"></p><button class="button">导入到当前课程</button></form>`, trigger);
     const form=dialog.querySelector('form'), targetCourse = courseId;
     form.elements.file.onchange = dialogAction(dialog, async () => {
       const file=form.elements.file.files[0]; if (!file) return;
-      if (file.size>128*1024) throw new Error('请使用 128 KB 以内的 UTF-8 文本目录');
+      if (file.size>128*1024) throw new Error('文件超过 128 KB，请换用较小的 UTF-8 文本文件');
       form.elements.chapters.value=await file.text(); form.elements.source.value=file.name.slice(0,120);
     });
     form.onsubmit = dialogAction(dialog, async () => {
@@ -267,8 +267,8 @@
     const folders=await api(`${apiRoot}/folders`);
     if (generation!==token) return;
     if (!folders.some(f=>f.folder_id===folderId)) { folderId=folders[0]?.folder_id || null; page=0; }
-    panel.innerHTML=`<div class="knowledge-heading"><div><h2>跨课程专题夹</h2><p class="muted">阅读消息时可同时收入多个专题夹，回顾时点原文继续阅读。</p></div><button type="button" class="button" data-new-folder>新建专题夹</button></div>
-      ${folders.length ? `<div class="knowledge-split"><div class="knowledge-map-box"><div class="knowledge-map-filter"><input type="search" data-filter-folders aria-label="筛选专题夹名称" maxlength="80" placeholder="查找专题夹"></div><p class="muted knowledge-filter-count" data-visible-folders role="status"></p><nav class="knowledge-folders" aria-label="专题夹列表">${folders.map(f=>`<button type="button" data-folder="${f.folder_id}" aria-pressed="${f.folder_id===folderId}"><strong>${h(f.name)}</strong><small>${f.message_count} 条消息 · ${f.course_count} 门课</small></button>`).join('')}</nav></div><article class="panel" data-folder-detail></article></div>` : '<div class="panel empty-state">还没有专题夹。可先建一个，如“数据库期末”。</div>'}`;
+    panel.innerHTML=`<div class="knowledge-heading"><div><h2>专题夹</h2></div><button type="button" class="button" data-new-folder>新建专题夹</button></div>
+      ${folders.length ? `<div class="knowledge-split"><div class="knowledge-map-box"><div class="knowledge-map-filter"><input type="search" data-filter-folders aria-label="筛选专题夹" maxlength="80" placeholder="筛选专题夹"></div><p class="muted knowledge-filter-count" data-visible-folders role="status"></p><nav class="knowledge-folders" aria-label="专题夹列表">${folders.map(f=>`<button type="button" data-folder="${f.folder_id}" aria-pressed="${f.folder_id===folderId}"><strong>${h(f.name)}</strong><small>${f.message_count} 条消息 · ${f.course_count} 门课</small></button>`).join('')}</nav></div><article class="panel" data-folder-detail></article></div>` : '<div class="panel empty-state">还没有专题夹。阅读会话时，可以把消息加入专题夹。</div>'}`;
     panel.querySelector('[data-new-folder]').onclick=e=>editFolder(e.currentTarget,null);
     const detail=panel.querySelector('[data-folder-detail]');
     if (!detail) return;
@@ -278,7 +278,7 @@
       await window.folderLookup.mount(detail,{folder,page,size,setPage:p=>{page=p;},wireJump,edit:editFolder,refresh:load,
         isCurrent:()=>generation===token && listGeneration===readToken,
         delete(trigger,data) {
-          const dialog=openDialog('删除专题夹', `<form><p>删除「${h(data.name)}」及其中的 ${data.all_count} 条收藏关系？原始消息将继续保存在会话库。</p><p role="alert"></p><button class="button">确认删除专题夹</button></form>`,trigger);
+          const dialog=openDialog('删除专题夹', `<form><p>删除「${h(data.name)}」？其中的 ${data.all_count} 条消息不会从会话库删除。</p><p role="alert"></p><button class="button">删除</button></form>`,trigger);
           dialog.querySelector('form').onsubmit=dialogAction(dialog,async()=>{
             await api(`${apiRoot}/folders/${data.folder_id}`,{method:'DELETE'}); folderId=null;page=0;
             dialog.close(); toast('已删除专题夹'); await load();
@@ -305,7 +305,7 @@
       panel.querySelector('[data-visible-folders]').textContent = `${visible.length} / ${choices.length} 个专题夹`;
       if (!visible.length) {
         ++listGeneration;
-        detail.innerHTML = '<p class="empty-state">没有匹配的专题夹。</p><button class="small-button" data-reset-folders>清除筛选</button>';
+        detail.innerHTML = '<p class="empty-state">没有匹配的专题夹</p><button class="small-button" data-reset-folders>清除筛选</button>';
         detail.querySelector('[data-reset-folders]').onclick = run(async () => {
           search.value=''; search.focus(); await applyFilter(true);
         });
@@ -329,18 +329,18 @@
     await applyFilter(true);
   }
   function editFolder(trigger, existing) {
-    const dialog=openDialog(existing?'重命名专题夹':'新建专题夹',`<form><label>专题夹名称<input name="name" required maxlength="80" autofocus placeholder="例如，数据库期末" value="${h(existing?.name||folderQuery)}"></label><p role="alert"></p><button class="button">保存专题夹</button></form>`,trigger);
+    const dialog=openDialog(existing?'重命名专题夹':'新建专题夹',`<form><label>专题夹名称<input name="name" required maxlength="80" autofocus placeholder="例如，数据库期末" value="${h(existing?.name||folderQuery)}"></label><p role="alert"></p><button class="button">保存</button></form>`,trigger);
     const form=dialog.querySelector('form');
     form.onsubmit=dialogAction(dialog,async()=>{
       const payload={name:form.elements.name.value.trim()};
       const result=existing ? await api(`${apiRoot}/folders/${existing.folder_id}`,{method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)}) : await post(`${apiRoot}/folders`,payload);
-      folderId=result.folder_id;folderQuery='';page=0;dialog.close();toast('已保存专题夹');await load();
+      folderId=result.folder_id;folderQuery='';page=0;dialog.close();toast('已保存');await load();
     });
   }
   async function membershipDialog(mid, trigger) {
-    const dialog = openDialog('收入专题夹', `<label>查找专题夹<input type="search" data-find-folder maxlength="80" placeholder="输入专题夹名称" autofocus aria-controls="folder-choices-${mid}"></label>
-      <p class="field-hint" data-folder-count role="status"></p><div id="folder-choices-${mid}" data-checklist role="group" aria-label="选择存放此消息的专题夹">${busyRegion()}</div>
-      <p class="field-hint">按 ↓ 进入结果，空格勾选，Ctrl / ⌘ + Enter 保存。</p>
+    const dialog = openDialog('加入专题夹', `<label>筛选专题夹<input type="search" data-find-folder maxlength="80" placeholder="输入专题夹名称" autofocus aria-controls="folder-choices-${mid}"></label>
+      <p class="field-hint" data-folder-count role="status"></p><div id="folder-choices-${mid}" data-checklist role="group" aria-label="选择专题夹">${busyRegion()}</div>
+      <p class="field-hint">按 ↓ 进入列表，空格勾选，Ctrl / ⌘ + Enter 保存</p>
       <form data-create><label>新建专题夹<input type="text" name="name" maxlength="80" required placeholder="专题夹名称"></label><button class="small-button">新建并选中</button></form>
       <p role="alert"></p><button class="button" data-save disabled>保存选择</button>`,trigger);
     const checklist = dialog.querySelector('[data-checklist]');
@@ -375,9 +375,9 @@
       for (const choice of choices) choice.label.hidden = !choice.key.includes(term);
       const shown = choices.filter(choice => !choice.label.hidden).length;
       const selected = choices.filter(choice => choice.input.checked).length;
-      count.textContent = `显示 ${shown} / ${choices.length} 个专题夹，已选 ${selected} 个`;
+      count.textContent = `${shown} / ${choices.length} 个专题夹 · 已选 ${selected} 个`;
       empty.hidden = shown > 0;
-      empty.textContent = !choices.length ? '还没有专题夹，可以在下方新建。' : '没有匹配的专题夹。';
+      empty.textContent = !choices.length ? '还没有专题夹，可以在下方新建' : '没有匹配的专题夹';
     }
     function appendChoice(folder, checked) {
       const label = document.createElement('label');
@@ -439,7 +439,7 @@
         await post(`${apiRoot}/messages/${mid}/folders`, {
           add:[...after].filter(id => !before.has(id)), remove:[...before].filter(id => !after.has(id))
         });
-        dialog.close(); toast('已保存专题夹选择');
+        dialog.close(); toast('已保存');
       } finally { save.disabled = false; }
     });
   }
@@ -448,18 +448,18 @@
     if (hit?.ranking_evidence && state.searchQuery && $('#search-mode').value === 'hybrid') {
       const e = hit.ranking_evidence;
       const source = e.source === 'title' ? '会话标题' : e.source === 'summary' ? '会话摘要' : `消息 #${e.seq_no}`;
-      const labels = {phrase:'整句匹配', terms:'词项覆盖', concepts:'相关概念', vector:'单条消息向量', title:'标题加权', conversation:'会话消息综合'};
+      const labels = {phrase:'完整匹配', terms:'关键词匹配', concepts:'相关概念', vector:'消息含义相近', title:'标题匹配', conversation:'会话整体相关'};
       const items = Object.entries(e.contributions).filter(([,value]) => value > 0);
-      const terms = e.matched_terms.length ? `<p><b>命中词项</b> ${e.matched_terms.map(h).join('、')}</p>` : '';
-      const concepts = e.concepts.length ? `<p><b>概念关联</b> ${e.concepts.map(c => `${h(c.query)} → ${h(c.hit)}`).join('、')}</p>` : '';
-      const locate = hit.matched_message_id ? `<button type="button" class="small-button" data-locate-result>定位匹配消息 #${hit.match_seq_no}</button>` : '';
+      const terms = e.matched_terms.length ? `<p><b>匹配的词</b> ${e.matched_terms.map(h).join('、')}</p>` : '';
+      const concepts = e.concepts.length ? `<p><b>相关概念</b> ${e.concepts.map(c => `${h(c.query)} → ${h(c.hit)}`).join('、')}</p>` : '';
+      const locate = hit.matched_message_id ? `<button type="button" class="small-button" data-locate-result>定位到消息 #${hit.match_seq_no}</button>` : '';
       const box = document.createElement('details');
       box.className = 'knowledge-ranking';
-      box.innerHTML = `<summary>检索排名依据 · 第 ${hit.rank} 名</summary>
-        <p>“${h(state.searchQuery)}”的最佳匹配片段来自${source}。本次会话综合得分 ${hit.score.toFixed(2)}。</p>
+      box.innerHTML = `<summary>排序依据 · 第 ${hit.rank} 名</summary>
+        <p>与“${h(state.searchQuery)}”最相关的片段来自${source}，综合得分 ${hit.score.toFixed(2)}</p>
         <blockquote>${h(e.excerpt)}</blockquote>${terms}${concepts}
-        ${e.cosine === null ? '' : `<p><b>消息与问题的向量余弦相似度</b> ${e.cosine.toFixed(3)}</p>`}
-        ${e.supporting_messages?.length ? `<p><b>综合得分参考的消息</b> ${e.supporting_messages.map(m=>`#${Number(m.seq_no)}（${m.cosine.toFixed(3)}）`).join('、')}。取这些消息的平均余弦相似度参与排序。</p>` : ''}
+        ${e.cosine === null ? '' : `<p><b>含义相似度</b> ${e.cosine.toFixed(3)}</p>`}
+        ${e.supporting_messages?.length ? `<p><b>含义相近的消息</b> ${e.supporting_messages.map(m=>`#${Number(m.seq_no)}（${m.cosine.toFixed(3)}）`).join('、')}</p>` : ''}
         <dl class="knowledge-score">${items.map(([name,value]) => `<div><dt>${h(labels[name])}</dt><dd>+${value.toFixed(2)}</dd></div>`).join('')}</dl>${locate}`;
       detail.querySelector('.detail-summary')?.after(box);
       const button = box.querySelector('[data-locate-result]');
@@ -473,7 +473,7 @@
     detail.querySelectorAll('.message[data-message-id]').forEach(message=>{
       if (message.querySelector('[data-topic-message]')) return;
       const btn=document.createElement('button');
-      btn.type='button';btn.className='small-button';btn.dataset.topicMessage=message.dataset.messageId;btn.textContent='收入专题夹';
+      btn.type='button';btn.className='small-button';btn.dataset.topicMessage=message.dataset.messageId;btn.textContent='加入专题夹';
       btn.onclick=run(()=>membershipDialog(Number(message.dataset.messageId),btn));
       (message.querySelector('.review-entry')||message).append(btn);
     });
@@ -486,11 +486,11 @@
     });
   }
   async function indexPanel(panel,token) {
-    panel.innerHTML = `<div class="knowledge-heading"><div><h2>本机语义索引</h2><p class="muted">bge-m3 在本机按批处理消息。切换页面后会继续建立索引，已完成的消息可用于语义检索。</p></div></div>
-      <article class="panel knowledge-index"><h3>消息覆盖率</h3><progress value="0" max="1" aria-label="已索引消息"></progress>
-      <p aria-live="polite" data-index-status>正在读取进度…</p><p class="muted" data-job-status></p><p role="alert" data-index-error></p>
-      <div class="knowledge-controls"><button class="button" data-build disabled>建立索引</button><button class="small-button" data-stop hidden>暂停索引</button>
-      <button class="small-button" data-refresh>刷新进度</button><button class="small-button" data-go-import hidden>导入会话</button><button class="text-button" data-library>前往会话库 →</button></div></article>`;
+    panel.innerHTML = `<div class="knowledge-heading"><div><h2>语义索引</h2><p class="muted">建立索引后，搜索时也能找到意思相近的消息。离开此页面后会继续建立。</p></div></div>
+      <article class="panel knowledge-index"><h3>索引进度</h3><progress value="0" max="1" aria-label="索引进度"></progress>
+      <p aria-live="polite" data-index-status>加载中…</p><p class="muted" data-job-status></p><p role="alert" data-index-error></p>
+      <div class="knowledge-controls"><button class="button" data-build disabled>建立索引</button><button class="small-button" data-stop hidden>暂停</button>
+      <button class="small-button" data-refresh>刷新进度</button><button class="small-button" data-go-import hidden>导入会话</button><button class="text-button" data-library>去会话库</button></div></article>`;
     const progressEl = panel.querySelector('progress'), label = panel.querySelector('[data-index-status]');
     const jobLabel = panel.querySelector('[data-job-status]'), error = panel.querySelector('[data-index-error]');
     const build = panel.querySelector('[data-build]'), pause = panel.querySelector('[data-stop]');
@@ -505,22 +505,22 @@
       const text = `${s.indexed} / ${s.total} 条消息已建立索引`;
       progressEl.max = s.total || 1; progressEl.value = s.indexed;
       progressEl.setAttribute('aria-valuetext',text); label.textContent = text;
-      const states = {running:'后台建立中',pausing:'正在处理最后一批，随后暂停',paused:'已暂停',failed:'本批处理失败'};
+      const states = {running:'正在建立索引',pausing:'完成本批后暂停',paused:'已暂停',failed:'已中断'};
       if (running || job.status === 'paused' || job.status === 'failed') {
-        jobLabel.textContent = `${states[job.status]} · 本轮新增 ${job.processed} 条 · 还剩 ${Math.max(0,s.total-s.indexed)} 条`;
+        jobLabel.textContent = `${states[job.status]} · 本次新增 ${job.processed} 条 · 剩余 ${Math.max(0,s.total-s.indexed)} 条`;
       } else if (!s.total) {
-        jobLabel.textContent = '导入会话后即可建立索引。';
+        jobLabel.textContent = '导入会话后可以建立索引';
       } else {
-        jobLabel.textContent = complete ? '当前消息均可参与向量检索。' : `还剩 ${s.total-s.indexed} 条消息可加入语义索引。`;
+        jobLabel.textContent = complete ? '所有消息都已建立索引' : `还有 ${s.total-s.indexed} 条消息没有建立索引`;
       }
       error.textContent = job.error || '';
       panel.querySelector('[data-go-import]').hidden = s.total > 0;
       build.disabled = running || complete;
-      build.textContent = running ? '任务进行中' : !s.total ? '暂无可索引消息' : complete ? '索引已就绪'
-        : job.status === 'failed' ? '重试剩余消息' : s.indexed || job.status === 'paused' ? '继续建立索引' : '建立索引';
+      build.textContent = running ? '建立中…' : !s.total ? '没有消息' : complete ? '索引已完成'
+        : job.status === 'failed' ? '重试' : s.indexed || job.status === 'paused' ? '继续建立索引' : '建立索引';
       pause.hidden = !running;
       pause.disabled = job.status === 'pausing';
-      pause.textContent = job.status === 'pausing' ? '正在暂停…' : '处理完本批后暂停';
+      pause.textContent = job.status === 'pausing' ? '正在暂停…' : '暂停';
       if (running && !document.hidden) indexTimer = setTimeout(() => refresh(),850);
     }
     async function refresh(action) {
@@ -534,8 +534,8 @@
       } catch (e) {
         if (!visible() || sequence !== syncSequence) return;
         if (latest) render(latest);
-        error.textContent = e.message || '无法读取索引进度';
-        if (!latest) jobLabel.textContent = '可使用“刷新进度”重新连接。';
+        error.textContent = e.message || '无法加载索引进度';
+        if (!latest) jobLabel.textContent = '请点击“刷新进度”重试';
       }
     }
     refreshIndexView = () => refresh();
@@ -617,9 +617,9 @@
     let offset = Number.isSafeInteger(snapshot.offset) ? Math.max(0, snapshot.offset) : 0;
     const params = new URLSearchParams({limit, evidence:'weak'});
     Object.entries(criteria).forEach(([key, value]) => { if (value) params.set(key, value); });
-    const dialog = openDialog('较弱的匹配线索', `<p>“${h(criteria.q)}”</p><p class="muted">这些会话只匹配了部分词项、相近概念或较低的向量分数。可打开原文核对。</p>
+    const dialog = openDialog('相关度较低的会话', `<p>“${h(criteria.q)}”</p><p class="muted">这些会话只部分匹配搜索内容</p>
       <p data-weak-count role="status" tabindex="-1"></p><div data-result-rows></div>
-      <nav class="pagination" aria-label="线索分页"><button type="button" class="small-button" data-prev>上一页</button>
+      <nav class="pagination" aria-label="结果分页"><button type="button" class="small-button" data-prev>上一页</button>
       <button type="button" class="small-button" data-next>下一页</button></nav><p role="alert"></p>`, trigger);
     dialog.classList.add('knowledge-results-dialog');
     const body = dialog.querySelector('[data-result-rows]'), count = dialog.querySelector('[data-weak-count]');
@@ -638,7 +638,7 @@
     async function show(focusId) {
       body.inert = true;
       prev.disabled = next.disabled = true;
-      count.textContent = '正在读取线索…';
+      count.textContent = '加载中…';
       let result;
       try {
         do {
@@ -650,13 +650,13 @@
         } while (true);
         body.innerHTML = result.items.map(row => {
           const e = row.ranking_evidence;
-          const evidence = e.matched_terms.length ? '命中 '+e.matched_terms.join('、')
-            : e.concepts.length ? '关联 '+e.concepts.map(c=>c.hit).join('、') : '仅有关联的消息向量';
+          const evidence = e.matched_terms.length ? '匹配 '+e.matched_terms.join('、')
+            : e.concepts.length ? '相关概念 '+e.concepts.map(c=>c.hit).join('、') : '含义相近';
           return `<article><button type="button" class="text-button" data-weak-cid="${row.conversation_id}" data-mid="${row.matched_message_id || ''}">${h(row.title)}</button>
             <small>${h(row.course_name)} · ${h(evidence)}</small><p>${h(e.excerpt)}</p></article>`;
         }).join('');
         body.scrollTop = 0;
-        count.textContent = result.total ? `共 ${result.total} 条 · 第 ${offset / limit + 1} / ${Math.ceil(result.total / limit)} 页` : '当前筛选范围内已没有较弱线索。';
+        count.textContent = result.total ? `共 ${result.total} 条 · 第 ${offset / limit + 1} / ${Math.ceil(result.total / limit)} 页` : '没有相关度较低的会话';
         body.querySelectorAll('[data-weak-cid]').forEach(button => {
           button.onclick = run(async () => {
             openingSource = true;
@@ -696,13 +696,13 @@
     status.id = 'knowledge-search-status';
     status.className = 'knowledge-search-status';
     status.setAttribute('role','status');
-    const reason = partial ? `当前范围有 ${result.vector_messages} / ${result.scope_messages} 条消息参与向量匹配，其余消息可按词项与概念检索。`
-      : result.model_unavailable ? '本机向量模型暂未连接，已使用词项与概念检索。'
-      : '当前范围使用词项与概念检索。建立本机消息索引后可加入向量匹配。';
-    const missing = result.unseen_identifiers?.length ? `当前范围没有出现 ${result.unseen_identifiers.map(h).join('、')}。` : '';
+    const reason = partial ? `${result.vector_messages} / ${result.scope_messages} 条消息已建立索引，其余消息只按关键词匹配`
+      : result.model_unavailable ? '无法连接语义模型，本次只按关键词搜索'
+      : '建立语义索引后，搜索时也能找到意思相近的消息';
+    const missing = result.unseen_identifiers?.length ? `搜索范围内没有出现 ${result.unseen_identifiers.map(h).join('、')}` : '';
     status.innerHTML = `${indexHint ? `<span>${h(reason)}</span><button type="button" class="text-button" data-index>管理语义索引</button>` : ''}
       ${missing ? `<span>${missing}</span>` : ''}
-      ${result.weak_total ? `<button type="button" class="text-button" data-weak-list aria-haspopup="dialog">查看较弱线索（${result.weak_total}）</button>` : ''}`;
+      ${result.weak_total ? `<button type="button" class="text-button" data-weak-list aria-haspopup="dialog">查看相关度较低的会话（${result.weak_total}）</button>` : ''}`;
     const index = status.querySelector('[data-index]'), weak = status.querySelector('[data-weak-list]');
     if (weak) weak.onclick = run(() => weakSearchDialog(weak));
     if (index) index.onclick = run(async () => {

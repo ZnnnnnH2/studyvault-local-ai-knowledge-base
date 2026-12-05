@@ -120,7 +120,7 @@ async def capture(url,destination):
             await shot('schema-inspector','#lab-schema')
             await page.locator('#db-experiment-mode').select_option('index')
             await page.locator('#lab-index-form button').click()
-            await expect(page.locator('#lab-index-result')).to_contain_text('两组有序结果摘要一致')
+            await expect(page.locator('#lab-index-result')).to_contain_text('两组结果一致')
             await shot('database-index','#lab-index')
             await page.locator('#db-experiment-mode').select_option('transaction')
             await page.locator('#lab-transaction-form select').select_option('rollback')

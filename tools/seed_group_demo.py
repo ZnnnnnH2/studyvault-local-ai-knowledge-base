@@ -5,9 +5,9 @@
 - 小林、小周、小吴：``staging/classmates_corpus_raw.jsonl`` 里的对话
   （``staging/generate_classmates_corpus.py`` 生成，推理模型核查过）。
 
-每个人都走真实流程：导入对话 → 体检（规则找候选）→ 本人确认或标“不是” → 弄懂一部分 →
+每个人都走真实流程：导入会话 → 导入体检（规则找出待确认的错题）→ 本人加入错题本或忽略 → 掌握一部分 →
 加入小组 → 预览后同步错题本。小吴有几处 AI 说错了却没发现，体检找不到；
-用他的库打开小组页点“回查我的对话”，能借别人的发现把它们找出来。
+用他的库打开小组页点“回查你的会话”，能借别人的发现把它们找出来。
 
     uv run python tools/seed_group_demo.py            # 写到 demo/group/（已在 .gitignore 里）
     uv run python tools/seed_group_demo.py --force    # 删掉旧的演示库重来
@@ -54,7 +54,7 @@ _spec.loader.exec_module(classmates)
 
 MEMBERS = {"小林": "xiaolin", "小周": "xiaozhou", "小吴": "xiaowu"}
 ME_ALIAS = "小陈"
-# Topics a classmate has since cleared up (their item is marked 弄懂了).
+# Topics a classmate has since cleared up (their item is marked 已掌握).
 RESOLVED = {("小林", "除运算到底在求什么：选了全部课程的学生"), ("小林", "3NF 和 BCNF 的区别"),
             ("小周", "复合索引的最左前缀原则"), ("小吴", "系统崩溃后哪些事务 UNDO、哪些 REDO")}
 # 小林 writes their own note for AI errors instead of keeping the suggested text.
@@ -129,7 +129,7 @@ def all_candidates(client: TestClient) -> list[dict]:
 
 
 def triage(client: TestClient, alias: str | None, rows_by_source: dict[str, tuple[dict, dict]]) -> dict[str, int]:
-    """Decide each proposal the way the student would: planted error or real confusion → keep, else → 不是."""
+    """Decide each proposal the way the student would: planted error or real confusion → keep, else → 忽略."""
     tally = {"confirmed": 0, "rejected": 0, "resolved": 0}
     for cand in all_candidates(client):
         with app.connect() as db:
@@ -221,7 +221,7 @@ def main() -> None:
 演示库已写到 {OUT.relative_to(ROOT)}/。分三个终端启动：
   STUDYVAULT_GROUP_DB=demo/group/group.db uv run uvicorn group_server:app --host 127.0.0.1 --port 8766
   STUDYVAULT_DB=demo/group/me.db     uv run uvicorn app:app --host 127.0.0.1 --port 8765   # 小陈（我）
-  STUDYVAULT_DB=demo/group/xiaowu.db uv run uvicorn app:app --host 127.0.0.1 --port 8767   # 小吴：点“回查我的对话”
+  STUDYVAULT_DB=demo/group/xiaowu.db uv run uvicorn app:app --host 127.0.0.1 --port 8767   # 小吴：点“回查你的会话”
 """)
 
 

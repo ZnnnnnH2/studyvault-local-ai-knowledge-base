@@ -43,7 +43,7 @@ async def check(browser, url):
     await form.locator('[name="summary"]').fill('人工确认：本条学习资料说明外键如何维护参照完整性。')
     await form.locator('[name="tags"]').fill('已确认、错题整理')
     await form.locator('button').click()
-    await expect(page.locator('.curation-provenance')).to_contain_text('人工整理')
+    await expect(page.locator('.curation-provenance')).to_contain_text('最后编辑：')
     await expect(page.locator('#detail .detail-summary')).to_contain_text('人工确认')
     await expect(page.locator('#detail .detail-meta')).to_contain_text('已确认')
     await page.locator('.curation-editor summary').click()

@@ -1,23 +1,23 @@
 (() => {
   const host=$('#study-calendar-pane'), today=new Date();
   const localToday=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
-  const labels={review:'正式复习',rehearsal:'考前自测',annotation:'消息批注',point_note:'独立笔记'};
+  const labels={review:'到期复习',rehearsal:'考前自测',annotation:'批注',point_note:'知识点笔记'};
   const outcomes={correct:'答对',wrong:'答错',QUESTION:'疑问',CORRECTION:'AI 答错',NOTE:'笔记',IMPORTANT:'重点'};
   let monthData, selected, offset=0, monthSerial=0, daySerial=0;
   host.innerHTML=`<article class="panel calendar-panel"><div class="panel-head"><h2>学习日历</h2>
     <div class="lab-inline"><label>课程 <select id="calendar-course"><option value="">全部课程</option></select></label>
-    <label>记录 <select id="calendar-kind"><option value="all">全部记录</option></select></label></div></div>
+    <label>类型 <select id="calendar-kind"><option value="all">全部类型</option></select></label></div></div>
     <div class="calendar-columns"><section><div class="calendar-month-controls">
     <button type="button" id="calendar-prev-month" class="small-button" aria-label="上个月">‹</button>
-    <input type="month" aria-label="日历月份" id="calendar-month" min="0001-01" max="9999-12">
+    <input type="month" aria-label="月份" id="calendar-month" min="0001-01" max="9999-12">
     <button type="button" id="calendar-next-month" class="small-button" aria-label="下个月">›</button>
     <button type="button" id="calendar-today" class="text-button">今天</button></div>
     <p id="calendar-summary" class="muted" role="status"></p><div id="calendar-grid"></div>
-    <p class="field-hint">格内数字为当天记录数。可用方向键移动，Enter 查看。</p></section>
+    <p class="field-hint">格内数字是当天的记录数。用方向键切换日期，按 Enter 查看。</p></section>
     <section><h3 id="calendar-day-title"></h3><div id="calendar-events" aria-live="polite"></div>
     <div class="pagination hidden" id="calendar-pages"><button type="button" class="small-button" id="calendar-prev">上一页</button>
     <span id="calendar-range"></span><button type="button" class="small-button" id="calendar-next">下一页</button></div></section></div>
-    <details><summary>记录如何计数</summary><p>按本机日期汇总。一次正式评分或自测答题计一次，消息批注和知识点独立笔记按创建日各计一次。仅翻面、跳过题目或修改旧笔记不会新增记录。</p></details></article>`;
+    <details><summary>计数规则</summary><p>按本地日期统计。每次复习评分或自测答题计 1 条，每条批注或知识点笔记在创建当天计 1 条。只查看答案、跳过或修改笔记不计入。</p></details></article>`;
   const course=$('#calendar-course'), kind=$('#calendar-kind'), month=$('#calendar-month');
   month.value=localToday.slice(0,7);
   for(const [key,label] of Object.entries(labels)) kind.add(new Option(label,key));
@@ -37,7 +37,7 @@
   function total(day) { return Object.values(monthData.days[day] || {}).reduce((a,b)=>a+b,0); }
   function renderMonth() {
     const days=Object.keys(monthData.days), count=days.reduce((sum,day)=>sum+total(day),0);
-    $('#calendar-summary').textContent=monthData.month+' · 有记录 '+days.length+' 天 · 共 '+count+' 条';
+    $('#calendar-summary').textContent=monthData.month+' · 学习天数 '+days.length+' · 记录 '+count;
     const cells=Array(monthData.first_weekday).fill('<td></td>');
     for(let n=1;n<=monthData.length;n++) {
       const day=monthData.month+'-'+String(n).padStart(2,'0'), value=total(day);
@@ -59,7 +59,7 @@
     if(!month.value) { month.value=monthData?.month || localToday.slice(0,7); }
     const serial=++monthSerial, p=params();
     ++daySerial; p.set('month',month.value);
-    $('#calendar-events').textContent='正在读取…'; $('#calendar-grid').replaceChildren();
+    $('#calendar-events').textContent='加载中…'; $('#calendar-grid').replaceChildren();
     $('#calendar-pages').classList.add('hidden'); $('#calendar-day-title').textContent='';
     const result=await api('/api/study-calendar/month?'+p);
     if(serial!==monthSerial) return;
@@ -73,12 +73,12 @@
     const serial=++daySerial, p=params();
     p.set('day',selected); p.set('offset',offset);
     $('#calendar-day-title').textContent=selected+' · 当日记录';
-    const box=$('#calendar-events'); box.textContent='正在读取…'; $('#calendar-pages').classList.add('hidden');
+    const box=$('#calendar-events'); box.textContent='加载中…'; $('#calendar-pages').classList.add('hidden');
     const result=await api('/api/study-calendar/day?'+p);
     if(serial!==daySerial) return;
     if(!result.items.length && offset) { offset=0; await loadDay(); return; }
     box.replaceChildren();
-    if(!result.items.length) box.textContent='这一天还没有符合条件的记录。';
+    if(!result.items.length) box.textContent='这天没有符合条件的记录';
     for(const item of result.items) {
       const row=document.createElement('div'); row.className='calendar-event';
       const meta=document.createElement('small');

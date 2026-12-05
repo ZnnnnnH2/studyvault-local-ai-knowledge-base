@@ -30,11 +30,11 @@
     const saved = restore || {};
     restore = null;
     panel.innerHTML = `<div class="knowledge-heading"><div><h2>知识点名称 → 课程</h2>
-      <p class="muted">按词库的名称归一规则分组，检验同名知识点是否总属于同一门课。</p></div></div>
+      <p class="muted">检验同名的知识点是否总属于同一门课</p></div></div>
       <div class="knowledge-split"><article class="panel"><h3>添加样本</h3><form class="knowledge-form" data-sample>
       <label>课程<select name="course">${courses}</select></label><label>知识点名称<input required name="name" maxlength="50" placeholder="例如，B+ 树"></label>
-      <button class="button">加入词库并检验</button><p class="muted">每条样本都是词库中的真实记录，可以在主题词库中调整。</p></form></article>
-      <article class="panel" data-dependency-result><div role="status" class="muted" data-dependency-status>正在检验词库…</div>
+      <button class="button">加入词库并检验</button><p class="muted">样本会添加到词库，可以在词库中修改</p></form></article>
+      <article class="panel" data-dependency-result><div role="status" class="muted" data-dependency-status>检验中…</div>
       <div data-report></div><p data-error role="alert"></p><button class="text-button" data-retry hidden>重新检验</button></article></div>`;
     const el = selector => panel.querySelector(selector);
     const form = el('[data-sample]'), body = el('[data-report]'), status = el('[data-dependency-status]');
@@ -51,9 +51,9 @@
     }
     function failure(error) {
       failures++;
-      el('[data-error]').textContent = error.message || '暂时无法读取词库';
+      el('[data-error]').textContent = error.message || '无法加载词库';
       retry.hidden = false;
-      status.textContent = revision ? '显示上次检验的记录' : '';
+      status.textContent = revision ? '显示的是上次检验的结果' : '';
     }
     function group(rows, recent) {
       return `<section class="knowledge-conflict-row knowledge-counterexample${recent ? ' dependency-recent' : ''}" aria-label="${h(rows[0].point_name)} 的冲突记录">
@@ -64,9 +64,9 @@
       const marked = data.recent_conflict?.[0]?.point_id;
       const inPage = marked && data.conflicts.some(rows => rows[0].point_id === marked);
       const pageNumber = Math.floor(data.offset/size) + 1, pages = Math.ceil(data.conflict_count/size);
-      body.innerHTML = `<div class="knowledge-heading"><h3>${data.holds_in_sample === null ? '等待样本' : data.holds_in_sample ? '当前样本满足依赖' : '当前样本存在反例'}</h3>
+      body.innerHTML = `<div class="knowledge-heading"><h3>${data.holds_in_sample === null ? '还没有样本' :data.holds_in_sample ? '当前样本满足依赖' : '当前样本存在反例'}</h3>
         <span class="pill">${data.sample_count} 条记录</span></div>
-        <p tabindex="-1" data-witness-count>${data.distinct_names} 个名称，共 ${data.conflict_count} 组跨课程冲突。</p>
+        <p tabindex="-1" data-witness-count>${data.distinct_names} 个名称 · ${data.conflict_count} 组跨课程冲突</p>
         ${marked && !inPage ? `<div data-recent-extra>${group(data.recent_conflict,true)}
           <button class="text-button" type="button" data-locate>定位到此组</button></div>` : ''}
         ${data.conflicts.map(rows=>group(rows,rows[0].point_id === marked)).join('')}
@@ -101,7 +101,7 @@
         if (previousControl && !pageFocus && !focusId) {
           (el('['+previousControl+']:not(:disabled)') || el('[data-page-number]') || el('[data-witness-count]')).focus({preventScroll:true});
         }
-        status.textContent='已与当前词库同步';
+        status.textContent='已同步词库';
       } catch (error) {
         if (!stopped && current===token) failure(error);
       } finally {
@@ -116,7 +116,7 @@
         const info=await api(url+'/revision');
         if (!visible() || current !== token) return;
         if (info.revision!==revision) await load({latest:true});
-        else if (failures) {failures=0;retry.hidden=true;el('[data-error]').textContent='';status.textContent='已与当前词库同步';}
+        else if (failures) {failures=0;retry.hidden=true;el('[data-error]').textContent='';status.textContent='已同步词库';}
       } catch(error) {
         if (visible() && current===token) failure(error);
       } finally {checking=false; schedule();}
@@ -133,7 +133,7 @@
         if (stopped) return;
         mark=item.point_id;
         await load({anchor:mark});
-        toast(item.created?'已新增样本并重新检验':'这个知识点已在该课程词库中');
+        toast(item.created?'已添加样本':'该课程已有这个知识点');
       } finally {button.disabled=false;}
     });
     active={check, visibility:()=>{clearTimeout(timer);if(visible()) check();},

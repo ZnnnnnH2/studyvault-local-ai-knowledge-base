@@ -31,7 +31,7 @@ async def check(page, url, with_vectors, capture):
     await expect(weak).to_be_visible()
     await expect(results).to_have_count(0)
     await weak.press("Enter")
-    dialog = page.get_by_role("dialog", name="较弱的匹配线索")
+    dialog = page.get_by_role("dialog", name="相关度较低的会话")
     entries = dialog.locator("[data-weak-cid]")
     await expect(entries).to_have_count(8)
     await expect(dialog.locator("[data-prev]")).to_be_disabled()
@@ -61,7 +61,7 @@ async def check(page, url, with_vectors, capture):
     await details.locator("summary").press("Enter")
     await expect(details).to_contain_text("综合得分")
     if with_vectors:
-        await expect(details).to_contain_text("平均余弦相似度")
+        await expect(details).to_contain_text("含义相近的消息")
         await expect(details).to_contain_text("第 3 名")
     if capture:
         await details.scroll_into_view_if_needed()

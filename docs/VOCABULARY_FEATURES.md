@@ -33,7 +33,7 @@
 
 ### 2.3 编辑整理信息中的批量标签
 
-原有“编辑整理信息”仍支持顿号/逗号分隔的批量标签，并增加：
+原有“编辑会话信息”仍支持顿号/逗号分隔的批量标签，并增加：
 
 - `datalist` 直接列出已有标签；
 - 输入最后一段时提示同名或相近标签；
@@ -85,7 +85,7 @@
 - 词库匹配与路由：`vocabulary.py`（`normalize_term`、`term_relation`、`ensure_tag`、`ensure_point`、`create_or_get_tag`、`create_or_get_point`、`rename_tag`、`rename_point`、`merge_tags`、`merge_points`、`create_router`）。
 - 会话内标签/知识点：`app.py:add_tag`、`add_point`、`remove_point`、`conversation_detail`、`curate_conversation`。
 - 页面：`static/vocabulary.js`（词库页、选择器、近似冲突面板）；`static/app.js:openConversation`、`switchView`、`pointChip`。
-- 样式：`static/style.css` 的“主题词库”与“会话详情中的词库编辑器”两段。
+- 样式：`static/style.css` 的“词库”与“会话详情中的词库编辑器”两段。
 
 ## 6. 验证
 

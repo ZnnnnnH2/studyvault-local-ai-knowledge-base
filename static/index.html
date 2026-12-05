@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
 </head>
 <body>
-<a class="skip-content" href="#main-content">跳至当前页面</a>
+<a class="skip-content" href="#main-content">跳到主要内容</a>
 <header class="topbar">
   <div class="topbar-inner">
     <a class="wordmark" href="/"><span class="mark">S</span><span>StudyVault</span></a>
@@ -49,8 +49,8 @@
         <summary class="nav-toggle" aria-controls="nav-data">资料管理</summary>
         <div id="nav-data" class="nav-panel">
           <button type="button" class="nav" data-view="data">导入</button>
-          <button type="button" id="scan">扫描本机</button>
-          <a href="/api/export/conversations.json">导出当前库</a>
+          <button type="button" id="scan">扫描本机会话</button>
+          <a href="/api/export/conversations.json">导出全部会话</a>
         </div>
       </details>
     </nav>
@@ -66,28 +66,27 @@
 
   <section id="overview" class="view hidden">
     <div id="cards" class="stat-strip"></div>
-    <article id="overview-todos" class="panel hidden"><div class="panel-head"><h2 tabindex="-1">待处理批注</h2><button id="overview-close-todos" class="text-button">收起</button></div><div id="overview-todo-items" class="recent"></div>
+    <article id="overview-todos" class="panel hidden"><div class="panel-head"><h2 tabindex="-1">未解决的批注</h2><button id="overview-close-todos" class="text-button">收起</button></div><div id="overview-todo-items" class="recent"></div>
       <div class="pagination"><button id="overview-todo-prev" class="small-button">上一页</button><span id="overview-todo-count" aria-live="polite"></span><button id="overview-todo-next" class="small-button">下一页</button></div></article>
-    <div class="section-row"><h2>接下来的备考任务</h2><button class="text-button" data-view="prep">查看计划 →</button></div>
+    <div class="section-row"><h2>备考任务</h2><button class="text-button" data-view="prep">查看计划</button></div>
     <div id="overview-exams" class="recent"></div>
-    <div class="section-row"><h2>最近学习会话</h2><button class="text-button" data-view="library">去会话库 →</button></div>
+    <div class="section-row"><h2>最近的会话</h2><button class="text-button" data-view="library">打开会话库</button></div>
     <div id="recent" class="recent"></div>
-    <div class="section-row"><h2>最近读过</h2></div>
+    <div class="section-row"><h2>最近阅读</h2></div>
     <div id="reading-recent" class="recent"></div>
   </section>
 
   <section id="mistakes" class="view">
     <section id="eb-inbox" class="eb-inbox" aria-labelledby="eb-inbox-title" hidden></section>
-    <p class="eb-lede">跟 AI 来回问得最多的地方，往往就是自己没懂的地方。读对话时记下的<b>疑问</b>、发现 <b>AI 答错</b>的地方、复习时<b>答错过的卡</b>，都收在这里，按知识点排好先后。</p>
     <div id="eb-summary" class="eb-summary"></div>
     <div class="eb-toolbar">
       <div id="eb-status" class="seg" role="radiogroup" aria-label="掌握情况">
-        <label><input type="radio" name="eb-status" value="open" checked><span>没掌握</span></label>
-        <label><input type="radio" name="eb-status" value="mastered"><span>已攻克</span></label>
+        <label><input type="radio" name="eb-status" value="open" checked><span>未掌握</span></label>
+        <label><input type="radio" name="eb-status" value="mastered"><span>已掌握</span></label>
         <label><input type="radio" name="eb-status" value="all"><span>全部</span></label>
       </div>
       <div id="eb-kind" class="seg" role="radiogroup" aria-label="错题类型">
-        <label><input type="radio" name="eb-kind" value="" checked><span>三种都看</span></label>
+        <label><input type="radio" name="eb-kind" value="" checked><span>全部类型</span></label>
         <label><input type="radio" name="eb-kind" value="question"><span>疑问</span></label>
         <label><input type="radio" name="eb-kind" value="correction"><span>AI 答错</span></label>
         <label><input type="radio" name="eb-kind" value="card"><span>常错卡</span></label>
@@ -99,30 +98,30 @@
 
   <section id="library" class="view hidden">
     <div class="toolbar library-controls">
-      <div class="search"><span>⌕</span><input id="query" maxlength="2000" aria-label="搜索会话" placeholder="搜标题或正文…"></div>
-      <select id="search-mode" aria-label="搜索方式"><option value="keyword">关键词</option><option value="hybrid">中文混合检索</option></select>
-      <button class="button" id="search-button">检索</button>
-      <button type="button" class="small-button" id="filter-toggle" aria-expanded="true" aria-controls="library-filters">筛选条件</button>
+      <div class="search"><span>⌕</span><input id="query" maxlength="2000" aria-label="搜索会话" placeholder="搜索标题或正文"></div>
+      <select id="search-mode" aria-label="搜索方式"><option value="keyword">关键词</option><option value="hybrid">关键词与语义</option></select>
+      <button class="button" id="search-button">搜索</button>
+      <button type="button" class="small-button" id="filter-toggle" aria-expanded="true" aria-controls="library-filters">筛选</button>
     </div>
     <div class="toolbar" id="library-filters">
       <select id="course-filter" aria-label="课程筛选"><option value="">全部课程</option></select>
       <select id="source-filter" aria-label="来源筛选"><option value="">全部来源</option></select>
       <select id="point-filter" aria-label="知识点筛选"><option value="">全部知识点</option></select>
       <input type="hidden" id="tag-filter"><button type="button" id="choose-library-tag" class="small-button" aria-haspopup="dialog" aria-label="标签筛选：全部标签">全部标签</button>
-      <select id="annotation-filter" aria-label="批注筛选"><option value="">批注不限</option><option value="open">有未解决批注</option><option value="resolved">有已解决批注</option></select>
-      <select id="review-filter" aria-label="复习筛选"><option value="">复习不限</option><option value="due">有到期复习</option><option value="active">已有复习卡</option><option value="none">尚无复习卡</option></select>
+      <select id="annotation-filter" aria-label="批注筛选"><option value="">全部批注</option><option value="open">有未解决的批注</option><option value="resolved">有已解决的批注</option></select>
+      <select id="review-filter" aria-label="复习筛选"><option value="">全部复习状态</option><option value="due">有到期的复习卡</option><option value="active">有复习卡</option><option value="none">没有复习卡</option></select>
     </div>
     <div class="library-sub">
       <label class="favorite-filter"><input type="checkbox" id="favorites-only"> 只看收藏</label>
-      <button type="button" id="saved-searches-open" class="text-button">保存的检索</button>
+      <button type="button" id="saved-searches-open" class="text-button">保存的搜索</button>
       <button type="button" class="text-button hidden" id="clear-library-filters">清除筛选</button>
       <span class="kbd-hint"><kbd>j</kbd><kbd>k</kbd> 选择 · <kbd>o</kbd> 阅读 · <kbd>f</kbd> 收藏 · <kbd>/</kbd> 搜索</span>
-      <a id="course-export" class="text-button hidden" href="#">导出该课程 Markdown →</a>
+      <a id="course-export" class="text-button hidden" href="#">导出本课程 Markdown</a>
     </div>
-    <button type="button" id="close-reader" class="text-button">← 返回会话列表</button>
+    <button type="button" id="close-reader" class="text-button">返回会话列表</button>
     <div class="library-layout">
       <div class="list-col"><div id="conversation-list" class="conversation-list" aria-busy="false"></div><div class="pagination" aria-label="会话分页"><button id="previous-page" class="small-button" disabled>上一页</button><span id="page-info" aria-live="polite">加载中…</span><button id="next-page" class="small-button" disabled>下一页</button></div></div>
-      <article id="detail" class="detail empty"><div class="empty-state">← 挑一条，右边读全文</div></article>
+      <article id="detail" class="detail empty"><div class="empty-state">选择一个会话查看全文</div></article>
     </div>
   </section>
 
@@ -131,29 +130,29 @@
       <button type="button" id="rehearsal-tab" class="small-button" aria-pressed="false">考前自测</button></div>
     <div id="rehearsal-pane" class="hidden"></div>
     <div id="scheduled-pane">
-    <div class="panel"><div class="panel-head"><h2>待复习内容</h2><span class="pill" id="due-count">0 张</span></div>
-      <div class="lab-inline"><label>复习课程 <select id="due-course"><option value="">全部课程</option></select></label>
+    <div class="panel"><div class="panel-head"><h2>待复习</h2><span class="pill" id="due-count">0 张</span></div>
+      <div class="lab-inline"><label>课程 <select id="due-course"><option value="">全部课程</option></select></label>
         <label>每页 <select id="due-limit"><option>5</option><option selected>10</option><option>20</option><option>50</option></select> 张</label></div>
-      <button class="text-button hidden" id="last-review-grade" type="button">核对刚才的评分</button>
+      <button class="text-button hidden" id="last-review-grade" type="button">核对上次评分</button>
       <div id="review-list" class="review-list"></div>
       <div class="pagination hidden" id="due-pager"><button class="small-button" id="due-prev">上一页</button><span id="due-page" aria-live="polite"></span><button class="small-button" id="due-next">下一页</button></div></div>
-    <article class="panel review-history-panel"><div class="panel-head"><h2>逐次复习记录</h2></div><div id="review-history"></div><div class="pagination"><button id="history-previous" class="small-button" disabled>历史上一页</button><span id="history-info" aria-live="polite"></span><button id="history-next" class="small-button" disabled>历史下一页</button></div></article>
-    <article class="panel card-manager-panel"><div class="panel-head"><h2>复习卡管理</h2><select id="card-status" aria-label="卡片状态"><option value="">全部状态</option><option value="ACTIVE">正常复习</option><option value="SUSPENDED">已暂停</option><option value="COMPLETED">已完成</option></select></div><div id="card-manager"></div><div class="pagination"><button id="cards-previous" class="small-button">卡片上一页</button><span id="cards-info"></span><button id="cards-next" class="small-button">卡片下一页</button></div></article>
+    <article class="panel review-history-panel"><div class="panel-head"><h2>复习记录</h2></div><div id="review-history"></div><div class="pagination"><button id="history-previous" class="small-button" aria-label="复习记录上一页" disabled>上一页</button><span id="history-info" aria-live="polite"></span><button id="history-next" class="small-button" aria-label="复习记录下一页" disabled>下一页</button></div></article>
+    <article class="panel card-manager-panel"><div class="panel-head"><h2>复习卡管理</h2><select id="card-status" aria-label="复习卡状态"><option value="">全部状态</option><option value="ACTIVE">复习中</option><option value="SUSPENDED">已暂停</option><option value="COMPLETED">已完成</option></select></div><div id="card-manager"></div><div class="pagination"><button id="cards-previous" class="small-button" aria-label="复习卡上一页">上一页</button><span id="cards-info"></span><button id="cards-next" class="small-button" aria-label="复习卡下一页">下一页</button></div></article>
     </div>
   </section>
 
   <section id="data" class="view hidden">
-    <article class="panel"><h2>导入 Agent 聊天记录</h2><p class="muted">可直接选择 ChatGPT「设置 → 数据控制 → 导出数据」下载的 ZIP，或选择会话 JSON。ZIP 仅读取 <code>conversations.json</code> 和编号分片，跳过账户资料、网页和附件。Codex、Claude Code、Pi、DeepSeek、Gemini CLI 支持 JSON / JSONL。每批最多 20 个上传文件，上传总量及会话内容解压后总量均为 100 MiB。</p>
-      <form id="import-form" class="data-form"><label id="import-dropzone" class="dropzone">选择或拖入会话文件<input id="import-files" type="file" accept=".json,.jsonl,.zip" multiple required></label><label>来源平台<select id="import-platform"><option value="auto">自动识别</option><option>ChatGPT</option><option>Codex</option><option>Claude Code</option><option>Pi</option><option>DeepSeek</option><option>Gemini CLI</option></select></label><button class="button">预览导入</button></form>
+    <article class="panel"><h2>导入会话</h2><p class="muted">支持 ChatGPT 导出的 ZIP（设置 → 数据控制 → 导出数据），以及 Codex、Claude Code、Pi、DeepSeek、Gemini CLI 的 JSON 或 JSONL 文件。ZIP 只读取其中的会话，不读取账户资料和附件。每次最多 20 个文件，解压后合计不超过 100 MiB。</p>
+      <form id="import-form" class="data-form"><label id="import-dropzone" class="dropzone">选择或拖入文件<input id="import-files" type="file" accept=".json,.jsonl,.zip" multiple required></label><label>来源平台<select id="import-platform"><option value="auto">自动识别</option><option>ChatGPT</option><option>Codex</option><option>Claude Code</option><option>Pi</option><option>DeepSeek</option><option>Gemini CLI</option></select></label><button class="button">预览</button></form>
       <div id="import-preview"></div><div id="import-progress" aria-live="polite"></div>
     </article>
     <article class="panel" id="import-history"></article>
-    <article class="panel lab-panel"><h2>课堂示例</h2><p>一段合成会话包含同题两个回答、一条纠错批注和一张可追溯来源的复习卡。</p><button type="button" id="load-classroom" class="small-button">载入并查看同题示例</button> <a class="text-button" href="/static/examples/classroom-comparison.json" download>下载原始示例</a></article>
-    <article class="panel backup-panel"><h2>完整备份与恢复</h2><p class="muted">个人库备份含原始会话、批注、卡片、复习计划、小组成员凭据及学习记录，请妥善保管。</p><a class="button ghost" href="/api/backup" id="download-backup">下载完整备份</a>
-      <form id="restore-form" class="data-form"><label>选择 SQLite 完整备份（最多 200 MB）<input id="restore-file" type="file" accept=".sqlite3,.sqlite,.db" required></label><button class="small-button">校验并预览</button></form><div id="restore-preview"></div><div id="restore-result" aria-live="polite"></div>
+    <article class="panel lab-panel"><h2>课堂示例</h2><p>一个合成会话，包含同一问题的两个回答、一条 AI 答错批注和一张复习卡</p><button type="button" id="load-classroom" class="small-button">载入课堂示例</button> <a class="text-button" href="/static/examples/classroom-comparison.json" download>下载示例文件</a></article>
+    <article class="panel backup-panel"><h2>备份与恢复</h2><p class="muted">备份包含会话、批注、复习卡、复习计划、学习记录和小组凭据，请妥善保管</p><a class="button ghost" href="/api/backup" id="download-backup">下载备份</a>
+      <form id="restore-form" class="data-form"><label>选择备份文件（SQLite，最大 200 MB）<input id="restore-file" type="file" accept=".sqlite3,.sqlite,.db" required></label><button class="small-button">预览恢复</button></form><div id="restore-preview"></div><div id="restore-result" aria-live="polite"></div>
     </article>
-    <article class="panel"><h2>历史快照</h2><p class="muted">随仓库附带的固定归档，不含本次运行新加的批注或复习卡。</p>
-      <div class="snapshot-links"><a href="/api/export/structured.jsonl">下载历史会话快照（JSONL）</a><a href="/api/export/manual-annotations.jsonl">下载历史标注快照（JSONL）</a></div>
+    <article class="panel"><h2>演示数据快照</h2><p class="muted">项目附带的演示数据，不包含之后添加的批注和复习卡</p>
+      <div class="snapshot-links"><a href="/api/export/structured.jsonl">下载会话快照（JSONL）</a><a href="/api/export/manual-annotations.jsonl">下载标注快照（JSONL）</a></div>
     </article>
   </section>
 
@@ -164,20 +163,20 @@
           <button type="button" class="segmented-button active" data-vocab-kind="tags" role="tab" aria-selected="true">标签</button>
           <button type="button" class="segmented-button" data-vocab-kind="points" role="tab" aria-selected="false">知识点</button>
         </div>
-        <div class="search"><span>⌕</span><input id="vocab-query" maxlength="50" aria-label="搜索已有词汇" placeholder="搜索已有标签或知识点…"></div>
+        <div class="search"><span>⌕</span><input id="vocab-query" maxlength="50" aria-label="搜索词条" placeholder="搜索标签或知识点"></div>
         <select id="vocab-course" class="hidden" aria-label="知识点课程"><option value="">全部课程</option></select>
       </div>
       <article class="panel vocab-panel">
         <div class="panel-head">
           <div>
             <h2 id="vocab-title">标签词库</h2>
-            <p id="vocab-description" class="muted">输入时先看已有词汇；相近名称会提示，避免“外键”“外键约束”各自成词。</p>
+            <p id="vocab-description" class="muted">新建时会提示名称相近的词条，比如“外键”和“外键约束”</p>
           </div>
           <span class="pill" id="vocab-count">0 个</span>
         </div>
-        <p class="vocab-note muted">深读标注中的“主题”来自附带标注，仍是只读；在会话详情点“加入标签”后，才按标签词库规则处理。</p>
+        <p class="vocab-note muted">附带标注里的主题不在词库中，在会话里点“加入标签”后才会加入</p>
         <form id="vocab-create-form" class="vocab-create-form">
-          <input id="vocab-create-name" maxlength="50" required aria-label="新词汇名称" placeholder="输入新标签…">
+          <input id="vocab-create-name" maxlength="50" required aria-label="新词条名称" placeholder="新标签名称">
           <button class="button" type="submit">新建标签</button>
         </form>
         <div id="vocab-create-conflict" class="vocab-conflict hidden" role="alert"></div>
@@ -194,11 +193,11 @@
             <h2 id="point-notes-title">知识点笔记</h2>
             <p class="muted" id="point-notes-summary"></p>
           </div>
-          <button class="small-button" id="point-notes-back" type="button">← 返回词库</button>
+          <button class="small-button" id="point-notes-back" type="button">返回词库</button>
         </div>
         <form id="point-note-form" class="point-note-form">
-          <label>写一条独立笔记（不依赖某条消息）<textarea id="point-note-content" maxlength="4000" required placeholder="记录这个概念的理解、例子或待解决问题…"></textarea></label>
-          <button class="button" type="submit">保存独立笔记</button>
+          <label>添加笔记<textarea id="point-note-content" maxlength="4000" required placeholder="写下你对这个知识点的理解、例子或疑问"></textarea></label>
+          <button class="button" type="submit">保存笔记</button>
         </form>
         <div id="point-note-list" class="point-note-list"></div>
         <div class="pagination">
@@ -211,7 +210,7 @@
   </section>
 
   <section id="stats" class="view hidden">
-    <div class="lab-inline review-modes" aria-label="统计与数据库"><button id="stats-learning-tab" type="button" class="small-button" aria-pressed="true">学习统计</button>
+    <div class="lab-inline review-modes" aria-label="统计类型"><button id="stats-learning-tab" type="button" class="small-button" aria-pressed="true">学习统计</button>
       <button id="stats-calendar-tab" type="button" class="small-button" aria-pressed="false">学习日历</button>
       <button id="stats-db-tab" type="button" class="small-button" aria-pressed="false">数据库实验</button></div>
     <div id="study-calendar-pane" class="hidden"></div>
@@ -224,12 +223,12 @@
       <article class="panel"><h2>来源平台</h2><div id="source-stats"></div></article>
       <article class="panel"><h2>知识点覆盖</h2><div id="point-stats"></div></article>
     </div>
-    <article class="panel gap-panel"><div class="panel-head"><h2>每周错题进出</h2><span class="muted">按知识点排的漏洞清单在「错题本」</span></div><div id="weekly-stats"></div></article>
-    <article class="panel sql-panel"><h2>关键查询证据</h2><pre>SELECT co.course_name, COUNT(DISTINCT c.conversation_id), COUNT(m.message_id)
+    <article class="panel gap-panel"><div class="panel-head"><h2>每周错题</h2></div><div id="weekly-stats"></div></article>
+    <article class="panel sql-panel"><h2>统计所用的 SQL</h2><pre>SELECT co.course_name, COUNT(DISTINCT c.conversation_id), COUNT(m.message_id)
 FROM course co
 LEFT JOIN conversation c ON c.course_id = co.course_id AND c.owner_id = :owner_id
 LEFT JOIN message m ON m.conversation_id = c.conversation_id
-GROUP BY co.course_id;</pre><p class="muted">统计来自当前数据库。顶部可导出当前库；按课程筛选后可导出 Markdown。历史快照保持原始归档内容。</p></article>
+GROUP BY co.course_id;</pre></article>
     </div>
   </section>
 
@@ -241,15 +240,15 @@ GROUP BY co.course_id;</pre><p class="muted">统计来自当前数据库。顶�
     <section id="grounded-qa" role="tabpanel" aria-labelledby="ask-material-tab"></section>
     <section id="ask-sql-panel" role="tabpanel" aria-labelledby="ask-sql-tab" hidden>
     <div class="ask-head">
-      <p class="t2s-intro">问一句，自动写 SQL 跑一遍。<strong>只会 SELECT</strong>，只读执行，动不了数据。没配 key 就用内置模板兜底。<span class="t2s-mode-line">当前：<span id="t2s-mode">检测中…</span></span></p>
+      <p class="t2s-intro">用中文提问，自动生成 SQL 并查询。只执行 SELECT 语句，不会修改数据。<span class="t2s-mode-line">模式：<span id="t2s-mode">检测中…</span></span></p>
       <form id="t2s-form" class="t2s-form">
-        <input id="t2s-question" maxlength="500" aria-label="自然语言问题" placeholder="例如：每门课程各有多少会话和消息？" required>
-        <button class="button" type="submit">生成并查询</button>
+        <input id="t2s-question" maxlength="500" aria-label="问题" placeholder="例如：每门课程各有多少会话和消息？" required>
+        <button class="button" type="submit">查询</button>
       </form>
       <div class="t2s-method" role="radiogroup" aria-label="生成方法">
         <label><input type="radio" name="t2s-method" value="c3" checked><span>C3</span></label>
         <label><input type="radio" name="t2s-method" value="baseline"><span>基线</span></label>
-        <small id="t2s-method-hint" class="t2s-method-hint">只喂相关表 + 纠偏提示 + 采样投票</small>
+        <small id="t2s-method-hint" class="t2s-method-hint">只提供相关表 + 校准提示 + 采样投票</small>
       </div>
       <div id="t2s-examples" class="t2s-examples"></div>
     </div>
@@ -266,14 +265,14 @@ GROUP BY co.course_id;</pre><p class="muted">统计来自当前数据库。顶�
 <dialog id="feature-finder" aria-labelledby="finder-title">
   <div class="finder-head"><h2 id="finder-title">快速查找</h2><button type="button" id="finder-close" class="text-button">关闭</button></div>
   <div id="finder-search">
-  <div class="finder-modes" role="group" aria-label="查找范围"><button type="button" id="finder-commands" class="small-button" aria-pressed="true">找功能</button><button type="button" id="finder-records" class="small-button" aria-pressed="false">找学习记录</button></div>
-  <input type="search" id="finder-query" aria-label="按名称或操作查找功能" placeholder="输入功能或操作，例如「周报」「追溯」" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="finder-results" autocomplete="off">
-  <div id="finder-filters" class="finder-filters hidden"><select id="finder-kind" aria-label="记录类型"><option value="all">全部记录</option><option value="conversation">会话标题与摘要</option><option value="message">消息正文</option><option value="annotation">批注</option><option value="card">复习卡</option><option value="material">学习材料</option><option value="point_note">知识点笔记</option></select><label><input type="checkbox" id="finder-archived"> 包含已归档会话</label></div>
-  <div id="finder-results" role="listbox" aria-label="功能入口"></div>
+  <div class="finder-modes" role="group" aria-label="查找范围"><button type="button" id="finder-commands" class="small-button" aria-pressed="true">功能</button><button type="button" id="finder-records" class="small-button" aria-pressed="false">学习记录</button></div>
+  <input type="search" id="finder-query" aria-label="搜索功能" placeholder="输入功能或操作，例如「周报」「追溯」" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="finder-results" autocomplete="off">
+  <div id="finder-filters" class="finder-filters hidden"><select id="finder-kind" aria-label="记录类型"><option value="all">全部记录</option><option value="conversation">会话标题与摘要</option><option value="message">消息正文</option><option value="annotation">批注</option><option value="card">复习卡</option><option value="material">资料</option><option value="point_note">知识点笔记</option></select><label><input type="checkbox" id="finder-archived"> 包含已归档会话</label></div>
+  <div id="finder-results" role="listbox" aria-label="搜索结果"></div>
   <p id="finder-count" class="muted" role="status"></p>
   <div id="finder-pages" class="finder-filters hidden"><button type="button" id="finder-prev" class="small-button">上一页</button><button type="button" id="finder-next" class="small-button">下一页</button></div>
   </div>
-  <section id="finder-preview" class="hidden"><button type="button" id="finder-back" class="text-button">← 返回结果</button><h3 id="finder-preview-title"></h3><div id="finder-body"></div><button type="button" id="finder-source" class="small-button hidden">阅读所在消息</button></section>
+  <section id="finder-preview" class="hidden"><button type="button" id="finder-back" class="text-button">返回结果</button><h3 id="finder-preview-title"></h3><div id="finder-body"></div><button type="button" id="finder-source" class="small-button hidden">查看原文</button></section>
 </dialog>
 <div id="toast" class="toast" role="status"><span data-toast-text></span><button type="button" class="toast-close" aria-label="关闭通知" onclick="this.parentElement.classList.remove('show')">×</button></div>
 <datalist id="tag-vocabulary"></datalist>

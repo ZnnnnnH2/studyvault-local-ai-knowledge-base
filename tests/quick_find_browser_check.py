@@ -35,11 +35,11 @@ async def exercise(url, mid, capture=None):
             query, rows = page.locator('#finder-query'),page.locator('#finder-results')
             await query.fill('外键')
             await expect(rows).to_contain_text('复习卡')
-            await expect(rows).to_contain_text('学习材料')
+            await expect(rows).to_contain_text('资料')
             if capture:
                 capture.mkdir(parents=True,exist_ok=True)
                 await page.screenshot(path=capture/'quick-find.png',animations='disabled')
-            await rows.get_by_role('option',name='查看全部消息正文 →').click()
+            await rows.get_by_role('option',name='查看全部消息正文').click()
             await expect(rows.get_by_role('option')).to_have_count(12)
             first = await rows.get_by_role('option').first.text_content()
             await page.locator('#finder-next').click()
@@ -63,7 +63,7 @@ async def exercise(url, mid, capture=None):
             await expect(rows).to_contain_text('最近阅读')
             await query.fill('完整性')
             await query.fill('不存在的课堂材料')
-            await expect(page.locator('#finder-count')).to_contain_text('没有匹配记录')
+            await expect(page.locator('#finder-count')).to_contain_text('没有匹配的记录')
             assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
             await query.press('Escape')
             assert not errors,errors

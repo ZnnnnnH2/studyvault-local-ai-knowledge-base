@@ -7,8 +7,8 @@
 
   const METHOD_KEY = 't2s-method';
   const METHOD_HINT = {
-    c3: '只喂相关表 + 纠偏提示 + 采样投票',
-    baseline: '整库 schema 一次生成，温度 0',
+    c3: '只提供相关表 + 校准提示 + 采样投票',
+    baseline: '提供完整 schema，单次生成，温度 0',
   };
 
   function currentMethod() {
@@ -30,17 +30,17 @@
       ? `<details><summary>${colEntries.reduce((n, [, v]) => n + v.length, 0)} 列</summary><ul>`
         + colEntries.map(([t, v]) => `<li><code>${escapeHtml(t)}</code>${v.map(escapeHtml).join(', ')}</li>`).join('')
         + '</ul></details>'
-      : '<span class="t2s-weak">列召回失败，用了召回表的全部列</span>';
+      : '<span class="t2s-weak">无法召回列，已使用召回表的全部列</span>';
     const tally = c3.tally && c3.tally.length ? c3.tally : [c3.votes];
     const failed = Math.max(0, c3.samples - c3.valid);
     const squares = tally.map((n, i) => `<i class="${i === 0 ? 'win' : ''}"></i>`.repeat(n)).join('')
       + '<i class="fail"></i>'.repeat(failed);
     const split = tally.join(' / ');
     const weak = c3.votes * 2 <= c3.valid
-      ? ' <span class="t2s-weak">· 票数没过半，结果不太稳，可以换个问法再试</span>' : '';
+      ? ' <span class="t2s-weak">· 票数未过半，结果可能不准确，可以改写问题后重试</span>' : '';
     const voteLine = `<span class="t2s-votes" aria-hidden="true">${squares}</span>`
-      + `采样 ${c3.samples} 条，${c3.valid} 条能执行，按结果分成 ${tally.length} 组（${split}），取 ${c3.votes} 票那组`
-      + (failed ? `；${failed} 条生成或执行失败` : '') + weak;
+      + `采样 ${c3.samples} 条 · 可执行 ${c3.valid} 条 · 按结果分为 ${tally.length} 组（${split}）· 采用 ${c3.votes} 票的一组`
+      + (failed ? ` · 生成或执行出错 ${failed} 条` : '') + weak;
     return `<dl class="t2s-diag">
       <dt>召回表</dt><dd>${tables}</dd>
       <dt>召回列</dt><dd>${cols}</dd>
@@ -62,15 +62,15 @@
 
     const result = $('#t2s-result');
     if (!data.columns.length) {
-      result.innerHTML = '<p class="empty-state">查询没有返回任何列。</p>';
+      result.innerHTML = '<p class="empty-state">查询没有返回列</p>';
       return;
     }
     const head = data.columns.map(c => `<th>${escapeHtml(c)}</th>`).join('');
     const body = data.rows.length
       ? data.rows.map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('')
-      : `<tr><td colspan="${data.columns.length}" class="empty-state">没有匹配的数据行。</td></tr>`;
+      : `<tr><td colspan="${data.columns.length}" class="empty-state">没有匹配的数据</td></tr>`;
     result.innerHTML = `<div class="table-scroll"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
-      + (data.truncated ? `<p class="t2s-truncated">结果较多，仅显示前 ${data.rows.length} 行。</p>` : '');
+      + (data.truncated ? `<p class="t2s-truncated">只显示前 ${data.rows.length} 行</p>` : '');
   }
 
   async function ask(question) {
@@ -81,7 +81,7 @@
     const status = $('#t2s-status');
     const method = currentMethod();
     status.textContent = method === 'c3' && !offline
-      ? '正在召回相关表、采样候选 SQL 并投票…（要调好几次模型，稍等）'
+      ? '正在召回相关表、采样候选 SQL 并投票…'
       : '正在生成 SQL 并查询…';
     $('#t2s-sql').classList.add('hidden');
     $('#t2s-result').innerHTML = '';
@@ -122,9 +122,9 @@
       offline = !info.llm_enabled;
       if (offline) {
         $$('input[name="t2s-method"]').forEach(radio => { radio.disabled = true; });
-        $('#t2s-method-hint').textContent = '离线模式下走规则模板，不区分方法';
+        $('#t2s-method-hint').textContent = '离线时使用规则模板，不区分方法';
       } else {
-        METHOD_HINT.c3 = `只喂相关表 + 纠偏提示 + 采样 ${info.samples} 条投票`;
+        METHOD_HINT.c3 = `只提供相关表 + 校准提示 + 采样 ${info.samples} 条投票`;
         setMethod(currentMethod());
       }
       $('#t2s-examples').innerHTML = info.examples

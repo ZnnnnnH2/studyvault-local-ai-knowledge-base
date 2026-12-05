@@ -18,7 +18,7 @@
     } catch (error) {
       if (token!==selectionSeq) return;
       if (error.status!==404) throw error;
-      label('原标签已移除');
+      label('标签已不存在');
     }
   }
   function choose() {
@@ -26,8 +26,8 @@
     dialog.className='knowledge-dialog library-tag-dialog';
     dialog.setAttribute('aria-label','选择会话标签');
     dialog.innerHTML=`<div class="panel-head"><h2>选择会话标签</h2><button type="button" class="small-button" data-close>关闭</button></div>
-      <div class="data-form"><label>按名称或别名查找<input type="search" maxlength="50" data-query autofocus></label></div>
-      <button type="button" class="text-button" data-clear>查看全部标签的会话</button>
+      <div class="data-form"><label>搜索名称或别名<input type="search" maxlength="50" data-query autofocus></label></div>
+      <button type="button" class="text-button" data-clear>清除标签筛选</button>
       <p class="field-hint" role="status"></p><p role="alert"></p><div data-choices></div><div class="pagination" data-pages></div>`;
     document.body.append(dialog);
     const query=dialog.querySelector('[data-query]'),list=dialog.querySelector('[data-choices]'),pages=dialog.querySelector('[data-pages]');
@@ -62,7 +62,7 @@
           b.setAttribute('aria-pressed',String(String(row.tag_id)===field.value));
           b.append(name,count);b.onclick=run(()=>change(row.tag_id,row.tag_name));list.append(b);
         }
-        if (!result.items.length) list.textContent=query.value?'没有匹配的标签，可换一个名称或别名。':'词库还没有标签。';
+        if (!result.items.length) list.textContent=query.value?'没有匹配的标签':'还没有标签';
         pages.innerHTML=result.total>limit ? `<button class="small-button" data-step="-1" ${offset?'':'disabled'}>上一页</button>
           <span>${Math.floor(offset/limit)+1} / ${Math.ceil(result.total/limit)}</span>
           <button class="small-button" data-step="1" ${offset+limit<result.total?'':'disabled'}>下一页</button>` : '';
@@ -70,7 +70,7 @@
         if (focusFirst) list.querySelector('button')?.focus(); focusFirst=false;
       } catch (error) {
         if (seq!==token || !dialog.open) return;
-        alert.textContent=error.message; list.innerHTML='<button class="small-button" type="button">重新读取</button>';
+        alert.textContent=error.message; list.innerHTML='<button class="small-button" type="button">重试</button>';
         list.querySelector('button').onclick=()=>load();
       } finally { if (seq===token) {pending=false;list.removeAttribute('aria-busy');} }
     }
@@ -95,7 +95,7 @@
       if (criteria.course_id && ![...document.querySelector('#course-filter').options].some(o=>Number(o.value)===criteria.course_id)) await loadFilters();
       await window.studyNavigation.setFilters(criteria);
       if (Object.entries(criteria).some(([key,value])=>window.studyNavigation.filters()[key]!==value)) {
-        throw new Error('词库已更新，请重新读取词条');
+        throw new Error('词库已更改，请刷新页面后重试');
       }
     } catch (error) {await window.studyNavigation.setFilters(previous);throw error;}
     await switchView('library');

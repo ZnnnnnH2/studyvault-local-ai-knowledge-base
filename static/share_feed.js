@@ -18,11 +18,11 @@
     function unreachable(error) {
       failures++;
       if ([403,404].includes(error.status) || error.detail?.code==='GROUP_CHANGED') {
-        revision=null; scope=''; box.textContent='当前成员无法访问这个小组。';
-        status.textContent='请重新核对小组与成员身份。'; updates.hidden=true;
+        revision=null; scope=''; box.textContent='无法访问这个小组';
+        status.textContent='请刷新小组列表'; updates.hidden=true;
       } else {
-        status.textContent=revision == null ? '小组服务暂时未连接。' : '连接暂时中断，仍显示上次同步的条目。';
-        updates.hidden=false; updates.textContent='重试连接';
+        status.textContent=revision == null ? '无法连接小组服务' : '连接已中断，显示的是上次加载的内容';
+        updates.hidden=false; updates.textContent='重新连接';
       }
     }
     async function check() {
@@ -34,17 +34,17 @@
         failures=0;
         if ((data.revision_key ?? data.revision) !== revision) {
           if (revision == null) {await load(); return;}
-          status.textContent='组内成员或共享条目有变化。'; updates.textContent='查看最新'; updates.hidden=false;
-        } else {status.textContent='已同步'; updates.hidden=true;}
+          status.textContent='小组有更新'; updates.textContent='查看最新'; updates.hidden=false;
+        } else {status.textContent='已是最新'; updates.hidden=true;}
       } catch (e) {if(current===request && visible()) unreachable(e);}
       if (current===request) delayCheck();
     }
     function render(data) {
       const cards=data.items.map(item => `<article class="ss-feed-card" data-entry="${item.entry_id}">
         <div class="ss-feed-meta"><b>${escapeHtml(item.alias)}</b><small class="muted">${item.updated_at ? '更新于 ' : ''}${escapeHtml(dateLabel(item.updated_at || item.created_at))}${item.version>1 ? ` · 第 ${item.version} 版` : ''}</small>
-        ${item.mine ? '<div class="ss-feed-actions"><button type="button" class="text-button" data-edit>替换条目</button><button type="button" class="text-button" data-withdraw>撤回此条</button></div>' : ''}</div>
+        ${item.mine ? '<div class="ss-feed-actions"><button type="button" class="text-button" data-edit>替换</button><button type="button" class="text-button" data-withdraw>撤回</button></div>' : ''}</div>
         <p>${escapeHtml(item.content)}</p></article>`).join('');
-      box.innerHTML=`<small class="muted">${data.members} 名成员 · ${data.total} 个匹配条目</small>${cards || '<p class="muted">没有匹配的共享条目。</p>'}
+      box.innerHTML=`<small class="muted">成员 ${data.members} · 共 ${data.total} 条</small>${cards || '<p class="muted">没有找到分享的内容</p>'}
         <div class="ss-pages"><span>${data.total ? `${offset+1}–${offset+data.items.length} / ${data.total}` : ''}</span><button type="button" class="text-button" data-prev ${offset ? '' : 'disabled'}>上一页</button><button type="button" class="text-button" data-next ${offset+20 < data.total ? '' : 'disabled'}>下一页</button></div>`;
       box.querySelector('[data-prev]').onclick=run(async()=>{offset=Math.max(0,offset-20);await load();});
       box.querySelector('[data-next]').onclick=run(async()=>{offset+=20;await load();});
@@ -53,11 +53,11 @@
         if (!edit) return;
         edit.onclick=()=>onReplace(item);
         remove.onclick=run(async()=>{
-          if(!confirm('从小组库撤回这条共享内容？个人原文会保留。')) return;
+          if(!confirm('从小组撤回这条分享？个人库中的原文会保留。')) return;
           remove.disabled=true;
           try {
             const result=await post(`${path()}/entries/${item.entry_id}/withdraw?${groupQuery()}`,{version:item.version,entry_key:item.entry_key});
-            await load(); toast(result.removed ? '已撤回共享条目' : '这条内容已被撤回');
+            await load(); toast(result.removed ? '已撤回' : '这条分享已撤回');
           } catch (e) {
             if(e.status===409) await load();
             throw e;
@@ -71,8 +71,8 @@
       panel.hidden=!group;
       if(!group) {box.replaceChildren(); status.textContent=''; updates.hidden=true; return;}
       const selection=JSON.stringify([group.membership_key,query.value.trim(),offset]);
-      if (scope!==selection) {box.textContent='正在读取共享条目…'; revision=null;}
-      status.textContent='正在同步…'; updates.disabled=true;
+      if (scope!==selection) {box.textContent='加载中…'; revision=null;}
+      status.textContent='正在刷新…'; updates.disabled=true;
       try {
         const params=groupQuery();params.set('q',query.value.trim());params.set('offset',offset);
         const data=await api(path()+'/entries?'+params);
@@ -81,7 +81,7 @@
         const nextRevision=data.revision_key ?? data.revision;
         if (scope!==selection || revision!==nextRevision) render(data);
         revision=nextRevision; scope=selection;failures=0;
-        status.textContent='已同步';updates.hidden=true;
+        status.textContent='已是最新';updates.hidden=true;
       } catch (e) {if(current===request) unreachable(e);}
       finally {if(current===request) {updates.disabled=false;delayCheck();}}
     }

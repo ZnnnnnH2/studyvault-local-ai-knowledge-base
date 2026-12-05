@@ -29,7 +29,7 @@ async def check(page, url, course, capture):
     summary = page.locator(".chapter-review-line")
     await expect(summary).to_contain_text("0 / 36")
     await page.locator("[data-import]").click()
-    dialog = page.get_by_role("dialog", name="导入课程目录")
+    dialog = page.get_by_role("dialog", name="导入目录", exact=True)
     textarea = dialog.locator('[name="chapters"]')
     await textarea.fill("第31章 习题课\n第31章 重复编号")
     await dialog.get_by_role("button", name="导入到当前课程").click()
@@ -47,7 +47,7 @@ async def check(page, url, course, capture):
     detail = page.locator("[data-chapter-detail]")
     await expect(detail).to_contain_text(SOURCE)
     alias = detail.locator('[data-open-cid="4"]')
-    await expect(alias).to_contain_text("候选知识点「寒树」的别名「桦林备忘」")
+    await expect(alias).to_contain_text("待确认的知识点「寒树」的别名「桦林备忘」")
     assert not await alias.get_attribute("data-open-mid")
     if capture:
         await screenshot(page, capture / "chapter-metadata-evidence.png")
@@ -83,7 +83,7 @@ async def check(page, url, course, capture):
     assert reply.ok
     await form.get_by_role("button", name="确认归入").press("Enter")
     await expect(form.get_by_role("alert")).to_contain_text("章名已更新")
-    await form.get_by_role("button", name="更新目录").press("Enter")
+    await form.get_by_role("button", name="刷新目录").press("Enter")
     await place.press("Enter")
     await form.locator("select").select_option("31")
     await expect(form.locator("[data-selected-source]")).to_contain_text("第七周修订讲义")
@@ -101,7 +101,7 @@ async def check(page, url, course, capture):
     await page.locator("[data-go-assigned]").press("Enter")
     assigned = detail.locator('[data-open-cid="35"]')
     await expect(assigned).to_be_focused()
-    await expect(assigned).to_contain_text("手工归入")
+    await expect(assigned).to_contain_text("手动归入")
     await expect(detail.locator(".pagination")).to_contain_text("2 / 2")
     await expect(detail).to_contain_text("第七周修订讲义")
     if capture:
@@ -129,7 +129,7 @@ async def capture_bundled(browser, root, capture):
             await expect(pending.locator("[data-open-cid]")).to_have_count(3)
             await screenshot(page, capture / "chapter-bundled-unassigned.png")
             await page.locator("[data-import]").click()
-            dialog = page.get_by_role("dialog", name="导入课程目录")
+            dialog = page.get_by_role("dialog", name="导入目录", exact=True)
             await dialog.locator('[name="chapters"]').fill("第12章 并发控制补充研读 | 补充讲义阅读清单")
             await dialog.locator('[name="source"]').fill("课堂补充研读目录")
             await dialog.get_by_role("button", name="导入到当前课程").click()
@@ -142,7 +142,7 @@ async def capture_bundled(browser, root, capture):
             await expect(page.locator(".chapter-review-line")).to_contain_text("36 / 38")
             await page.locator("[data-go-assigned]").click()
             await expect(page.locator("[data-chapter-detail]")).to_contain_text("课堂补充研读目录")
-            await expect(page.locator("[data-chapter-detail]")).to_contain_text("手工归入")
+            await expect(page.locator("[data-chapter-detail]")).to_contain_text("手动归入")
             await screenshot(page, capture / "chapter-bundled-placement.png")
     finally:
         await page.close()

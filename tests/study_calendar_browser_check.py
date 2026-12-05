@@ -26,7 +26,7 @@ async def exercise(url,capture):
                 await page.screenshot(path=capture/'study-calendar.png',animations='disabled')
             await page.locator('#calendar-kind').select_option('review')
             day=page.locator('#calendar-grid [aria-selected=true] button')
-            await expect(page.locator('#calendar-events')).not_to_contain_text('正在读取')
+            await expect(page.locator('#calendar-events')).not_to_contain_text('加载中')
             available=page.locator('#calendar-grid [data-day]:not([data-level="0"])')
             # Choose an actual review day in the simulated semester.
             await available.first.click()

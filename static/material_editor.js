@@ -3,15 +3,15 @@ export function createMaterialEditor(api, notify, changed, removed, requestId) {
   const dialog=document.createElement('dialog');
   dialog.id='ss-material-dialog';dialog.className='ss-dialog';dialog.setAttribute('aria-labelledby','ss-material-heading');
   dialog.innerHTML=`<div class="panel-head"><h2 id="ss-material-heading"></h2><button type="button" class="button ghost" data-close>关闭</button></div>
-    <div data-reader><div class="ss-full" tabindex="0" aria-label="材料全文"></div><div class="ss-tools">
-      <button type="button" class="small-button" data-edit>编辑材料</button><button type="button" class="text-button" data-delete>删除个人材料</button></div></div>
-    <form class="ss-form" data-editor hidden><label>材料标题<input data-title maxlength="160" required></label>
-      <label>材料正文<textarea data-body rows="8" required></textarea></label>
-      <details data-comparison hidden><summary>查看另一窗口最新保存的内容</summary><strong></strong><div class="ss-full"></div></details>
-      <div class="ss-tools" data-resolve hidden><button class="small-button" type="button" data-merge>已核对，继续编辑我的草稿</button>
-        <button class="text-button" type="button" data-adopt>将最新内容填入编辑框</button></div>
-      <div class="ss-tools"><button class="button" data-save>保存修改</button><button type="button" class="small-button" data-copy hidden>另存为新材料</button>
-        <button type="button" class="text-button" data-cancel>取消编辑</button></div></form>
+    <div data-reader><div class="ss-full" tabindex="0" aria-label="资料全文"></div><div class="ss-tools">
+      <button type="button" class="small-button" data-edit>编辑</button><button type="button" class="text-button" data-delete>删除</button></div></div>
+    <form class="ss-form" data-editor hidden><label>标题<input data-title maxlength="160" required></label>
+      <label>正文<textarea data-body rows="8" required></textarea></label>
+      <details data-comparison hidden><summary>查看其他窗口保存的最新版本</summary><strong></strong><div class="ss-full"></div></details>
+      <div class="ss-tools" data-resolve hidden><button class="small-button" type="button" data-merge>继续编辑草稿</button>
+        <button class="text-button" type="button" data-adopt>使用最新版本</button></div>
+      <div class="ss-tools"><button class="button" data-save>保存</button><button type="button" class="small-button" data-copy hidden>另存为新资料</button>
+        <button type="button" class="text-button" data-cancel>取消</button></div></form>
     <p class="field-hint" data-status role="status"></p>`;
   document.body.append(dialog);
   const find=q=>dialog.querySelector(q), head=find('h2'), reader=find('[data-reader]'), form=find('form');
@@ -35,13 +35,13 @@ export function createMaterialEditor(api, notify, changed, removed, requestId) {
     view(record);if (!dialog.open) dialog.showModal();
   }
   function checkpoint() {
-    return !busy && (!dirty() || confirm('放弃本次尚未保存的修改？'));
+    return !busy && (!dirty() || confirm('放弃未保存的修改？'));
   }
   dialog.oncancel=e=>{if (!checkpoint()) e.preventDefault();};
   find('[data-close]').onclick=()=>{if(checkpoint()) dialog.close();};
   find('[data-cancel]').onclick=()=>{if(checkpoint()) {view(source);find('[data-edit]').focus();}};
   find('[data-edit]').onclick=()=>{
-    title.value=source.title;body.value=source.content;head.textContent='编辑个人材料';
+    title.value=source.title;body.value=source.content;head.textContent='编辑资料';
     status.textContent='';reader.hidden=true;form.hidden=false;title.focus();
   };
   async function conflict(error) {
@@ -52,7 +52,7 @@ export function createMaterialEditor(api, notify, changed, removed, requestId) {
         if (current.source_key===source.source_key) latest=current;
       } catch (readError) {
         if (readError.status!==404) {
-          status.textContent='暂时无法对照最新内容。你的草稿仍在，可再次保存。';save.disabled=false;return;
+          status.textContent='无法加载最新版本。草稿已保留，请再次保存。';save.disabled=false;return;
         }
       }
     }
@@ -60,11 +60,11 @@ export function createMaterialEditor(api, notify, changed, removed, requestId) {
       comparison.querySelector('strong').textContent=latest.title;
       comparison.querySelector('.ss-full').textContent=latest.content;
       comparison.hidden=false;comparison.open=true;resolve.hidden=false;save.disabled=true;
-      status.textContent='另一窗口已更新材料。请对照最新内容，编辑框中的草稿已保留。';
+      status.textContent='这份资料已在其他窗口修改。你的草稿已保留，请对照最新版本后再保存。';
       find('[data-merge]').focus();
     } else {
       comparison.hidden=true;resolve.hidden=true;save.disabled=true;copy.hidden=false;
-      status.textContent='原材料已移除。你的草稿可以另存为一份个人材料。';
+      status.textContent='这份资料已删除。你可以把草稿另存为新资料。';
       copy.focus();
     }
   }
@@ -73,7 +73,7 @@ export function createMaterialEditor(api, notify, changed, removed, requestId) {
     source=latest;latest=null;
     if (!keepDraft) {title.value=source.title;body.value=source.content;}
     comparison.open=false;resolve.hidden=true;save.disabled=false;
-    status.textContent=keepDraft?'请将需要保留的修改合并到正文，完成后保存。':'已载入最新内容，可继续编辑。';
+    status.textContent=keepDraft?'请把需要保留的修改合并到正文后保存':'已载入最新版本';
     body.focus();
   }
   find('[data-merge]').onclick=()=>useLatest(true);
@@ -87,9 +87,9 @@ export function createMaterialEditor(api, notify, changed, removed, requestId) {
   }
   async function store(asCopy) {
     if (busy || !form.reportValidity()) return;
-    if (!body.value.trim() || !title.value.trim()) {status.textContent='请填写材料标题和正文。';return;}
+    if (!body.value.trim() || !title.value.trim()) {status.textContent='请填写标题和正文';return;}
     const content=contentForSave();
-    if (Array.from(content).length>150000) {status.textContent='材料正文最多为 15 万字。';return;}
+    if (Array.from(content).length>150000) {status.textContent='正文不能超过 15 万字';return;}
     busy=true;save.disabled=true;copy.disabled=true;body.readOnly=title.readOnly=true;
     const original=source;
     try {
@@ -104,14 +104,14 @@ export function createMaterialEditor(api, notify, changed, removed, requestId) {
         result=await request(`/api/study/materials/${source.id}`,'PATCH',{...writing,source_key:source.source_key,version:source.edit_version});
       }
       view(result);
-      notify(asCopy?'草稿已另存为个人材料':'个人材料已保存');find('[data-edit]').focus();
+      notify(asCopy?'已另存为新资料':'已保存');find('[data-edit]').focus();
       try {await changed(result,asCopy ? original.id : null);}
-      catch {status.textContent='已保存材料，资料列表稍后可以重新搜索。';}
+      catch {status.textContent='已保存。资料列表没有更新，请重新搜索。';}
     } catch (error) {
       if (!asCopy && [404,409,410].includes(error.status)) await conflict(error);
       else {
         if (asCopy && error.status===410) copyRequest=null;
-        status.textContent=error.status ? error.message : '暂时未收到保存结果。草稿已保留，可再次保存。';
+        status.textContent=error.status ? error.message : '无法确认是否已保存。草稿已保留，请再次保存。';
         save.disabled=asCopy;
       }
     } finally {busy=false;copy.disabled=false;body.readOnly=title.readOnly=false;}
@@ -119,20 +119,20 @@ export function createMaterialEditor(api, notify, changed, removed, requestId) {
   form.onsubmit=e=>{e.preventDefault();if(!save.disabled) store(false);};
   copy.onclick=()=>store(true);
   find('[data-delete]').onclick=async()=>{
-    if (busy || !confirm(`从个人库删除「${source.title}」？已发布的小组副本可在小组库中另行撤回。`)) return;
+    if (busy || !confirm(`从个人库删除「${source.title}」？已分享到小组的副本不会删除，可以在小组库中撤回。`)) return;
     busy=true;
     try {
       const query=new URLSearchParams({source_key:source.source_key,version:source.edit_version});
       await api(`/api/study/materials/${source.id}?${query}`,{method:'DELETE'});
-      dialog.close();await removed(source.id);notify('个人材料已删除');
+      dialog.close();await removed(source.id);notify('已删除');
     } catch (error) {
       if (error.status===409) {
         try {
           const current=await detail(source.id);
-          if (current.source_key===source.source_key) {view(current);status.textContent='材料已有新修改，请阅读最新内容后再决定是否删除。';}
-          else status.textContent='原材料已移除，请重新打开资料。';
+          if (current.source_key===source.source_key) {view(current);status.textContent='这份资料已在其他窗口修改，请查看最新版本后再决定是否删除';}
+          else status.textContent='这份资料已不存在，请重新打开';
         }
-        catch {status.textContent='暂时无法载入最新内容，请重新打开这份材料。';}
+        catch {status.textContent='无法加载最新版本，请重新打开这份资料';}
       } else {status.textContent=error.message;}
     } finally {busy=false;}
   };

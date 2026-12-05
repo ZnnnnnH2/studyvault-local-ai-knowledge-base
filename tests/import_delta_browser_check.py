@@ -2,6 +2,7 @@
 import asyncio
 import argparse
 import json
+import re
 import struct
 import tempfile
 from pathlib import Path
@@ -53,7 +54,7 @@ async def check(browser,url,capture=None):
     opener=page.locator("[data-preview-changes]").first
     await opener.focus()
     await opener.press("Enter")
-    await expect(modal.get_by_role("heading")).to_have_text("核对导入变化")
+    await expect(modal.get_by_role("heading")).to_have_text("导入变化预览")
     await expect(modal.locator(".delta-items li")).to_have_count(18)
     await fits()
     await modal.locator("[data-changes-next]").press("Enter")
@@ -84,13 +85,13 @@ async def check(browser,url,capture=None):
     await expect(modal.locator('[data-change-filter="ADDED"]')).to_be_focused()
     await page.keyboard.press("Escape")
     await import_rows("已导入 1 · 跳过 0 · 失败 0")
-    await expect(page.locator("#transfer-recent")).to_contain_text("续导完成 · 新增 1 条消息")
+    await expect(page.locator("#transfer-recent")).to_contain_text("已续导 · 新增 1 条消息")
     await page.locator("#transfer-recent [data-receipt]").first.click()
-    await expect(modal.get_by_role("heading")).to_have_text("实际导入变化")
+    await expect(modal.get_by_role("heading")).to_have_text("导入变化")
     await expect(modal.locator('[data-change-filter="MATCHED"]')).to_contain_text("45")
     await modal.locator('[data-change-filter="ADDED"]').click()
     await expect(modal.locator(".delta-items li")).to_have_count(1)
-    await expect(modal).to_contain_text("备选节点")
+    await expect(modal).to_contain_text("备选分支")
     await screenshot("02-committed-changes.png",modal)
     await modal.locator("[data-change-message]").click()
     await expect(page.locator("#detail .message").last).to_contain_text(new_answer)
@@ -102,7 +103,7 @@ async def check(browser,url,capture=None):
     await modal.locator("[data-node] summary").click()
     await modal.locator("[data-tree-sources]").click()
     await expect(modal.get_by_role("heading")).to_have_text("消息 #46 的导入来源")
-    await expect(modal).to_contain_text("备选节点")
+    await expect(modal).to_contain_text("备选分支")
     await modal.locator(".delta-tail summary").click()
     await screenshot("03-message-sources.png",modal)
     await modal.locator("[data-source-event]").click()
@@ -117,7 +118,7 @@ async def check(browser,url,capture=None):
     await open_view(page, 'data')
     await page.locator("[data-history-detail]").first.click()
     await modal.locator("[data-item-changes]").click()
-    await expect(modal.get_by_role("heading")).to_have_text("实际导入变化")
+    await expect(modal.get_by_role("heading")).to_have_text("导入变化")
     await modal.locator("[data-history-back]").click()
     await expect(modal).to_contain_text("第02周-外键续导.json")
     await page.keyboard.press("Escape")
@@ -141,7 +142,7 @@ async def check(browser,url,capture=None):
     await open_view(page, 'data')
     await page.locator("#restore-file").set_input_files({"name":"第01周-复习库.sqlite3","mimeType":"application/vnd.sqlite3","buffer":backup})
     await page.locator("#restore-form button").click()
-    await expect(page.locator("#restore-preview h3")).to_have_text("备份内容预览",timeout=15000)
+    await expect(page.locator("#restore-preview h3")).to_have_text("备份预览",timeout=15000)
     await expect(page.locator("#confirm-restore")).to_be_disabled()
     await expect(page.locator('[data-backup-record="message"] td')).to_have_text(["47","45","-2"])
     await screenshot("04-restore-preview.png",page.locator("#restore-preview"))
@@ -150,7 +151,7 @@ async def check(browser,url,capture=None):
     assert note.ok
     await page.locator("#confirm-restore-check").check()
     await page.locator("#confirm-restore").click()
-    await expect(page.locator("#restore-preview [role=alert]")).to_contain_text("消息批注",timeout=15000)
+    await expect(page.locator("#restore-preview [role=alert]")).to_contain_text(re.compile(r"[（、]批注[、）]"),timeout=15000)
     await expect(page.locator("#confirm-restore-check")).not_to_be_checked()
     await expect(page.locator("#confirm-restore")).to_be_disabled()
     await expect(page.locator('[data-backup-record="annotation"] td')).to_have_text(["1","0","-1"])
@@ -176,14 +177,14 @@ async def check(browser,url,capture=None):
     await preview([("课堂早版.jsonl",partial_keys(["q1",None,None]))])
     await import_rows("已导入 1 · 跳过 0 · 失败 0")
     await preview([("补录原始标识.jsonl",partial_keys(["q1","a1","q2","a2"]))])
-    await expect(page.locator("#import-preview")).to_contain_text("补录 2 个消息标识")
+    await expect(page.locator("#import-preview")).to_contain_text("补录 2 个消息 ID")
     await opener.click()
     await modal.locator('[data-change-filter="IDENTITY"]').press("Enter")
     await expect(modal.locator(".delta-items li")).to_have_count(2)
     await expect(modal).to_contain_text("主键必须唯一")
     await page.keyboard.press("Escape")
     await import_rows("已导入 1 · 跳过 0 · 失败 0")
-    await expect(page.locator("#transfer-recent")).to_contain_text("续导完成 · 新增 1 条消息 · 补录 2 个消息标识")
+    await expect(page.locator("#transfer-recent")).to_contain_text("已续导 · 新增 1 条消息 · 补录 2 个消息 ID")
     await page.locator("#transfer-recent [data-receipt]").first.click()
     await modal.locator('[data-change-filter="IDENTITY"]').click()
     await expect(modal.locator(".delta-items li")).to_have_count(2)
@@ -215,12 +216,12 @@ async def check(browser,url,capture=None):
     missing=json.loads(export(8,1,3))[0]
     del missing["current_node"]
     await preview([("早期无当前节点.json",json.dumps([missing]).encode())])
-    await expect(page.locator("#import-preview")).to_contain_text("文件未指定有效的当前节点")
+    await expect(page.locator("#import-preview")).to_contain_text("导出文件没有标明当前分支")
     await import_rows("已导入 1 · 跳过 0 · 失败 0")
     await page.locator("#transfer-recent [data-receipt]").first.click()
     await modal.locator("[data-change-message]").first.click()
     await page.locator("[data-history-branches]").click()
-    await expect(modal).to_contain_text("默认路径取最近的可见末尾消息 #3")
+    await expect(modal).to_contain_text("默认显示最新的分支，末条消息 #3")
     await page.keyboard.press("Escape")
     await open_view(page, 'data')
     await page.set_viewport_size({"width":320,"height":780})
@@ -235,7 +236,7 @@ async def check(browser,url,capture=None):
     await preview([(archive_name,archive_data)])
     await expect(page.locator("#import-preview .archive-scope")).to_contain_text("会话文件 2 份 · 跳过其他文件 3 份")
     await expect(page.locator("#import-preview tbody tr").first).to_contain_text("conversations-001.json")
-    await expect(page.locator("#import-preview tbody tr").last).to_contain_text("导出时在 ChatGPT 已归档")
+    await expect(page.locator("#import-preview tbody tr").last).to_contain_text("导出时在 ChatGPT 中已归档")
     await screenshot("08-chatgpt-zip.png",page.locator("#import-preview"))
     layout=await page.evaluate("""() => ({page:document.documentElement.scrollWidth,viewport:innerWidth,
         outside:[...document.querySelectorAll('#data *')].filter(el=>el.offsetWidth && el.getBoundingClientRect().right>innerWidth+1
@@ -248,10 +249,10 @@ async def check(browser,url,capture=None):
     await import_rows("已导入 2 · 跳过 0 · 失败 0")
     await page.locator("#transfer-files summary").press("Enter")
     await expect(page.locator("#transfer-files li")).to_have_count(1)
-    await expect(page.locator("#transfer-files li")).to_contain_text("2/2 会话")
+    await expect(page.locator("#transfer-files li")).to_contain_text("2/2 个会话")
     await page.locator("#transfer-recent [data-receipt]").last.click()
     await expect(modal).to_contain_text(archive_name+" › conversations-002.json")
-    await expect(modal).to_contain_text("导出时在 ChatGPT 已归档")
+    await expect(modal).to_contain_text("导出时在 ChatGPT 中已归档")
     await modal.locator("[data-change-message]").first.click()
     await expect(page.locator("#detail")).to_contain_text("scale-50-000")
     await open_view(page, 'data')

@@ -492,7 +492,7 @@ mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1
 .eb-lede { max-width: 720px; color: var(--ink-soft); line-height: 1.75; margin-bottom: 18px; }
 .eb-lede b { color: var(--ink); font-weight: 600; }
 .eb-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 30px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.eb-stat { display: flex; align-items: baseline; gap: 6px; }
+.eb-stat { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 4px; }
 .eb-stat strong { font-family: var(--serif); font-size: 1.75rem; line-height: 1; }
 .eb-stat span { color: var(--muted); font-size: .86rem; }
 .eb-stat.warn strong { color: var(--danger); }

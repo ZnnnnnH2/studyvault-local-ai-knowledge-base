@@ -1,6 +1,6 @@
 (() => {
   const button=$('#last-review-grade'), dialog=document.createElement('dialog');
-  dialog.className='knowledge-dialog'; dialog.setAttribute('aria-label','核对复习评分'); document.body.append(dialog);
+  dialog.className='knowledge-dialog'; dialog.setAttribute('aria-label','核对评分'); document.body.append(dialog);
   const label=g=>g==='correct'?'答对':'答错';
   let rows=[], active, opener, request=0;
   function dismiss() {
@@ -13,7 +13,7 @@
   async function open(row,trigger) {
     const serial=++request; active=row; opener=trigger;
     if(!dialog.open) dialog.showModal();
-    dialog.innerHTML='<div class="panel-head"><h2>核对复习评分</h2><button type="button" class="text-button" data-close>关闭</button></div><div data-info></div><p role="status">正在读取评分记录…</p>';
+    dialog.innerHTML='<div class="panel-head"><h2>核对评分</h2><button type="button" class="text-button" data-close>关闭</button></div><div data-info></div><p role="status">加载中…</p>';
     dialog.querySelector('[data-close]').onclick=dismiss;
     const path='/api/review-grades/'+row.review_log_id;
     let detail;
@@ -22,7 +22,7 @@
     if(serial!==request || !dialog.open) return;
     const p=detail.proposal, data=dialog.querySelector('[data-info]');
     data.innerHTML=`<h3>${escapeHtml(detail.question)}</h3><p>${escapeHtml(detail.date)} UTC · 已记录为<strong>${label(detail.grade)}</strong></p>`+
-      (p ? `<p>改为「${label(p.grade)}」后，下次复习时间将从 ${escapeHtml(detail.due)} 改为 ${escapeHtml(p.due)}（UTC）。</p>
+      (p ? `<p>改为「${label(p.grade)}」后，下次复习时间从 ${escapeHtml(detail.due)} 变为 ${escapeHtml(p.due)}（UTC）</p>
        <p>连续答对 ${p.streak} 次 · 累计答错 ${p.lapses} 次 · 间隔 ${p.interval} 天</p>
        <button type="button" class="button" data-confirm>更正为${label(p.grade)}</button>` : '<p>'+escapeHtml(detail.reason)+'</p>')+
       (detail.changes.length ? '<h3>更正记录</h3><ul>'+detail.changes.map(c=>'<li>'+escapeHtml(c.changed_at)+' UTC · '+label(c.before_grade)+' → '+label(c.after_grade)+'</li>').join('')+'</ul>':'');
@@ -36,17 +36,17 @@
         await post(path,{grade:p.grade,ticket:detail.ticket,request_id:id});
       } catch(e) {
         if(serial===request) {
-          status(e.message || '提交失败，可以重试。');
+          status(e.message || '无法保存更正，请重试');
           confirm.disabled=e.status===409 || e.status===404;
         }
         if(e.status===409 || e.status===404) await loadReviewHistory();
         return;
       }
       if(serial===request) {
-        status('更正已经保存，可在逐次复习记录中核对。');
+        status('已更正');
         data.innerHTML='<h3>'+escapeHtml(detail.question)+'</h3><p>'+escapeHtml(detail.date)+' UTC · '+
-          label(detail.grade)+' → <strong>'+label(p.grade)+'</strong></p><p>本次更正后的下次复习时间为 '+
-          escapeHtml(p.due)+' UTC。</p>';
+          label(detail.grade)+' → <strong>'+label(p.grade)+'</strong></p><p>下次复习时间 '+
+          escapeHtml(p.due)+' UTC</p>';
         dialog.querySelector('[data-close]').focus();
         button.classList.add('hidden');
       }

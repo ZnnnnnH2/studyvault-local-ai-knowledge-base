@@ -22,11 +22,11 @@ async def exercise(service,folder,capture):
             await page.locator('[data-knowledge-tab=folders]').click()
             trigger=page.locator('[data-export-topic]')
             await trigger.click()
-            dialog=page.get_by_role('dialog',name='导出专题学习包')
-            await expect(dialog).to_contain_text('1 条消息 · 0 条批注 · 0 张卡')
+            dialog=page.get_by_role('dialog',name='导出学习包')
+            await expect(dialog).to_contain_text('消息 1 · 批注 0 · 复习卡 0')
             await dialog.locator('[name=notes]').check()
             await dialog.locator('[name=cards]').check()
-            await expect(dialog).to_contain_text('1 条消息 · 1 条批注 · 1 张卡')
+            await expect(dialog).to_contain_text('消息 1 · 批注 1 · 复习卡 1')
             async with page.expect_download() as download:
                 await dialog.locator('[data-download]').click()
             filename=folder/'export.zip'
@@ -40,7 +40,7 @@ async def exercise(service,folder,capture):
             await expect(dialog.locator('[role=status]')).to_contain_text('已有变化')
             await dialog.locator('[name=anki]').focus()
             await dialog.locator('[name=anki]').press('Space')
-            await expect(dialog).to_contain_text('自测题单和 Anki 牌组收录同一组 1 张卡')
+            await expect(dialog).to_contain_text('复习卡 1（自测题单和 Anki 牌组）')
             await expect(dialog.locator('[name=anki]')).to_be_focused()
             await page.set_viewport_size({'width':320,'height':780})
             assert await dialog.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
@@ -51,7 +51,7 @@ async def exercise(service,folder,capture):
                 await page.screenshot(path=str(capture/'05-anki-packet.png'),animations='disabled')
                 await page.set_viewport_size({'width':390,'height':844})
             async with page.expect_download() as second:
-                await dialog.get_by_role('button',name='下载含 Anki 牌组的学习包').press('Enter')
+                await dialog.get_by_role('button',name='导出学习包（含 Anki 牌组）').press('Enter')
             filename=folder/'anki-export.zip'
             await (await second.value).save_as(filename)
             with zipfile.ZipFile(filename) as packet:

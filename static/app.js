@@ -7,7 +7,7 @@ const state = {view: 'mistakes', selected: null, offset: 0, limit: 20, total: 0,
 async function api(url, options) {
   const response = await fetch(url, options);
   if (!response.ok) {
-    let message = `请求失败（${response.status}）`, detail = null;
+    let message = `无法完成请求（${response.status}）`, detail = null;
     try {
       const error = await response.json();
       detail = error.detail ?? null;
@@ -53,7 +53,7 @@ function toast(text, {error = false} = {}) {
   arm();
 }
 function showError(error) {
-  const message = error.message || '操作失败，请重试。';
+  const message = error.message || '无法完成操作，请重试';
   $('#app-status').textContent = message;
   // The status line sits at the top of the page; far down a long list it is out of sight.
   if (window.scrollY > 160) toast(message, {error: true});
@@ -71,7 +71,7 @@ function clearDetail() {
   $('#library').classList.remove('reading-open');
   state.detailSeq++;
   $('#detail').classList.add('empty');
-  $('#detail').innerHTML = '<div class="empty-state">← 挑一条，右边读全文</div>';
+  $('#detail').innerHTML = '<div class="empty-state">选择一个会话查看全文</div>';
   updateSelection();
 }
 function closeReader() {
@@ -95,7 +95,7 @@ function conversationItemHtml(item) {
   const readMark = unread
     ? '<span class="tag tag-new">未读</span>'
     : (item.last_read_seq ? `<span class="tag tag-read">读到 #${item.last_read_seq}</span>` : '');
-  const openMark = item.unresolved_count > 0 ? `<span class="tag tag-open">${item.unresolved_count} 条没解决</span>` : '';
+  const openMark = item.unresolved_count > 0 ? `<span class="tag tag-open">未解决 ${item.unresolved_count}</span>` : '';
   return `<div class="conversation-item${unread ? ' unread' : ''}" role="button" tabindex="0" data-id="${item.conversation_id}" data-match="${item.matched_message_id || ''}" aria-pressed="false">
     <span class="dot" aria-hidden="true"></span>
     <button class="fav-star${fav ? ' on' : ''}" type="button" aria-pressed="${fav}" aria-label="${fav ? '取消收藏' : '收藏'}" title="f">${fav ? '★' : '☆'}</button>
@@ -134,7 +134,7 @@ function previewCursor() {
   node.innerHTML = `<div class="reading-preview"><p class="eyebrow">阅读预览</p><h2>${escapeHtml(item.title)}</h2>
     <p class="meta">${escapeHtml(item.course_name)} · ${escapeHtml(item.platform_name)} · ${item.message_count} 条消息</p>
     ${item.match_snippet || item.preview_summary ? `<p class="preview-excerpt">${highlightHtml(item.match_snippet || item.preview_summary)}</p>` : ''}
-    <button class="button" type="button" id="preview-open">${item.last_read_seq ? '从第 '+item.last_read_seq+' 条继续读全文' : '读全文'} →</button></div>`;
+    <button class="button" type="button" id="preview-open">${item.last_read_seq ? '从第 '+item.last_read_seq+' 条继续阅读' : '阅读全文'}</button></div>`;
   $('#preview-open').onclick=run(openCursor);
 }
 function openCursor() { const rows = cursorRows(); if (rows[state.cursor]) rows[state.cursor].click(); }
@@ -146,12 +146,12 @@ function favCursor() {
 }
 function updatePagination() {
   const pages = Math.max(1, Math.ceil(state.total / state.limit));
-  $('#page-info').textContent = state.loading ? '正在加载…' : `第 ${state.total ? Math.floor(state.offset / state.limit) + 1 : 0} / ${state.total ? pages : 0} 页 · 共 ${state.total} 条`;
+  $('#page-info').textContent = state.loading ? '加载中…' : `第 ${state.total ? Math.floor(state.offset / state.limit) + 1 : 0} / ${state.total ? pages : 0} 页 · 共 ${state.total} 条`;
   $('#previous-page').disabled = state.loading || state.offset === 0;
   $('#next-page').disabled = state.loading || state.offset + state.limit >= state.total;
   $('#conversation-list').setAttribute('aria-busy', String(state.loading));
 }
-const VIEWS = {mistakes: '错题本', overview: '学习总览', library: '会话库', review: '复习队列', stats: '数据统计', vocab: '主题词库', ask: '问答查询', data: '导入与备份', knowledge: '知识整理', prep: '考试复习', compare: '双答案匿名对比', group: '小组知识库'};
+const VIEWS = {mistakes: '错题本', overview: '总览', library: '会话库', review: '复习', stats: '统计', vocab: '词库', ask: '问答', data: '导入', knowledge: '知识整理', prep: '备考', compare: '答案对比', group: '小组库'};
 const topnav = $('.topnav');
 const navGroups = [...topnav.querySelectorAll('.nav-group')];
 let hoverPreview = null;
@@ -261,8 +261,8 @@ async function loadSummary() {
   const sequence = ++state.summarySeq;
   const data = await api('/api/summary');
   if (sequence !== state.summarySeq) return;
-  const labels = [['conversations','学习会话','打开会话库'],['messages','消息总数','检索消息正文'],
-    ['open_tasks','待处理批注','查看疑问、纠错和重点'],['due','到期复习卡','打开到期复习队列']];
+  const labels = [['conversations','会话','打开会话库'],['messages','消息','搜索消息'],
+    ['open_tasks','未解决的批注','查看疑问、AI 答错和重点'],['due','到期的复习卡','查看到期的复习卡']];
   $('#cards').innerHTML = labels.map(([key,label,action]) => `<button type="button" class="card" data-count="${key}" title="${action}" aria-label="${label} ${data.counts[key]}，${action}"><span class="value">${data.counts[key]}</span><span class="label">${label}</span><span class="card-arrow" aria-hidden="true">↗</span></button>`).join('');
   $('#cards [data-count=conversations]').onclick=run(() => switchView('library'));
   $('#cards [data-count=messages]').onclick=run(async () => { await switchView('library'); if (state.view==='library') $('#query').focus(); });
@@ -272,9 +272,9 @@ async function loadSummary() {
   openTasks.onclick=run(() => showOverviewTodos(0,true));
   $('#overview-close-todos').onclick=() => { overviewTodoRequest++; $('#overview-todos').classList.add('hidden'); openTasks.setAttribute('aria-expanded','false'); openTasks.focus(); };
   $('#overview-exams').innerHTML=data.upcoming.map(t => `<button class="recent-item" type="button" data-plan-task="${t.task_id}"><span><strong>${escapeHtml(t.chapter)} · ${escapeHtml(t.activity)}</strong><small>${escapeHtml(t.course_name)} · ${escapeHtml(t.title)} · ${t.study_date} · ${t.minutes} 分钟</small></span>
-    <span class="pill">${t.study_date<data.today?'已逾期':t.study_date===data.today?'今天':'待学习'} →</span></button>`).join('') || '<p class="muted">当前没有待完成的备考日程。</p>';
+    <span class="pill">${t.study_date<data.today?'已逾期':t.study_date===data.today?'今天':'待学习'}</span></button>`).join('') || '<p class="muted">没有待完成的备考任务</p>';
   for (const [i,button] of $$('#overview-exams button').entries()) button.onclick=run(() => window.learningLab.openPlanTask(data.upcoming[i]));
-  $('#recent').innerHTML = data.recent.length ? data.recent.map(item => `<button class="recent-item" data-id="${item.conversation_id}"><span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.course_name)} · ${escapeHtml(item.platform_name)} · ${item.message_count} 条消息</small></span><span class="pill">打开</span></button>`).join('') : '<div class="empty-state">还没有会话。可在「导入」载入课堂示例或上传自己的学习会话。</div>';
+  $('#recent').innerHTML = data.recent.length ? data.recent.map(item => `<button class="recent-item" data-id="${item.conversation_id}"><span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.course_name)} · ${escapeHtml(item.platform_name)} · ${item.message_count} 条消息</small></span><span class="pill">打开</span></button>`).join('') : '<div class="empty-state">还没有会话。可以在“导入”页上传会话文件或载入课堂示例。</div>';
   $$('#recent .recent-item').forEach(item => item.onclick = run(() => openLibraryMessage(item.dataset.id)));
   await window.usability?.loadRecent();
 }
@@ -286,7 +286,7 @@ async function showOverviewTodos(offset, focus=false) {
   if(!data.items.length && offset) return showOverviewTodos(Math.max(0,offset-size),focus);
   overviewTodoOffset=offset;
   $('#overview-todos').classList.remove('hidden'); $('#cards [data-count=open_tasks]').setAttribute('aria-expanded','true');
-  $('#overview-todo-items').innerHTML=data.items.map(a => `<button type="button" class="recent-item" data-id="${a.conversation_id}" data-mid="${a.message_id}"><span><strong>${escapeHtml(a.content)}</strong><small>${escapeHtml(ANNOTATION_LABEL[a.annotation_type])} · ${escapeHtml(a.title)} · 消息 #${a.seq_no}</small></span><span class="pill">看原文 →</span></button>`).join('') || '<p class="muted">疑问、纠错和重点都已处理。</p>';
+  $('#overview-todo-items').innerHTML=data.items.map(a => `<button type="button" class="recent-item" data-id="${a.conversation_id}" data-mid="${a.message_id}"><span><strong>${escapeHtml(a.content)}</strong><small>${escapeHtml(ANNOTATION_LABEL[a.annotation_type])} · ${escapeHtml(a.title)} · 消息 #${a.seq_no}</small></span><span class="pill">查看原文</span></button>`).join('') || '<p class="muted">没有未解决的批注</p>';
   for(const b of $$('#overview-todo-items button')) b.onclick=run(() => openLibraryMessage(b.dataset.id,b.dataset.mid));
   $('#overview-todo-prev').disabled=offset===0; $('#overview-todo-next').disabled=offset+size>=data.total;
   $('#overview-todo-count').textContent=(data.total ? offset+1 : 0)+'–'+Math.min(data.total,offset+size)+' / '+data.total;
@@ -354,7 +354,7 @@ async function loadConversations() {
     state.items = data.items;
     state.cursor = data.items.length ? 0 : -1;
     if (!data.items.some(item => String(item.conversation_id) === String(state.selected))) clearDetail();
-    $('#conversation-list').innerHTML = data.items.length ? data.items.map(conversationItemHtml).join('') : '<div class="list-empty">没找到。换个词，或清掉筛选试试。</div>';
+    $('#conversation-list').innerHTML = data.items.length ? data.items.map(conversationItemHtml).join('') : '<div class="list-empty">没有找到匹配的会话</div>';
     $$('.conversation-item').forEach(item => {
       item.onclick = run(() => { state.cursor = cursorRows().indexOf(item); moveCursor(0); return openConversation(item.dataset.id, item.dataset.match); });
       item.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); item.click(); } };
@@ -371,7 +371,7 @@ async function loadConversations() {
   } catch (error) {
     if (sequence === state.listSeq) {
       clearDetail();
-      $('#conversation-list').innerHTML = '<div class="panel empty-state">加载失败，请点击“检索”重试。</div>';
+      $('#conversation-list').innerHTML = '<div class="panel empty-state">无法加载会话列表，请重试</div>';
       showError(error);
     }
   } finally {
@@ -385,7 +385,7 @@ function pointChip(point) {
     `<button class="text-button point-remove" type="button" data-point="${point.point_id}">移除</button>`;
   const origin = point.source === 'llm' ? 'AI 建议' : point.source === 'rule' ? '关键词' : '';
   const title = point.evidence ? ` title="${escapeHtml((origin ? origin + '：' : '') + point.evidence.replace(/^\[|\]$/g, ''))}"` : '';
-  return `<span class="point-chip ${status.toLowerCase()}"${title}><button class="text-button point-notes-link" type="button" data-point="${point.point_id}" title="查看该知识点的汇总笔记">${escapeHtml(point.point_name)}</button> · ${status === 'PROPOSED' && origin ? origin + '，' : ''}${POINT_STATUS[status] || status}${actions}</span>`;
+  return `<span class="point-chip ${status.toLowerCase()}"${title}><button class="text-button point-notes-link" type="button" data-point="${point.point_id}" title="查看知识点笔记">${escapeHtml(point.point_name)}</button> · ${status === 'PROPOSED' && origin ? origin + '，' : ''}${POINT_STATUS[status] || status}${actions}</span>`;
 }
 const TODO_TYPES = new Set(['QUESTION', 'CORRECTION', 'IMPORTANT']);
 const ANNOTATION_LABEL = {NOTE: '笔记', QUESTION: '疑问', CORRECTION: 'AI 答错', IMPORTANT: '重点'};
@@ -397,7 +397,7 @@ function pointChoiceList(points, selected = []) {
 }
 function annotationPointSummary(points) {
   if (!points?.length) return '<div class="annotation-points muted">未关联知识点</div>';
-  return `<div class="annotation-points">知识点：${points.map(point => `<button type="button" class="text-button note-point-link" data-point="${point.point_id}" title="查看该知识点的汇总笔记">${escapeHtml(point.point_name)}</button>`).join('、')}</div>`;
+  return `<div class="annotation-points">知识点：${points.map(point => `<button type="button" class="text-button note-point-link" data-point="${point.point_id}" title="查看知识点笔记">${escapeHtml(point.point_name)}</button>`).join('、')}</div>`;
 }
 async function openLibraryMessage(id, focusMessageId = null) {
   window.studyNavigation?.visit('library', id, focusMessageId);
@@ -410,7 +410,7 @@ async function openConversation(id, focusMessageId = null, {record = true, path 
   $('#library').classList.add('reading-open');
   updateSelection();
   $('#detail').classList.remove('empty');
-  $('#detail').innerHTML = '<div class="empty-state">正在加载会话…</div>';
+  $('#detail').innerHTML = '<div class="empty-state">加载中…</div>';
   try {
     if (!state.courses) await loadFilters();
     const params = new URLSearchParams({window_size:30,resume});
@@ -426,8 +426,8 @@ async function openConversation(id, focusMessageId = null, {record = true, path 
     if (start !== null) focusMessageId=data.messages[0]?.message_id;
     if (record && state.view === 'library') window.studyNavigation?.visit('library', id, focusMessageId,false,segment?.path_message_id);
     const topics = manual ? jsonList(manual.topics_json) : [];
-    const manualHtml = manual ? `<div class="manual-review"><strong>会话深读标注（附带标注快照，只读）</strong><p>${escapeHtml(manual.summary_manual)}</p><div class="meta">意图：${escapeHtml(manual.intent)} · 质量：${escapeHtml(manual.quality)} · 置信度：${escapeHtml(manual.confidence)}</div><p>主题：${topics.length ? topics.map(topic => `<span class="topic-chip">${escapeHtml(topic)}<button type="button" class="text-button adopt-topic" data-topic="${escapeHtml(topic)}" title="把该主题带入标签编辑器">加入标签</button></span>`).join('') : '无'}<br>关键点：${jsonList(manual.key_points_json).map(escapeHtml).join('；') || '无'}<br>未解决：${jsonList(manual.unresolved_questions_json).map(escapeHtml).join('；') || '无'}<br>待办：${jsonList(manual.action_items_json).map(escapeHtml).join('；') || '无'}</p></div>` : '';
-    $('#detail').innerHTML = `<div class="panel-head"><div><p class="eyebrow">${escapeHtml(conversation.platform_name)} · ${escapeHtml(conversation.course_name)}</p><h2>${escapeHtml(conversation.title)}</h2><p class="muted">原始会话 ID：${escapeHtml(conversation.source_conversation_id)}</p></div><span class="pill">${data.messages.length} 条消息</span></div>${manualHtml}<div class="detail-summary"><strong>结构化摘要</strong><p>${escapeHtml(conversation.summary || '暂无摘要')}</p></div><div class="meta detail-meta">知识点：${data.points.map(pointChip).join('') || '待归类'}<button class="text-button suggest-points" type="button" title="会把标题、摘要和前几条消息发给配置的大模型；没配 key 时用关键词规则">AI 建议</button>　标签：${(data.tags || []).map(escapeHtml).join('、') || '暂无'}</div><div class="vocab-editors"><section class="vocab-editor-block"><div class="vocab-editor-head"><h3>标签</h3><button type="button" class="text-button" data-vocab-link="tags">管理词库 →</button></div><div id="tag-editor"></div></section><section class="vocab-editor-block"><div class="vocab-editor-head"><h3>知识点</h3><button type="button" class="text-button" data-vocab-link="points">管理词库 →</button></div><div id="point-editor"></div></section></div><div>${data.messages.map(message => `<section class="message ${message.speaker}" data-message-id="${message.message_id}"><div class="speaker">${message.speaker === 'user' ? '你' : 'AI'} · #${message.seq_no}</div><div class="message-content">${escapeHtml(message.content)}</div>${message.annotations.map(note => `<div class="annotation type-${note.annotation_type.toLowerCase()}${note.is_resolved ? ' resolved' : ''}"><strong>${ANNOTATION_LABEL[note.annotation_type] || escapeHtml(note.annotation_type)}</strong> · ${escapeHtml(note.content)}${TODO_TYPES.has(note.annotation_type) ? ` <button class="small-button resolve-annotation" type="button" data-annotation="${note.annotation_id}" data-resolved="${note.is_resolved ? 1 : 0}" data-message="${message.message_id}">${note.is_resolved ? '其实还没懂' : '弄懂了'}</button>` : ''}${annotationPointSummary(note.points)}<details class="annotation-point-edit"><summary>调整关联知识点</summary><form class="annotation-points-form" data-annotation="${note.annotation_id}"><div class="point-choice-list">${pointChoiceList(coursePoints, (note.points || []).map(point => point.point_id))}</div><button class="small-button" type="submit">保存关联</button></form></details></div>`).join('')}<form class="annotation-form" data-message="${message.message_id}"><select aria-label="批注类型"><option value="NOTE">笔记</option><option value="QUESTION">疑问</option><option value="CORRECTION">AI 答错</option><option value="IMPORTANT">重点</option></select><input aria-label="批注内容" placeholder="没懂哪里、AI 哪里说错了，记一笔" required><details class="annotation-point-edit"><summary>关联知识点（可多选）</summary><div class="point-choice-list">${pointChoiceList(coursePoints)}</div></details><button class="small-button" type="submit">保存批注</button></form><div class="review-entry">${message.review_card ? '<span class="pill added-review">已加入复习</span>' : `<button class="small-button add-review" type="button">加入复习</button><form class="review-form hidden" data-message="${message.message_id}"><label>复习问题<textarea name="question" required placeholder="你希望复习什么问题？"></textarea></label><label>参考答案<textarea name="answer" required>${escapeHtml(message.content)}</textarea></label><p class="muted">保存后立即加入待复习队列。</p><button class="button" type="submit">创建复习卡</button></form>`}</div></section>`).join('')}</div>`;
+    const manualHtml = manual ? `<div class="manual-review"><strong>深读标注（导入时附带，只读）</strong><p>${escapeHtml(manual.summary_manual)}</p><div class="meta">意图：${escapeHtml(manual.intent)} · 质量：${escapeHtml(manual.quality)} · 置信度：${escapeHtml(manual.confidence)}</div><p>主题：${topics.length ? topics.map(topic => `<span class="topic-chip">${escapeHtml(topic)}<button type="button" class="text-button adopt-topic" data-topic="${escapeHtml(topic)}" title="填入标签编辑器">加入标签</button></span>`).join('') : '无'}<br>关键点：${jsonList(manual.key_points_json).map(escapeHtml).join('；') || '无'}<br>未解决：${jsonList(manual.unresolved_questions_json).map(escapeHtml).join('；') || '无'}<br>待办：${jsonList(manual.action_items_json).map(escapeHtml).join('；') || '无'}</p></div>` : '';
+    $('#detail').innerHTML = `<div class="panel-head"><div><p class="eyebrow">${escapeHtml(conversation.platform_name)} · ${escapeHtml(conversation.course_name)}</p><h2>${escapeHtml(conversation.title)}</h2><p class="muted">会话 ID：${escapeHtml(conversation.source_conversation_id)}</p></div><span class="pill">${data.messages.length} 条消息</span></div>${manualHtml}<div class="detail-summary"><strong>摘要</strong><p>${escapeHtml(conversation.summary || '暂无摘要')}</p></div><div class="meta detail-meta">知识点：${data.points.map(pointChip).join('') || '待归类'}<button class="text-button suggest-points" type="button" title="会把标题、摘要和前几条消息发送给 AI 模型">AI 建议</button>　标签：${(data.tags || []).map(escapeHtml).join('、') || '暂无'}</div><div class="vocab-editors"><section class="vocab-editor-block"><div class="vocab-editor-head"><h3>标签</h3><button type="button" class="text-button" data-vocab-link="tags">管理词库</button></div><div id="tag-editor"></div></section><section class="vocab-editor-block"><div class="vocab-editor-head"><h3>知识点</h3><button type="button" class="text-button" data-vocab-link="points">管理词库</button></div><div id="point-editor"></div></section></div><div>${data.messages.map(message => `<section class="message ${message.speaker}" data-message-id="${message.message_id}"><div class="speaker">${message.speaker === 'user' ? '你' : 'AI'} · #${message.seq_no}</div><div class="message-content">${escapeHtml(message.content)}</div>${message.annotations.map(note => `<div class="annotation type-${note.annotation_type.toLowerCase()}${note.is_resolved ? ' resolved' : ''}"><strong>${ANNOTATION_LABEL[note.annotation_type] || escapeHtml(note.annotation_type)}</strong> · ${escapeHtml(note.content)}${TODO_TYPES.has(note.annotation_type) ? ` <button class="small-button resolve-annotation" type="button" data-annotation="${note.annotation_id}" data-resolved="${note.is_resolved ? 1 : 0}" data-message="${message.message_id}">${note.is_resolved ? '标为未解决' : '标为已解决'}</button>` : ''}${annotationPointSummary(note.points)}<details class="annotation-point-edit"><summary>编辑关联知识点</summary><form class="annotation-points-form" data-annotation="${note.annotation_id}"><div class="point-choice-list">${pointChoiceList(coursePoints, (note.points || []).map(point => point.point_id))}</div><button class="small-button" type="submit">保存关联</button></form></details></div>`).join('')}<form class="annotation-form" data-message="${message.message_id}"><select aria-label="批注类型"><option value="NOTE">笔记</option><option value="QUESTION">疑问</option><option value="CORRECTION">AI 答错</option><option value="IMPORTANT">重点</option></select><input aria-label="批注内容" placeholder="记录疑问、AI 答错或笔记" required><details class="annotation-point-edit"><summary>关联知识点（可多选）</summary><div class="point-choice-list">${pointChoiceList(coursePoints)}</div></details><button class="small-button" type="submit">保存批注</button></form><div class="review-entry">${message.review_card ? '<span class="pill added-review">已有复习卡</span>' : `<button class="small-button add-review" type="button">创建复习卡</button><form class="review-form hidden" data-message="${message.message_id}"><label>复习问题<textarea name="question" required placeholder="输入要复习的问题"></textarea></label><label>参考答案<textarea name="answer" required>${escapeHtml(message.content)}</textarea></label><button class="button" type="submit">保存复习卡</button></form>`}</div></section>`).join('')}</div>`;
     $$('#detail .message-content').forEach(element => { StudyRender.render(element, element.textContent, state.searchQuery); });
     window.vocabulary?.mountTagEditor($('#tag-editor'), id, data.tag_items || [], () => openConversation(id));
     window.vocabulary?.mountPointEditor($('#point-editor'), id, conversation.course_id, data.points || [], () => openConversation(id));
@@ -437,9 +437,9 @@ async function openConversation(id, focusMessageId = null, {record = true, path 
     }));
     $$('#detail .adopt-topic').forEach(button => button.onclick = () => {
       window.vocabulary?.focusTag(button.dataset.topic);
-      toast(`已把主题「${button.dataset.topic}」带入标签编辑器；可先选已有标签，再决定是否新建`);
+      toast(`已将“${button.dataset.topic}”填入标签编辑器`);
     });
-    $('#detail .detail-summary').insertAdjacentHTML('afterend', `<details class="curation-editor"><summary>编辑整理信息</summary><form id="curation-form"><label>课程<select name="course_id">${state.courses.map(course => `<option value="${course.course_id}" ${course.course_id === conversation.course_id ? 'selected' : ''}>${escapeHtml(course.course_name)}</option>`).join('')}</select></label><label>摘要<textarea name="summary" required>${escapeHtml(conversation.summary || '')}</textarea></label><label>标签<input name="tags" list="tag-vocabulary" value="${escapeHtml((data.tags || []).join('、'))}" placeholder="用逗号或顿号分隔；留空可清除标签"><span id="curation-tag-hint" class="field-hint">输入时显示已有标签；完全同名会复用，相近名称会提示。</span></label><label class="inline-check"><input type="checkbox" name="tags_allow_similar"> 允许创建与已有标签相近的新标签</label><button class="button" type="submit">保存整理</button></form></details><p class="curation-provenance muted">${data.curation ? `人工整理：${escapeHtml(data.curation.actor_name)} · ${escapeHtml(data.curation.created_at)} UTC` : '整理信息来源：导入规则或历史快照；可人工修订。'}</p>`);
+    $('#detail .detail-summary').insertAdjacentHTML('afterend', `<details class="curation-editor"><summary>编辑会话信息</summary><form id="curation-form"><label>课程<select name="course_id">${state.courses.map(course => `<option value="${course.course_id}" ${course.course_id === conversation.course_id ? 'selected' : ''}>${escapeHtml(course.course_name)}</option>`).join('')}</select></label><label>摘要<textarea name="summary" required>${escapeHtml(conversation.summary || '')}</textarea></label><label>标签<input name="tags" list="tag-vocabulary" value="${escapeHtml((data.tags || []).join('、'))}" placeholder="多个标签用逗号或顿号分隔"><span id="curation-tag-hint" class="field-hint">输入时会列出已有标签，名称相近时会提醒</span></label><label class="inline-check"><input type="checkbox" name="tags_allow_similar"> 允许创建与已有标签相近的新标签</label><button class="button" type="submit">保存</button></form></details><p class="curation-provenance muted">${data.curation ? `最后编辑：${escapeHtml(data.curation.actor_name)} · ${escapeHtml(data.curation.created_at)} UTC` : '未手动编辑'}</p>`);
     window.vocabulary?.wireCurationInput($('#curation-form'));
     $('#curation-form').onsubmit = run(async event => {
       event.preventDefault();
@@ -453,11 +453,11 @@ async function openConversation(id, focusMessageId = null, {record = true, path 
         window.vocabulary?.refreshTagVocabulary();
         await loadConversations();
         if (state.selected === String(id)) await openConversation(id);
-        await loadSummary(); toast('整理信息已保存；原始问答保持不变');
+        await loadSummary(); toast('已保存');
       } catch (error) {
         if (error.status === 409) {
           form.elements.tags_allow_similar.checked = false;
-          $('#curation-tag-hint').textContent = `${error.message} 如确需保留新名称，请勾选“允许创建与已有标签相近的新标签”后重试。`;
+          $('#curation-tag-hint').textContent = `${error.message} 要使用新名称，请勾选“允许创建与已有标签相近的新标签”后重新保存。`;
         }
         throw error;
       } finally { button.disabled = false; }
@@ -475,17 +475,17 @@ async function openConversation(id, focusMessageId = null, {record = true, path 
       } finally { button.disabled = false; }
     }));
     $('#detail .suggest-points').onclick = run(async event => {
-      const button = event.currentTarget; button.disabled = true; button.textContent = '思考中…';
+      const button = event.currentTarget; button.disabled = true; button.textContent = '分析中…';
       try {
         const result = await post(`/api/conversations/${id}/suggest-points`);
         if (result.course_suggestion) {
           const target = result.course_suggestion;
-          if (confirm(`AI 觉得这段对话属于《${target.course_name}》，而不是《${conversation.course_name}》。\n理由：${result.points.map(p => p.evidence).filter(Boolean)[0] || '无'}\n\n要改过去吗？改完再点一次「AI 建议」就会建议这门课的知识点。`)) {
+          if (confirm(`AI 建议把这个会话归入《${target.course_name}》，目前属于《${conversation.course_name}》。\n理由：${result.points.map(p => p.evidence).filter(Boolean)[0] || '无'}\n\n要更改课程吗？更改后再点击“AI 建议”，会按新课程建议知识点。`)) {
             await api(`/api/conversations/${id}`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({course_id: target.course_id})});
             await loadConversations();
           }
         } else {
-          toast(result.added ? `提出 ${result.added} 个知识点，等你确认（${result.source === 'llm' ? '大模型' : '关键词规则'}）` : '没有新的建议');
+          toast(result.added ? `已生成 ${result.added} 条知识点建议，请确认` : '没有新的建议');
         }
         if (state.selected === String(id)) await openConversation(id);
       } finally { button.disabled = false; button.textContent = 'AI 建议'; }
@@ -497,7 +497,7 @@ async function openConversation(id, focusMessageId = null, {record = true, path 
       try {
         await api(`/api/annotations/${form.dataset.annotation}`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({point_ids})});
         if (state.selected === String(id)) await openConversation(id);
-        toast(point_ids.length ? `已关联 ${point_ids.length} 个知识点` : '已清除该批注的知识点关联');
+        toast(point_ids.length ? `已关联 ${point_ids.length} 个知识点` : '已取消关联知识点');
       } finally { button.disabled = false; }
     }));
     $$('.note-point-link').forEach(button => button.onclick = run(async () => {
@@ -514,7 +514,7 @@ async function openConversation(id, focusMessageId = null, {record = true, path 
       button.disabled = true;
       await api(`/api/conversations/${id}/points/${button.dataset.point}`, {method: 'DELETE'});
       if (state.selected === String(id)) await openConversation(id);
-      toast('已从本会话移除该知识点；词库中的知识点仍保留');
+      toast('已移除知识点');
     }));
     $$('.point-notes-link').forEach(button => button.onclick = run(async () => {
       await switchView('vocab');
@@ -524,7 +524,7 @@ async function openConversation(id, focusMessageId = null, {record = true, path 
       button.disabled = true;
       await api(`/api/annotations/${button.dataset.annotation}`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({is_resolved: button.dataset.resolved !== '1'})});
       if (state.selected === String(id)) await openConversation(id, button.dataset.message);
-      await loadSummary(); toast(button.dataset.resolved === '1' ? '批注已重新打开' : '批注已标记解决');
+      await loadSummary(); toast(button.dataset.resolved === '1' ? '已标为未解决' : '已标为已解决');
     }));
     $$('.add-review').forEach(button => button.onclick = () => {
       const form = button.parentElement.querySelector('.review-form');
@@ -539,7 +539,7 @@ async function openConversation(id, focusMessageId = null, {record = true, path 
       try {
         await post('/api/reviews', {message_id: Number(form.dataset.message), question, answer});
         if (state.selected === String(id)) await openConversation(id, form.dataset.message);
-        await loadSummary(); toast('已加入复习，可立即进入复习队列');
+        await loadSummary(); toast('已创建复习卡');
       } finally { button.disabled = false; }
     }));
     window.knowledge?.mountMessageTools($('#detail'));
@@ -556,7 +556,7 @@ async function openConversation(id, focusMessageId = null, {record = true, path 
       const pageNo=Math.floor(segment.start/segment.limit)+1;
       for(const place of ['top','bottom']) {
         const pager=document.createElement('form');
-        pager.className='reader-pages'; pager.setAttribute('aria-label',place==='top' ? '正文顶部分段导航' : '正文底部分段导航');
+        pager.className='reader-pages'; pager.setAttribute('aria-label',place==='top' ? '顶部分段导航' : '底部分段导航');
         pager.innerHTML=`<span>第 ${segment.start+1}–${segment.start+data.messages.length} 条</span>
           <button type="button" class="small-button" data-prev>上一段</button><button type="button" class="small-button" data-next>下一段</button>
           <label>跳到第 <input type="number" name="page" min="1" max="${pageCount}" value="${pageNo}" required> / ${pageCount} 段</label>
@@ -573,27 +573,27 @@ async function openConversation(id, focusMessageId = null, {record = true, path 
     const returnView = history.state?.returnView;
     if (returnView && VIEWS[returnView]) {
       const back = document.createElement('button');
-      back.type='button'; back.className='text-button source-return'; back.textContent='← 返回'+VIEWS[returnView];
+      back.type='button'; back.className='text-button source-return'; back.textContent='返回'+VIEWS[returnView];
       back.onclick=() => history.go(-(history.state?.sourceSteps || 1)); $('#detail').prepend(back);
     }
     for (const message of $$('#detail .message')) {
       const link = document.createElement('button');
-      link.type = 'button'; link.className = 'text-button message-permalink'; link.textContent = '复制定位链接';
-      link.setAttribute('aria-label', '复制第 ' + message.querySelector('.speaker').textContent.split('#').pop() + ' 条消息的定位链接');
+      link.type = 'button'; link.className = 'text-button message-permalink'; link.textContent = '复制链接';
+      link.setAttribute('aria-label', '复制第 ' + message.querySelector('.speaker').textContent.split('#').pop() + ' 条消息的链接');
       link.onclick = run(async () => {
         await StudyRender.copyText(window.studyNavigation.messageURL(id, message.dataset.messageId,segment?.path_message_id));
-        toast('已复制这条消息在本机个人库的链接');
+        toast('已复制链接');
       });
       message.querySelector('.speaker').append(link);
     }
     if (window.studyShare) {
       const askButton = document.createElement('button');
-      askButton.type = 'button'; askButton.className = 'small-button'; askButton.textContent = '用这段会话提问';
+      askButton.type = 'button'; askButton.className = 'small-button'; askButton.textContent = '用这个会话提问';
       askButton.onclick = run(() => window.studyShare.askConversation(Number(id)));
       $('#detail .detail-meta').append(askButton);
       for (const message of $$('#detail .message')) {
         const share = document.createElement('button');
-        share.type = 'button'; share.className = 'text-button'; share.textContent = '选片段分享';
+        share.type = 'button'; share.className = 'text-button'; share.textContent = '分享片段';
         share.onclick = run(() => window.studyShare.shareMessage(Number(message.dataset.messageId)));
         message.append(share);
       }
@@ -613,7 +613,7 @@ async function openConversation(id, focusMessageId = null, {record = true, path 
     window.usability?.trackConversation(data, Number(targetMessage) || null);
     window.usability?.savePreferences();
   } catch (error) {
-    if (sequence === state.detailSeq) { $('#detail').innerHTML = '<div class="empty-state">会话加载失败，请重新选择。</div>'; showError(error); }
+    if (sequence === state.detailSeq) { $('#detail').innerHTML = '<div class="empty-state">无法加载会话，请刷新页面重试</div>'; showError(error); }
   }
 }
 let dueOffset=0;
@@ -622,7 +622,7 @@ $('#due-prev').onclick=run(() => { dueOffset=Math.max(0,dueOffset-Number($('#due
 $('#due-next').onclick=run(() => { dueOffset+=Number($('#due-limit').value); return loadReviews(); });
 async function loadReviews() {
   const sequence = ++state.reviewSeq;
-  $('#review-list').textContent = '正在加载复习队列…';
+  $('#review-list').textContent = '加载中…';
   try {
     const course=$('#due-course');
     if (course.options.length===1 && state.courses) {
@@ -637,12 +637,12 @@ async function loadReviews() {
     $('#due-pager').classList.toggle('hidden',queue.total<=queue.limit);
     $('#due-page').textContent=`第 ${Math.floor(queue.offset/queue.limit)+1} / ${Math.max(1,Math.ceil(queue.total/queue.limit))} 页`;
     $('#due-prev').disabled=queue.offset===0; $('#due-next').disabled=queue.offset+queue.limit>=queue.total;
-    $('#review-list').innerHTML = data.length ? data.map(item => `<article class="review-card"><h3>${escapeHtml(item.question)}</h3><button class="small-button reveal-answer" type="button">显示答案（空格）</button><div class="review-answer hidden"></div><div class="meta">${escapeHtml(item.course_name)} · ${escapeHtml(item.title)} · 连续答对 ${item.review_count} 次</div><div class="review-actions hidden"><button class="small-button" data-review="${item.review_card_id}" data-grade="correct">答对，延后（2）</button><button class="small-button" data-review="${item.review_card_id}" data-grade="wrong">答错，明天再来（1）</button></div></article>`).join('') : '<div class="empty-state">今天没卡要复习。</div>';
+    $('#review-list').innerHTML = data.length ? data.map(item => `<article class="review-card"><h3>${escapeHtml(item.question)}</h3><button class="small-button reveal-answer" type="button">显示答案（空格）</button><div class="review-answer hidden"></div><div class="meta">${escapeHtml(item.course_name)} · ${escapeHtml(item.title)} · 连续答对 ${item.review_count} 次</div><div class="review-actions hidden"><button class="small-button" data-review="${item.review_card_id}" data-grade="correct">答对，延后复习（2）</button><button class="small-button" data-review="${item.review_card_id}" data-grade="wrong">答错，明天复习（1）</button></div></article>`).join('') : '<div class="empty-state">没有到期的复习卡</div>';
     $$('.review-card').forEach((card, index) => {
       const item=data[index]; card.tabIndex=-1;
       card.dataset.queueId=item.review_card_id;
       const source=document.createElement('button'); source.type='button'; source.className='text-button review-source';
-      source.textContent='查看原消息'; source.onclick=run(() => openLibraryMessage(item.conversation_id,item.message_id));
+      source.textContent='查看原文'; source.onclick=run(() => openLibraryMessage(item.conversation_id,item.message_id));
       card.querySelector('.meta').append(' · ',source);
       card.querySelector('.reveal-answer').onclick = () => {
         const answer = card.querySelector('.review-answer'); answer.classList.remove('hidden');
@@ -659,7 +659,7 @@ async function loadReviews() {
         const attempt=new URLSearchParams({grade:button.dataset.grade,expected_log_id:card.last_log_id,expected_due:card.due_at});
         await post(`/api/reviews/${card.review_card_id}/complete?`+attempt);
         state.historyOffset = 0;
-        await Promise.all([loadReviews(), loadSummary(), loadReviewHistory()]); toast('复习状态已更新');
+        await Promise.all([loadReviews(), loadSummary(), loadReviewHistory()]); toast('已记录复习结果');
         window.reviewGrades?.showLast(card.review_card_id);
         await window.usability?.loadCards();
       } catch (error) {
@@ -667,7 +667,7 @@ async function loadReviews() {
         button.parentElement.querySelectorAll('button').forEach(item => item.disabled = false); throw error;
       }
     }));
-  } catch (error) { if (sequence === state.reviewSeq) { $('#review-list').textContent = '复习队列加载失败，请重新进入此页面重试。'; showError(error); } }
+  } catch (error) { if (sequence === state.reviewSeq) { $('#review-list').textContent = '无法加载复习队列，请刷新页面重试'; showError(error); } }
 }
 window.reviewPage={
   captureViewState() {
@@ -693,11 +693,11 @@ async function loadReviewHistory() {
     const data = await api(`/api/reviews/history?limit=20&offset=${state.historyOffset}`);
     if (sequence !== state.historySeq) return;
     $('#history-info').textContent = `第 ${data.total ? Math.floor(data.offset / 20) + 1 : 0} / ${Math.ceil(data.total / 20)} 页 · 共 ${data.total} 次`;
-    $('#review-history').innerHTML = data.items.length ? `<div class="table-scroll"><table><thead><tr><th>复习问题</th><th>结果</th><th>间隔变化</th><th>连续答对</th><th>复习时间（UTC）</th></tr></thead><tbody>${data.items.map(item => `<tr><td>${escapeHtml(item.question)}</td><td>${item.grade === 'correct' ? '答对' : '答错'}</td><td>${item.interval_before} → ${item.interval_after} 天</td><td>${item.streak_before} → ${item.streak_after}</td><td>${escapeHtml(item.reviewed_at)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty-state">还没有逐次复习记录；此前未记录的历史不会补造。</div>';
+    $('#review-history').innerHTML = data.items.length ? `<div class="table-scroll"><table><thead><tr><th>复习问题</th><th>结果</th><th>间隔变化</th><th>连续答对</th><th>复习时间（UTC）</th></tr></thead><tbody>${data.items.map(item => `<tr><td>${escapeHtml(item.question)}</td><td>${item.grade === 'correct' ? '答对' : '答错'}</td><td>${item.interval_before} → ${item.interval_after} 天</td><td>${item.streak_before} → ${item.streak_after}</td><td>${escapeHtml(item.reviewed_at)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty-state">还没有复习记录</div>';
     window.reviewGrades?.bind(data.items);
     $('#history-previous').disabled = data.offset === 0;
     $('#history-next').disabled = data.offset + data.limit >= data.total;
-  } catch (error) { if (sequence === state.historySeq) { $('#review-history').textContent = '复习历史加载失败，请重新进入此页面重试。'; showError(error); } }
+  } catch (error) { if (sequence === state.historySeq) { $('#review-history').textContent = '无法加载复习记录，请刷新页面重试'; showError(error); } }
 }
 async function loadStats() {
   const sequence = ++state.statsSeq;
@@ -709,7 +709,7 @@ async function loadStats() {
   $('#point-stats').innerHTML = render(data.points.map(p => ({...p, label: p.course_name ? p.course_name + ' · ' + p.point_name : p.point_name})), 'label');
   const weeks = (await api('/api/mistakes/weekly?weeks=12')).filter((w, i, all) => w.noted || w.settled || w.reviews || all.slice(0, i).some(x => x.noted || x.settled || x.reviews));
   if (sequence !== state.statsSeq) return;
-  $('#weekly-stats').innerHTML = weeks.length ? `<div class="table-scroll"><table class="weekly"><thead><tr><th>周（周一起）</th><th>新记下的错</th><th>弄懂的</th><th>复习次数</th><th>复习答对率</th></tr></thead><tbody>${weeks.map(w => `<tr><td>${escapeHtml(w.week_start.slice(5).replace('-', ' 月 '))} 日</td><td>${w.noted}</td><td>${w.settled}</td><td>${w.reviews}</td><td>${w.reviews ? Math.round(w.correct / w.reviews * 100) + '%' : '—'}</td></tr>`).join('')}</tbody></table></div><p class="muted">“错”指疑问和 AI 答错两类批注；弄懂按批注标记解决的那一周计。</p>` : '<div class="empty-state">还没有记过错，也没复习过。</div>';
+  $('#weekly-stats').innerHTML = weeks.length ? `<div class="table-scroll"><table class="weekly"><thead><tr><th>周（周一起）</th><th>新增错题</th><th>已掌握</th><th>复习次数</th><th>复习答对率</th></tr></thead><tbody>${weeks.map(w => `<tr><td>${escapeHtml(w.week_start.slice(5).replace('-', ' 月 '))} 日</td><td>${w.noted}</td><td>${w.settled}</td><td>${w.reviews}</td><td>${w.reviews ? Math.round(w.correct / w.reviews * 100) + '%' : '—'}</td></tr>`).join('')}</tbody></table></div><p class="muted">错题包括疑问和 AI 答错两类批注，已掌握按标记日期所在的周统计</p>` : '<div class="empty-state">还没有错题和复习记录</div>';
   $('#review-stats').textContent = `累计复习 ${data.reviews.total} 次 · 答对 ${data.reviews.correct} 次 · 答错 ${data.reviews.wrong} 次`;
 }
 async function showResultsPage(offset) {
@@ -747,9 +747,9 @@ $('#scan').onclick = run(async () => {
   const button = $('#scan'); button.disabled = true; button.textContent = '扫描中…';
   try {
     const data = await post('/api/import/scan');
-    toast(`扫描完成：新增 ${data.imported}，跳过 ${data.skipped}，失败 ${data.failed}`);
+    toast(`扫描完成 · 新增 ${data.imported} · 跳过 ${data.skipped} · 失败 ${data.failed}`);
     await loadSummary(); if (state.view === 'library') await resetSearch();
-  } finally { button.disabled = false; button.textContent = '扫描本机'; }
+  } finally { button.disabled = false; button.textContent = '扫描本机会话'; }
 });
 function isTyping(element) {
   return element && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.tagName === 'SELECT' || element.isContentEditable);

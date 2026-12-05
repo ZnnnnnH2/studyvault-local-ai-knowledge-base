@@ -45,7 +45,7 @@ async def check(page, url, capture):
     query, search = page.locator("#query"), page.locator("#search-button")
     preview = page.locator("#vocabulary-association-status")
     entry = preview.locator("[data-open-associations]")
-    dialog = page.get_by_role("dialog", name="词库关联会话")
+    dialog = page.get_by_role("dialog", name="关联会话", exact=True)
     results = page.locator("#conversation-list .conversation-item")
     await query.fill("云岫札记")
     await search.click()
@@ -76,7 +76,7 @@ async def check(page, url, capture):
     await page.wait_for_function("!history.state?.viewContext?.association")
 
     await page.locator("#saved-searches-open").click()
-    manager = page.get_by_role("dialog", name="保存的检索")
+    manager = page.get_by_role("dialog", name="保存的搜索")
     await manager.locator("[data-open]").filter(has_text="旧词收藏").click()
     await expect(manager).to_have_count(0)
     await expect(page.locator("#favorites-only")).to_be_checked()
@@ -98,7 +98,7 @@ async def check(page, url, capture):
     await page.locator("#source-filter").select_option(label="Gemini CLI")
     await expect(entry).to_contain_text("0")
     await entry.click()
-    await expect(dialog.locator("[data-count]")).to_contain_text("当前筛选内没有关联会话")
+    await expect(dialog.locator("[data-count]")).to_contain_text("没有符合筛选条件的关联会话")
     await dialog.press("Escape")
 
     # Release the previous query only after the later search has finished.

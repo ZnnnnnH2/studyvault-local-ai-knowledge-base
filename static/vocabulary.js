@@ -37,9 +37,9 @@
     $('#vocab-course').classList.toggle('hidden', !points);
     $('#vocab-title').textContent = points ? '知识点词库' : '标签词库';
     $('#vocab-description').textContent = points
-      ? '知识点按课程管理；输入时先看已有词汇，相近名称会提示。合并只允许在同一课程内进行。'
-      : '输入时先看已有词汇；相近名称会提示，避免“外键”“外键约束”各自成词。';
-    $('#vocab-create-name').placeholder = points ? '输入新知识点…' : '输入新标签…';
+      ? '知识点按课程区分，只能合并同一课程的知识点'
+      : '新建时会提示名称相近的词条，比如“外键”和“外键约束”';
+    $('#vocab-create-name').placeholder = points ? '新知识点名称' : '新标签名称';
     $('#vocab-create-form button').textContent = points ? '新建知识点' : '新建标签';
   }
 
@@ -67,7 +67,7 @@
         </div>
         <div class="vocab-row-edit hidden"></div>
       </article>`;
-    }).join('') : `<div class="empty-state">${vState.query ? '没有匹配的已有词汇；可以直接在上方新建。' : '词库还是空的；导入或新建后会显示在这里。'}</div>`;
+    }).join('') : `<div class="empty-state">${vState.query ? `没有匹配的${kindName(kind)}` : `还没有${kindName(kind)}`}</div>`;
     $$('#vocab-list .vocab-row').forEach(wireRow);
   }
 
@@ -85,7 +85,7 @@
       edit.classList.remove('hidden');
       edit.innerHTML = `<form class="vocab-rename-form">
         <label>新名称<input name="name" maxlength="50" required value="${escapeHtml(termName(kind, item))}"></label>
-        <label class="inline-check"><input type="checkbox" name="allow_similar"> 允许与已有词汇相近（不建议）</label>
+        <label class="inline-check"><input type="checkbox" name="allow_similar"> 允许与已有词条名称相近</label>
         <div class="vocab-edit-actions"><button class="small-button" type="submit">保存</button><button class="small-button" type="button" data-cancel>取消</button></div>
         <p class="vocab-edit-error" role="alert"></p>
       </form>`;
@@ -107,7 +107,7 @@
           }
           throw error;
         }
-        toast(`${kindName(kind)}已重命名；旧名保留为别名`);
+        toast(`已重命名${kindName(kind)}`);
         await refreshAll();
       });
       form.elements.name.focus();
@@ -121,9 +121,9 @@
 
   function mountMerge(details,kind,item) {
     const itemId=termId(kind,item), body=details.querySelector('[data-merge-body]');
-    body.innerHTML=`<label class="vocab-target-search">查找合并目标<input type="search" maxlength="50" placeholder="输入名称或别名"></label>
+    body.innerHTML=`<label class="vocab-target-search">搜索合并目标<input type="search" maxlength="50" placeholder="输入名称或别名"></label>
       <form class="vocab-merge-form"><label>合并到<select name="target" required disabled></select></label>
-      <button class="small-button" type="submit" disabled>确认合并</button><p class="field-hint">本词条的会话关联会转到目标，旧名保留为别名。</p></form>
+      <button class="small-button" type="submit" disabled>合并</button><p class="field-hint">合并后，会话归入目标词条，旧名称保留为别名</p></form>
       <p role="status" class="field-hint"></p><div class="pagination" data-target-pages></div><p role="alert"></p>`;
     const mergeForm=body.querySelector('form'),select=mergeForm.elements.target,submit=mergeForm.querySelector('button');
     const field=body.querySelector('input'),pages=body.querySelector('[data-target-pages]'),alert=body.querySelector('[role=alert]');
@@ -142,13 +142,13 @@
           select.add(new Option(text,termId(kind,target)));
         }
         select.disabled=!rows.length;
-        body.querySelector('[role=status]').textContent=data.total ? `${offset+1}–${offset+rows.length} / ${data.total} 个可合并词条` : '没有匹配的可合并词条。';
+        body.querySelector('[role=status]').textContent=data.total ? `${offset+1}–${offset+rows.length} / ${data.total} 个可合并词条` : '没有可合并的词条';
         pages.innerHTML=data.total>limit ? `<button class="small-button" data-step="-1" ${offset?'':'disabled'}>上一页</button>
           <button class="small-button" data-step="1" ${offset+limit<data.total?'':'disabled'}>下一页</button>` : '';
         for (const b of pages.querySelectorAll('button')) b.onclick=()=>{offset+=Number(b.dataset.step)*limit;choices();};
       } catch (error) {
         if (token!==sequence || !body.isConnected) return;
-        alert.textContent=error.message;pages.innerHTML='<button type="button" class="small-button">重新读取目标</button>';
+        alert.textContent=error.message;pages.innerHTML='<button type="button" class="small-button">重试</button>';
         pages.querySelector('button').onclick=()=>choices();
       }
     }
@@ -166,7 +166,7 @@
       try {
         await post(url, payload);
         if (kind === 'point') window.dependencyReview?.changed();
-        toast(`已把「${termName(kind, item)}」合并到「${termName(kind, targetItem)}」；旧名保留为别名`);
+        toast(`已将「${termName(kind, item)}」合并到「${termName(kind, targetItem)}」`);
         await refreshAll();
       } finally {
         button.disabled = false;
@@ -224,7 +224,7 @@
     }
   }
 
-  const NOTE_LABELS = {NOTE: '笔记', QUESTION: '疑问', CORRECTION: '纠错', IMPORTANT: '重点'};
+  const NOTE_LABELS = {NOTE: '笔记', QUESTION: '疑问', CORRECTION: 'AI 答错', IMPORTANT: '重点'};
 
   function utcText(value) {
     if (!value) return '';
@@ -263,25 +263,25 @@
     syncKindUi();
     $('#point-notes-title').textContent = data.point.point_name;
     $('#point-notes-eyebrow').textContent = `${data.point.course_name} · ${data.total} 条笔记`;
-    $('#point-notes-summary').textContent = '批注按所选知识点归类，未选择时继承会话主知识点（已确认优先）。独立笔记直接保存在本知识点下。';
+    $('#point-notes-summary').textContent = '';
     const list = $('#point-note-list');
     list.innerHTML = data.items.length ? data.items.map(item => {
       if (item.source === 'message') {
         return `<article class="point-note-item">
           <div class="point-note-meta"><span class="pill">${item.annotation_type === 'NOTE' ? '消息笔记' : `消息笔记 · ${escapeHtml(NOTE_LABELS[item.annotation_type] || item.annotation_type)}`}</span><small>${escapeHtml(item.title)} · 消息 #${item.seq_no} · ${escapeHtml(utcText(item.created_at))} UTC</small></div>
           <p class="point-note-content">${escapeHtml(item.content)}</p>
-          ${item.message_excerpt ? `<p class="point-note-excerpt muted">原消息：${escapeHtml(item.message_excerpt)}</p>` : ''}
-          <button class="small-button point-note-jump" type="button" data-note="${item.id}" data-cid="${item.conversation_id}" data-mid="${item.message_id}">查看原消息</button>
+          ${item.message_excerpt ? `<p class="point-note-excerpt muted">原文：${escapeHtml(item.message_excerpt)}</p>` : ''}
+          <button class="small-button point-note-jump" type="button" data-note="${item.id}" data-cid="${item.conversation_id}" data-mid="${item.message_id}">查看原文</button>
         </article>`;
       }
       const modified = item.updated_at && new Date(item.updated_at).getTime() - new Date(item.created_at).getTime() > 1000;
       return `<article class="point-note-item" data-note-id="${item.id}">
         <div class="point-note-meta"><span class="pill">独立笔记</span><small>${escapeHtml(utcText(item.created_at))} UTC${modified ? ` · 修改于 ${escapeHtml(utcText(item.updated_at))} UTC` : ''}</small></div>
         <p class="point-note-content">${escapeHtml(item.content)}</p>
-        <details class="point-note-edit"><summary>编辑</summary><form class="point-note-edit-form" data-id="${item.id}"><textarea required maxlength="4000">${escapeHtml(item.content)}</textarea><button class="small-button" type="submit">保存修改</button></form></details>
+        <details class="point-note-edit"><summary>编辑</summary><form class="point-note-edit-form" data-id="${item.id}"><textarea required maxlength="4000">${escapeHtml(item.content)}</textarea><button class="small-button" type="submit">保存</button></form></details>
         <button class="small-button point-note-delete" type="button" data-id="${item.id}">删除</button>
       </article>`;
-    }).join('') : '<p class="empty-state">这个知识点还没有笔记。可以直接写一条独立笔记，或在消息下保存批注时关联它。</p>';
+    }).join('') : '<p class="empty-state">这个知识点还没有笔记</p>';
     $('#point-notes-info').textContent = `第 ${data.total ? Math.floor(data.offset / data.limit) + 1 : 0} / ${Math.max(1, Math.ceil(data.total / data.limit))} 页 · 共 ${data.total} 条`;
     $('#point-notes-previous').disabled = data.offset === 0;
     $('#point-notes-next').disabled = data.offset + data.limit >= data.total;
@@ -291,7 +291,7 @@
     list.querySelectorAll('.point-note-delete').forEach(button => button.onclick = run(async () => {
       button.disabled = true;
       await api(`/api/point-notes/${button.dataset.id}`, {method: 'DELETE'});
-      toast('独立笔记已删除');
+      toast('已删除笔记');
       await loadPointNotes();
       await loadList();
     }));
@@ -300,7 +300,7 @@
       const button = form.querySelector('button'); button.disabled = true;
       try {
         await api(`/api/point-notes/${form.dataset.id}`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({content: form.querySelector('textarea').value.trim()})});
-        toast('独立笔记已保存');
+        toast('已保存笔记');
         await loadPointNotes();
       } finally {
         button.disabled = false;
@@ -355,19 +355,18 @@
     const kind = vState.kind === 'tags' ? 'tag' : 'point';
     const suggestions = detail?.suggestions || [];
     box.classList.remove('hidden');
-    box.innerHTML = `<p>${escapeHtml(detail?.message || '已有相近词汇，请先选择已有项或确认新建。')}</p>
+    box.innerHTML = `<p>${escapeHtml(detail?.message || '已有名称相近的词条')}</p>
       <div class="vocab-conflict-actions">
         ${suggestions.map(item => `<button type="button" class="small-button vocab-use-existing" data-name="${escapeHtml(termName(kind, item))}">查看已有「${escapeHtml(termName(kind, item))}」</button>`).join('')}
         <button type="button" class="small-button vocab-create-anyway" data-name="${escapeHtml(name)}">仍然新建「${escapeHtml(name)}」</button>
-      </div>
-      <p class="field-hint">“仍然新建”会保留一个与已有词汇相近的新词条；也可以去列表中重命名或合并已有词条。</p>`;
+      </div>`;
     $$('#vocab-create-conflict .vocab-use-existing').forEach(button => button.onclick = run(async () => {
       $('#vocab-query').value = button.dataset.name;
       vState.query = button.dataset.name;
       box.classList.add('hidden');
       $('#vocab-create-name').value = '';
       await loadList();
-      toast('已在列表中定位已有词汇');
+      toast('已定位到已有词条');
     }));
     $('#vocab-create-conflict .vocab-create-anyway').onclick = run(async () => {
       const created = await createTerm(buttonName, true);
@@ -375,7 +374,7 @@
       $('#vocab-create-name').value = '';
       toast(created.created
         ? `已新建${kindName(kind)}「${created.tag_name || created.point_name}」`
-        : `已有同名${kindName(kind)}「${created.tag_name || created.point_name}」，已直接复用`);
+        : `${kindName(kind)}「${created.tag_name || created.point_name}」已存在`);
       await refreshAll();
     });
   }
@@ -385,7 +384,7 @@
     event.preventDefault();
     const input = $('#vocab-create-name');
     const name = input.value.trim();
-    if (!name) throw new Error('词汇名称不能为空');
+    if (!name) throw new Error('请输入名称');
     const box = $('#vocab-create-conflict');
     box.classList.add('hidden');
     try {
@@ -393,7 +392,7 @@
       input.value = '';
       toast(created.created
         ? `已新建${kindName(vState.kind === 'tags' ? 'tag' : 'point')}「${created.tag_name || created.point_name}」`
-        : `已有同名${kindName(vState.kind === 'tags' ? 'tag' : 'point')}「${created.tag_name || created.point_name}」，已直接复用`);
+        : `${kindName(vState.kind === 'tags' ? 'tag' : 'point')}「${created.tag_name || created.point_name}」已存在`);
       await refreshAll();
     } catch (error) {
       if (error.status !== 409 || !error.detail) throw error;
@@ -458,7 +457,7 @@
       const suggestions = detail?.suggestions || [];
       hideMenu();
       conflict.classList.remove('hidden');
-      conflict.innerHTML = `<p>${escapeHtml(detail?.message || '已有相近词汇，请先选择已有项或确认新建。')}</p>
+      conflict.innerHTML = `<p>${escapeHtml(detail?.message || '已有名称相近的词条')}</p>
         <div class="vocab-conflict-actions">
           ${suggestions.map(item => `<button type="button" class="small-button vocab-use-existing" data-id="${pickerTerm(kind, item).id}">使用已有「${escapeHtml(pickerTerm(kind, item).name)}」</button>`).join('')}
           <button type="button" class="small-button vocab-create-anyway" data-name="${escapeHtml(name)}">仍然新建「${escapeHtml(name)}」</button>
@@ -503,7 +502,7 @@
         hideMenu();
         conflict.classList.add('hidden');
         input.value = '';
-        toast(result.created ? `已新建${kindName(kind)}「${result.tag_name || result.point_name}」` : `已使用已有${kindName(kind)}「${result.tag_name || result.point_name}」`);
+        toast(result.created ? `已新建${kindName(kind)}「${result.tag_name || result.point_name}」` : `已添加${kindName(kind)}「${result.tag_name || result.point_name}」`);
         onDone?.();
       } catch (error) {
         if (error.status === 409 && error.detail) {
@@ -527,14 +526,14 @@
         </button>`;
       }).join('');
       const hint = exact
-        ? `<p class="field-hint">已有同名${kindName(kind)}，将直接复用，不会重复创建。</p>`
-        : (similar.length ? `<p class="field-hint field-warn">已有相近${kindName(kind)}，建议先选上方已有项；确需新建请点下方并再确认。</p>` : '');
+        ? `<p class="field-hint">已有同名${kindName(kind)}</p>`
+        : (similar.length ? `<p class="field-hint field-warn">已有名称相近的${kindName(kind)}</p>` : '');
       const action = query
         ? (exact
           ? `<button type="button" class="vocab-option vocab-default" data-action="link" data-id="${pickerTerm(kind, exact).id}"><span>使用已有「${escapeHtml(pickerTerm(kind, exact).name)}」</span></button>`
           : `<button type="button" class="vocab-option vocab-default" data-action="create" data-name="${escapeHtml(query)}"><span>新建${kindName(kind)}「${escapeHtml(query)}」</span></button>`)
         : '';
-      menu.innerHTML = `${rows}${rows ? '' : `<p class="vocab-empty">没有匹配的已有${kindName(kind)}。</p>`}${hint}${action}` || `<p class="vocab-empty">还没有已有${kindName(kind)}，输入名称即可新建。</p>`;
+      menu.innerHTML = `${rows}${rows ? '' : `<p class="vocab-empty">没有匹配的${kindName(kind)}</p>`}${hint}${action}` || `<p class="vocab-empty">还没有${kindName(kind)}，输入名称新建</p>`;
       menu.classList.remove('hidden');
       active = -1;
       menu.querySelectorAll('[data-action]').forEach(button => button.onclick = run(async () => {
@@ -545,13 +544,13 @@
 
     async function search(query, current) {
       menu.classList.remove('hidden');
-      menu.innerHTML = '<p class="vocab-empty">正在查找已有词汇…</p>';
+      menu.innerHTML = '<p class="vocab-empty">搜索中…</p>';
       try {
         const data = await pickerSearch(kind, query, courseId);
         if (current !== seq) return;
         renderMenu(data, query);
       } catch (error) {
-        if (current === seq) menu.innerHTML = `<p class="vocab-empty">词库加载失败：${escapeHtml(error.message)}</p>`;
+        if (current === seq) menu.innerHTML = `<p class="vocab-empty">无法加载词库：${escapeHtml(error.message)}</p>`;
       }
     }
 
@@ -566,7 +565,7 @@
       menuQuery = null;
       conflict.classList.add('hidden');
       menu.classList.remove('hidden');
-      menu.innerHTML = '<p class="vocab-empty">正在查找已有词汇…</p>';
+      menu.innerHTML = '<p class="vocab-empty">搜索中…</p>';
       queueSearch();
     });
     container.addEventListener('focusout', event => {
@@ -617,14 +616,13 @@
     if (!container) return;
     container.innerHTML = `<div class="vocab-picker" data-kind="tag">
       <div class="vocab-picker-chips">${tagItems.length ? tagItems.map(item => `<span class="vocab-chip">${escapeHtml(item.tag_name)}<button type="button" class="vocab-chip-remove" data-id="${item.tag_id}" aria-label="移除标签 ${escapeHtml(item.tag_name)}">×</button></span>`).join('') : '<span class="muted">还没有标签</span>'}</div>
-      <div class="vocab-picker-search"><input class="vocab-picker-input" maxlength="50" autocomplete="off" aria-label="搜索或新建标签" placeholder="搜索已有标签，或输入新标签"><div class="vocab-picker-menu hidden" role="listbox"></div></div>
+      <div class="vocab-picker-search"><input class="vocab-picker-input" maxlength="50" autocomplete="off" aria-label="搜索或新建标签" placeholder="搜索或新建标签"><div class="vocab-picker-menu hidden" role="listbox"></div></div>
       <div class="vocab-picker-conflict hidden" role="alert"></div>
-      <p class="field-hint">先显示已有标签；同名会复用，相近名称会提示后再决定是否新建。</p>
     </div>`;
     $$('.vocab-chip-remove', container).forEach(button => button.onclick = run(async () => {
       button.disabled = true;
       await api(`/api/conversations/${conversationId}/tags/${button.dataset.id}`, {method: 'DELETE'});
-      toast('已移除该标签');
+      toast('已移除标签');
       await refreshTagVocabulary();
       onChange?.();
     }));
@@ -634,9 +632,9 @@
   function mountPointEditor(container, conversationId, courseId, points, onChange) {
     if (!container) return;
     container.innerHTML = `<div class="vocab-picker" data-kind="point" data-course="${courseId || ''}">
-      <div class="vocab-picker-search"><input class="vocab-picker-input" maxlength="50" autocomplete="off" aria-label="搜索或新建知识点" placeholder="搜索已有知识点，或输入新知识点"><div class="vocab-picker-menu hidden" role="listbox"></div></div>
+      <div class="vocab-picker-search"><input class="vocab-picker-input" maxlength="50" autocomplete="off" aria-label="搜索或新建知识点" placeholder="搜索或新建知识点"><div class="vocab-picker-menu hidden" role="listbox"></div></div>
       <div class="vocab-picker-conflict hidden" role="alert"></div>
-      <p class="field-hint">知识点按本会话所在课程查找；同名会复用，相近名称会提示。上方标签可确认、拒绝或移除。</p>
+      <p class="field-hint">只显示本会话所属课程的知识点</p>
     </div>`;
     mountPicker(container, {kind: 'point', conversationId, courseId, onDone: () => {
       if (typeof loadPointOptions === 'function') loadPointOptions();
@@ -667,18 +665,18 @@
         const pieces = input.value.split(/[,，、\n]/).map(value => value.trim()).filter(Boolean);
         const last = pieces[pieces.length - 1] || '';
         if (!last) {
-          hint.textContent = '输入时显示已有标签；完全同名会复用，相近名称会提示。';
+          hint.textContent = '';
           return;
         }
         try {
           const data = await api(`/api/tags?q=${encodeURIComponent(last)}&limit=5`);
           const exact = (data.items || []).find(item => item.relation === 'exact');
           const similar = (data.items || []).filter(item => item.relation === 'similar');
-          if (exact) hint.textContent = `已有同名标签「${exact.tag_name}」，保存时会直接复用。`;
-          else if (similar.length) hint.textContent = `已有相近标签「${similar[0].tag_name}」；建议直接使用已有项，确需新建请勾选下方允许项。`;
-          else hint.textContent = '没有相近的已有标签；保存时会新建。';
+          if (exact) hint.textContent = `已有标签「${exact.tag_name}」`;
+          else if (similar.length) hint.textContent = `已有名称相近的标签「${similar[0].tag_name}」，建议使用已有标签`;
+          else hint.textContent = '保存时将新建标签';
         } catch (error) {
-          hint.textContent = '词库提示暂不可用，保存时仍会检查相近名称。';
+          hint.textContent = '无法加载已有标签';
         }
       }, 180);
     });
@@ -723,7 +721,7 @@
     catch (error) {
       if (error.status !== 404) throw error;
       await restoreList(saved.listContext || saved);
-      toast('原知识点已移除，已返回词库'); return;
+      toast('知识点不存在，已返回词库'); return;
     }
     const source = [...document.querySelectorAll('.point-note-jump')].find(b=>Number(b.dataset.note)===saved.focusNote);
     source?.focus({preventScroll:true});
@@ -741,13 +739,13 @@
     event.preventDefault();
     const input = $('#point-note-content');
     const content = input.value.trim();
-    if (!content) throw new Error('笔记内容不能为空');
+    if (!content) throw new Error('请输入笔记内容');
     const button = event.currentTarget.querySelector('button');
     button.disabled = true;
     try {
       await post(`/api/knowledge-points/${vState.pointId}/notes`, {content});
       input.value = '';
-      toast('独立笔记已保存');
+      toast('已保存笔记');
       await loadPointNotes();
       await loadList();
     } finally {

@@ -49,14 +49,14 @@
       const el = document.createElement('article');
       el.dataset.key = id; el.className = 'ss-review-row';
       el.innerHTML = `<h3></h3><div class="ss-compare"><div>
-        <label>个人原文<textarea class="ss-original" rows="5" readonly></textarea></label>
-        <div class="ss-tools"><button type="button" class="small-button" data-slice>加入选中文字</button>
+        <label>原文<textarea class="ss-original" rows="5" readonly></textarea></label>
+        <div class="ss-tools"><button type="button" class="small-button" data-slice>添加选中文字</button>
         <button type="button" class="text-button" data-whole>恢复全文</button></div><div class="ss-ranges"></div>
-        <details class="ss-locate"><summary>按词查找片段</summary><input type="search" maxlength="160" aria-label="在这条原文中查找" placeholder="输入原文字词" data-find>
+        <details class="ss-locate"><summary>搜索原文</summary><input type="search" maxlength="160" aria-label="搜索原文" placeholder="输入关键词" data-find>
         <p class="field-hint" data-match-count aria-live="polite"></p><p class="ss-match" data-match></p><div class="ss-tools">
         <button type="button" class="text-button" data-find-prev>上一处</button><button type="button" class="text-button" data-find-next>下一处</button>
-        <button type="button" class="small-button" data-find-add>加入这句话</button></div></details></div>
-        <div><b>我将分享什么</b><div class="ss-outgoing" tabindex="0"></div>
+        <button type="button" class="small-button" data-find-add>添加这句话</button></div></details></div>
+        <div><b>分享预览</b><div class="ss-outgoing" tabindex="0"></div>
         <small class="muted" data-count></small></div></div><div data-privacy></div>`;
       const node = {el,source:el.querySelector('textarea'),hitKeys:null,rangesKey:null,matches:[],matchIndex:0};
       const query = el.querySelector('[data-find]');
@@ -87,12 +87,12 @@
       result.replaceChildren();
       add.disabled = !found;
       for (const b of node.el.querySelectorAll('[data-find-prev],[data-find-next]')) b.disabled = found < 2;
-      node.el.querySelector('[data-match-count]').textContent = !query ? '' : found ? `${node.matchIndex+1} / ${found} 处匹配` : '未找到匹配文字';
+      node.el.querySelector('[data-match-count]').textContent = !query ? '' : found ? `${node.matchIndex+1} / ${found} 处匹配` : '没有匹配的文字';
       if (!found) {node.matchRange = null; return;}
       const range = sentenceAt(raw,pos,query.length);
       const mark = document.createElement('mark'); mark.textContent = query;
       result.replaceChildren(document.createTextNode(raw.slice(range.start,pos)),mark,document.createTextNode(raw.slice(pos+query.length,range.end)));
-      add.textContent = range.complete ? '加入这句话' : '加入匹配上下文';
+      add.textContent = range.complete ? '添加这句话' : '添加附近文字';
       node.matchRange = range;
     }
     function showRanges(node, item) {
@@ -118,11 +118,11 @@
       const hits = node.el.querySelector('[data-privacy]'), size = hitsPerPage;
       node.hitRow = row;
       if (!row.hits.length) {
-        hits.innerHTML = '<small class="muted">所选文字未命中隐私规则，请阅读分享预览。</small>';
+        hits.innerHTML = '<small class="muted">没有发现个人信息，分享前请检查预览</small>';
         node.hitKeys = null; node.hitPage = 0; return;
       }
       if (!hits.querySelector('[data-hit-list]')) {
-        hits.innerHTML = '<div class="ss-hits"><h4>逐项核对隐私</h4><small class="muted" data-hit-status role="status"></small><div data-hit-list></div><div class="ss-tools" data-hit-pages><button type="button" class="text-button" data-hit-prev>上一页命中</button><button type="button" class="text-button" data-hit-next>下一页命中</button><button type="button" class="text-button" data-hit-pending>定位未核对项</button></div></div>';
+        hits.innerHTML = '<div class="ss-hits"><h4>核对个人信息</h4><small class="muted" data-hit-status role="status"></small><div data-hit-list></div><div class="ss-tools" data-hit-pages><button type="button" class="text-button" data-hit-prev>上一页</button><button type="button" class="text-button" data-hit-next>下一页</button><button type="button" class="text-button" data-hit-pending>跳到未核对项</button></div></div>';
         node.hitPage = 0;
       }
       const pages = Math.ceil(row.hits.length/size);
@@ -136,7 +136,7 @@
           return `<fieldset class="ss-hit" data-hit-row="${esc(h.key)}"><legend>${esc(h.kind)} · <mark>${esc(h.value)}</mark></legend>
             <label><input type="radio" name="${name}" data-hit="${esc(h.key)}" value="redact"><span>隐去</span></label>
             <label><input type="radio" name="${name}" data-hit="${esc(h.key)}" value="keep"><span>保留原文</span></label>
-            <button type="button" class="text-button" data-hit-locate="${start+i}" aria-label="在原文定位第 ${start+i+1} 项命中">定位原文</button></fieldset>`;
+            <button type="button" class="text-button" data-hit-locate="${start+i}" aria-label="定位原文：第 ${start+i+1} 项">定位原文</button></fieldset>`;
         }).join('');
       }
       const choices = selected.get(key(row)).decisions || {};
@@ -152,7 +152,7 @@
       for (const incoming of rows) {
         const id = key(incoming), item = selected.get(id), node = nodes.get(id) || makeNode(id);
         if (incoming.reused && incoming.basis !== node.hitRow?.basis) {
-          clear(); throw Error('个人预览已更新，请重新核对');
+          clear(); throw Error('预览已更新，请重新核对');
         }
         const row = incoming.reused ? {...node.hitRow,...incoming} : incoming;
         item.source_key=row.source_key; item.source_version=row.source_version;
@@ -163,7 +163,7 @@
           updateSearch(node,true);
         }
         const length = row.outgoing_length ?? Array.from(row.outgoing).length;
-        node.el.querySelector('.ss-outgoing').textContent = length > 12000 ? Array.from(row.outgoing).slice(0,550).join('')+'\n…（全文超出单项分享上限，请截取片段）' : row.outgoing;
+        node.el.querySelector('.ss-outgoing').textContent = length > 12000 ? Array.from(row.outgoing).slice(0,550).join('')+'\n…（全文超过 12000 字，请选择片段）' : row.outgoing;
         const segments = item.fragments?.length || 0;
         node.el.querySelector('[data-count]').textContent = (segments ? `已选 ${segments} 段` : '全文')+` · ${length} 字`;
         showRanges(node,item);
@@ -176,7 +176,7 @@
       Object.assign(item,{scope:'fragments',fragments:[],decisions:{}});
       render([{...row,hits:[],outgoing:'',outgoing_length:0,basis:null}]);
       const node=nodes.get(id);
-      node.el.querySelector('.ss-outgoing').textContent='尚未选择片段';
+      node.el.querySelector('.ss-outgoing').textContent='还没有选择片段';
       node.el.querySelector('[data-count]').textContent='0 字';
       node.source.focus();
     }
@@ -229,14 +229,14 @@
         const end = pointOffset(input.value,right);
         if (end <= start) {toast('请先在左侧原文中选中文字'); input.focus(); return;}
         const ranges = mergeRanges([...(item.fragments || []), {start,end}]);
-        if (ranges.length > 20) {toast('每项最多可以选择 20 个片段'); return;}
+        if (ranges.length > 20) {toast('每项最多选择 20 个片段'); return;}
         item.scope = 'fragments'; item.fragments = ranges;
       } else if (button.hasAttribute('data-remove-range')) {
         item.fragments.splice(Number(button.dataset.removeRange),1);
       } else return;
       showRanges(node,item);
       if (item.scope === 'fragments' && !item.fragments.length) {
-        node.el.querySelector('.ss-outgoing').textContent = '尚未选择片段';
+        node.el.querySelector('.ss-outgoing').textContent = '还没有选择片段';
         node.el.querySelector('[data-count]').textContent = '0 字';
         node.el.querySelector('[data-privacy]').replaceChildren(); node.hitKeys = null;
         node.source.focus();

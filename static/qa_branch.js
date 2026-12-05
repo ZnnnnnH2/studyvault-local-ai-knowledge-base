@@ -10,13 +10,13 @@
   function resume(turn) {
     if (turn.sources.some(source=>!source.source_key)) {
       resetParent();setSources([]);
-      toast('这条旧回答缺少来源身份，请重新勾选资料另起问答。');return;
+      toast('无法追问这条回答，请重新选择资料后提问');return;
     }
     setSources(turn.sources);
     parent = turn.turn_id;
     parentKey = turn.turn_key;
     $('#qa-question').value = '';
-    continuation.innerHTML = `<span>追问「${escapeHtml(turn.question)}」</span> <button type="button" class="text-button">另起问答</button>`;
+    continuation.innerHTML = `<span>追问「${escapeHtml(turn.question)}」</span> <button type="button" class="text-button">取消追问</button>`;
     continuation.querySelector('button').onclick = () => {
       resetParent(); $('#qa-question').focus();
     };
@@ -26,7 +26,7 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'small-button'; button.dataset.qaContinue = turn.turn_id;
-    button.textContent = '从此回答追问';
+    button.textContent = '追问';
     button.onclick = () => resume(turn);
     host.append(button);
     resetParent();
@@ -44,7 +44,7 @@
     $('#qa-question-form').prepend(continuation);
     history = document.createElement('details');
     history.className = 'ss-material'; history.id = 'qa-branches';
-    history.innerHTML = '<summary>问答历史与分支</summary><div data-qa-roots></div><div data-qa-tree></div><div data-qa-saved></div>';
+    history.innerHTML = '<summary>问答记录</summary><div data-qa-roots></div><div data-qa-tree></div><div data-qa-saved></div>';
     host.append(history);
     rootList = history.querySelector('[data-qa-roots]');
     tree = history.querySelector('[data-qa-tree]');
@@ -57,7 +57,7 @@
     if (request !== rootsRequest) return;
     rootList.innerHTML = data.items.length ? `<ul class="history-items">
       ${data.items.map(row => `<li><button type="button" class="text-button" data-root="${row.turn_id}" data-turn-key="${row.turn_key}">${escapeHtml(row.question)}</button>
-      <small>${row.turns} 轮问答 · ${escapeHtml(row.created_at)} UTC</small></li>`).join('')}</ul>` : '<p class="muted">完成一次资料问答后，会在此保存回答、引用和后续追问。</p>';
+      <small>${row.turns} 轮问答 · ${escapeHtml(row.created_at)} UTC</small></li>`).join('')}</ul>` : '<p class="muted">还没有问答记录</p>';
     rootList.querySelectorAll('[data-root]').forEach(b => b.onclick = run(() => drawTree(b.dataset.root,b.dataset.turnKey)));
     if (data.total > 8) {
       rootList.insertAdjacentHTML('beforeend', `<div class="history-actions"><button class="small-button" data-prev ${offset ? '' : 'disabled'}>上一页</button>
@@ -106,8 +106,8 @@
     viewedTurn={id:turn.turn_id,key:turn.turn_key};
     saved.innerHTML = `<h3 tabindex="-1">${escapeHtml(turn.question)}</h3><div class="ss-answer"></div>
       <p class="muted">资料范围：${turn.sources.map(s => escapeHtml(s.title)).join('、')}</p>
-      <ol class="history-chain">${turn.citations.map((c,i) => `<li><strong>${escapeHtml(c.title)}</strong><p>${escapeHtml(c.quote)}</p><button type="button" class="text-button" data-cited="${i}">查看引用原文 →</button></li>`).join('')}</ol>
-      <div class="ss-tools"><button type="button" class="small-button" data-qa-fork>从此处分支追问</button>
+      <ol class="history-chain">${turn.citations.map((c,i) => `<li><strong>${escapeHtml(c.title)}</strong><p>${escapeHtml(c.quote)}</p><button type="button" class="text-button" data-cited="${i}">查看原文</button></li>`).join('')}</ol>
+      <div class="ss-tools"><button type="button" class="small-button" data-qa-fork>追问</button>
       <button type="button" class="text-button" data-qa-return>返回分支列表</button></div>`;
     window.studyShare.renderCitedAnswer(saved.querySelector('.ss-answer'),turn);
     window.studyShare.addCitationExport(saved.querySelector('.ss-tools'),turn);

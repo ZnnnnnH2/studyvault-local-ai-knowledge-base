@@ -84,7 +84,7 @@ async def check(page,url,temp,capture):
     other=await page.request.patch(url+'/api/knowledge/saved-searches/'+key,data={'name':'已在另一页面改名','version':1})
     assert other.ok
     await name.press('Enter')
-    await expect(dialog.get_by_role('alert')).to_contain_text('另一处已更新')
+    await expect(dialog.get_by_role('alert')).to_contain_text('已在别处更新')
     await expect(name).to_have_value('保留草稿')
     await dialog.get_by_role('button',name='返回列表',exact=True).click()
     await dialog.get_by_role('button',name='管理 已在另一页面改名').click()

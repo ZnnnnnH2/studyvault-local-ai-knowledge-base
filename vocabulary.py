@@ -56,7 +56,7 @@ def clean_term(value: str, *, truncate: bool = False) -> str:
         if truncate:
             text = text[:MAX_TERM_LENGTH].rstrip()
         else:
-            raise ValueError(f"名称不能超过 {MAX_TERM_LENGTH} 个字符")
+            raise ValueError(f"名称最多 {MAX_TERM_LENGTH} 字")
     return text
 
 
@@ -379,7 +379,7 @@ def rename_point(db: sqlite3.Connection, owner_id: int, point_id: int, name: str
 
 def merge_tags(db: sqlite3.Connection, owner_id: int, target_id: int, source_id: int) -> dict[str, Any]:
     if target_id == source_id:
-        raise HTTPException(400, "不能把标签合并到自身")
+        raise HTTPException(400, "不能合并到同一个标签")
     target = db.execute("SELECT tag_id,tag_name FROM tag WHERE tag_id=? AND owner_id=?", (target_id, owner_id)).fetchone()
     source = db.execute("SELECT tag_id,tag_name FROM tag WHERE tag_id=? AND owner_id=?", (source_id, owner_id)).fetchone()
     if not target or not source:
@@ -402,7 +402,7 @@ def merge_tags(db: sqlite3.Connection, owner_id: int, target_id: int, source_id:
 
 def merge_points(db: sqlite3.Connection, owner_id: int, target_id: int, source_id: int) -> dict[str, Any]:
     if target_id == source_id:
-        raise HTTPException(400, "不能把知识点合并到自身")
+        raise HTTPException(400, "不能合并到同一个知识点")
     target = db.execute("SELECT point_id,course_id,point_name,parent_id FROM knowledge_point WHERE point_id=?", (target_id,)).fetchone()
     source = db.execute("SELECT point_id,course_id,point_name,parent_id FROM knowledge_point WHERE point_id=?", (source_id,)).fetchone()
     if not target or not source:
@@ -527,7 +527,7 @@ def create_router(backend: Any) -> APIRouter:
         with backend.connect() as db:
             row=db.execute("SELECT tag_id,tag_name FROM tag WHERE owner_id=? AND tag_id=?",(backend.DEMO_USER_ID,tag_id)).fetchone()
             if not row:
-                raise HTTPException(404,"标签已移除或不属于当前用户")
+                raise HTTPException(404,"标签已移除")
             return dict(row)
 
     @router.post("/api/tags")

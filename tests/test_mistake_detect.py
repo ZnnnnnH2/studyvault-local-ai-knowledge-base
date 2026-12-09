@@ -1,4 +1,5 @@
 import json
+import unittest
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -23,6 +24,17 @@ class DetectRulesTest(DatabaseTest):
         self.assertEqual([(c["message_id"], c["annotation_type"], c["rule"]) for c in found], [(2, "CORRECTION", "pushback_admitted")])
         self.assertIn("课本上说", found[0]["evidence"])
         self.assertIn("你说得对", found[0]["suggestion"])
+
+    def test_blunt_accusations_count_as_pushback(self):
+        # Wording from the redacted real sample: students accuse rather than cite the textbook.
+        for push in ("你是在骗我吧 这里不是 idea 生成的阶段吗？", "哪里有想法！你到底在说什么！"):
+            found = mistake_detect.detect(dialogue(
+                ("user", "一批想法怎么分配学科？"),
+                ("assistant", "一批 112 个想法分到 112 个不同的学科。"),
+                ("user", push),
+                ("assistant", "你说得对，那句话我写得不准确。分配学科时还没有想法。"),
+            ))
+            self.assertEqual([(c["message_id"], c["rule"]) for c in found], [(2, "pushback_admitted")], push)
 
     def test_code_edits_and_conditionals_are_not_admissions(self):
         found = mistake_detect.detect(dialogue(
@@ -152,3 +164,20 @@ class ImportScanTest(DatabaseTest):
             rows = db.execute("""SELECT mc.rule, m.seq_no FROM mistake_candidate mc JOIN message m USING(message_id)
                                  WHERE m.conversation_id=?""", (result["conversation_id"],)).fetchall()
         self.assertEqual([tuple(r) for r in rows], [("pushback_admitted", 2)])
+
+
+class LegacyLabelTests(unittest.TestCase):
+    def test_old_labels_are_shortened_once(self):
+        import sqlite3
+        db = sqlite3.connect(":memory:")
+        db.execute("CREATE TABLE mistake_candidate(candidate_id INTEGER PRIMARY KEY, suggestion TEXT)")
+        db.execute("CREATE TABLE annotation(annotation_id INTEGER PRIMARY KEY, content TEXT)")
+        db.executemany("INSERT INTO mistake_candidate(suggestion) VALUES(?)", [
+            ("学生指出：投影要去重\nAI 随后承认：你说得对",), ("AI 在后面自己更正：应为 3NF",),
+            ("这段对话里 3 次说没懂，最后一次：还是没懂闭包",), ("我自己写的笔记",)])
+        db.execute("INSERT INTO annotation(content) VALUES('对话结束时还没弄懂：MVCC 怎么回滚')")
+        self.assertEqual(mistake_detect.migrate_legacy_labels(db), 4)
+        self.assertEqual([r[0] for r in db.execute("SELECT suggestion FROM mistake_candidate")],
+                         ["你：投影要去重\nAI：你说得对", "AI 更正：应为 3NF", "还是没懂闭包", "我自己写的笔记"])
+        self.assertEqual(db.execute("SELECT content FROM annotation").fetchone()[0], "MVCC 怎么回滚")
+        self.assertEqual(mistake_detect.migrate_legacy_labels(db), 0)

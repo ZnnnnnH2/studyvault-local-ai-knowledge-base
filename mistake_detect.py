@@ -26,7 +26,9 @@ CODE_BLOCK = re.compile(r"```.*?(?:```|\Z)", re.S)
 INLINE_CODE = re.compile(r"`([^`\n]{1,200})`")
 PUSHBACK = re.compile(
     r"不对|不是这样|不太对|错了|说错|有误|有问题|矛盾|反例|真的吗|确定吗|好像不是|好像不对|我记得|"
-    r"课本|书上|教材|讲义|老师(?:说|讲|上课)|可是|但(?:是)?(?:我|书|课本|老师|教材)|不应该|怎么会|难道")
+    r"课本|书上|教材|讲义|老师(?:说|讲|上课)|可是|但(?:是)?(?:我|书|课本|老师|教材)|不应该|怎么会|难道|"
+    # 真实会话里更常见的是直接质问：“你是在骗我吧”“你到底在说什么”
+    r"骗我|胡说|瞎说|乱说|胡扯|你(?:到底)?在说(?:什么|啥)|你说的是(?:什么|啥)|哪里有|哪来的")
 ADMIT = re.compile(
     r"你说得对|您说得对|你说的对|说得没错|你是对的|抱歉|对不起|致歉|"
     r"更正|纠正|修正(?:一下|如下|前面|之前)|"
@@ -95,7 +97,7 @@ def detect(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 evidence = sentence_at(said, push)
                 fix = sentence_at(answer, admit, 180)
                 add(msg["message_id"], "CORRECTION", "pushback_admitted", evidence,
-                    f"学生指出：{evidence}\nAI 随后承认：{fix}")
+                    f"你：{evidence}\nAI：{fix}")
                 continue
         follow = messages[i + 1] if i + 1 < len(messages) and messages[i + 1]["speaker"] == "assistant" else None
         for later in (reply, follow):
@@ -104,7 +106,7 @@ def detect(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 own = SELF_CORRECT.search(opening)
                 fix = sentence_at(opening, own, 180) if own else ""
                 if own and not CONDITIONAL.search(fix):
-                    add(msg["message_id"], "CORRECTION", "self_corrected", fix, f"AI 在后面自己更正：{fix}")
+                    add(msg["message_id"], "CORRECTION", "self_corrected", fix, f"AI 更正：{fix}")
                     break
 
     confused = [(m, CONFUSED.search(plain(m["content"], USER_SCAN_CHARS)))
@@ -114,14 +116,44 @@ def detect(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     if users and confused and confused[-1][0] is users[-1]:
         last, hit = confused[-1]
         evidence = sentence_at(plain(last["content"], USER_SCAN_CHARS), hit)
-        add(last["message_id"], "QUESTION", "ends_confused", evidence, f"对话结束时还没弄懂：{evidence}")
+        add(last["message_id"], "QUESTION", "ends_confused", evidence, evidence)
     elif len(confused) >= 2:
         last, hit = confused[-1]
         evidence = sentence_at(plain(last["content"], USER_SCAN_CHARS), hit)
-        add(last["message_id"], "QUESTION", "repeated_confusion", evidence,
-            f"这段对话里 {len(confused)} 次说没懂，最后一次：{evidence}")
+        add(last["message_id"], "QUESTION", "repeated_confusion", evidence, evidence)
     order = {m["message_id"]: n for n, m in enumerate(messages)}
     return sorted(found.values(), key=lambda c: order[c["message_id"]])
+
+
+# Notes written by earlier versions carried long boilerplate labels; shorten them in place.
+LEGACY_LABELS = [
+    (re.compile(r"^学生指出："), "你："),
+    (re.compile(r"\nAI 随后承认："), "\nAI："),
+    (re.compile(r"^AI 在后面自己更正："), "AI 更正："),
+    (re.compile(r"^对话结束时还没弄懂："), ""),
+    (re.compile(r"^这段对话里 ?\d+ ?次说没懂，最后一次："), ""),
+    (re.compile(r"^小组里有人发现 AI 在这个知识点说错过，这条回答可能也有同样的问题："), "其他成员发现："),
+]
+LEGACY_LIKE = ("学生指出：%", "AI 在后面自己更正：%", "对话结束时还没弄懂：%", "这段对话里%次说没懂，最后一次：%", "小组里有人发现 AI%")
+
+
+def shorten_legacy(text: str) -> str:
+    for pattern, label in LEGACY_LABELS:
+        text = pattern.sub(label, text, count=1)
+    return text
+
+
+def migrate_legacy_labels(db) -> int:
+    """Rewrite old-style candidate suggestions and confirmed notes. Safe to run on every start."""
+    changed = 0
+    for table, key, column in (("mistake_candidate", "candidate_id", "suggestion"), ("annotation", "annotation_id", "content")):
+        where = " OR ".join(f"{column} LIKE ?" for _ in LEGACY_LIKE)
+        for row_id, text in db.execute(f"SELECT {key}, {column} FROM {table} WHERE {where}", LEGACY_LIKE).fetchall():
+            new = shorten_legacy(text)
+            if new != text:
+                db.execute(f"UPDATE {table} SET {column}=? WHERE {key}=?", (new, row_id))
+                changed += 1
+    return changed
 
 
 PATH = """SELECT m.message_id, m.speaker, m.content FROM active_chat_message m
@@ -202,11 +234,11 @@ def confirm(db, owner_id: int, candidate_id: int, content: str | None = None) ->
     row = db.execute("SELECT * FROM mistake_candidate WHERE candidate_id=? AND owner_id=?",
                      (candidate_id, owner_id)).fetchone()
     if not row:
-        raise HTTPException(404, "候选不存在")
+        raise HTTPException(404, "待确认的错题不存在")
     if row["status"] == "CONFIRMED":
         return {"candidate_id": candidate_id, "annotation_id": row["annotation_id"], "status": "CONFIRMED"}
     if row["status"] != "PROPOSED":
-        raise HTTPException(409, "这条候选已经被标为不是，请先撤销")
+        raise HTTPException(409, "这条已标为不是错题，请先撤销")
     existing = db.execute("""SELECT annotation_id FROM annotation WHERE message_id=? AND author_id=? AND annotation_type=?
                              ORDER BY annotation_id LIMIT 1""", (row["message_id"], owner_id, row["annotation_type"])).fetchone()
     if existing and db.execute("SELECT 1 FROM mistake_candidate WHERE annotation_id=?", (existing[0],)).fetchone() is None:
@@ -267,7 +299,7 @@ def create_router(sv: Any) -> APIRouter:
                                     WHERE candidate_id=? AND owner_id=? AND status='PROPOSED'""", (candidate_id, owner)).rowcount
             if not changed and not db.execute("SELECT 1 FROM mistake_candidate WHERE candidate_id=? AND owner_id=? AND status='REJECTED'",
                                               (candidate_id, owner)).fetchone():
-                raise HTTPException(409, "只有待确认的候选可以标为不是")
+                raise HTTPException(409, "只有待确认的错题可以标为不是")
             return {"candidate_id": candidate_id, "status": "REJECTED", **counts(db, owner)}
 
     @router.post("/candidates/{candidate_id}/reopen")
@@ -276,7 +308,7 @@ def create_router(sv: Any) -> APIRouter:
             db.execute("BEGIN IMMEDIATE")
             if not db.execute("""UPDATE mistake_candidate SET status='PROPOSED', decided_at=NULL
                                  WHERE candidate_id=? AND owner_id=? AND status='REJECTED'""", (candidate_id, owner)).rowcount:
-                raise HTTPException(409, "只有标为不是的候选可以撤销")
+                raise HTTPException(409, "只有标为不是的错题可以撤销")
             return {"candidate_id": candidate_id, "status": "PROPOSED", **counts(db, owner)}
 
     return router

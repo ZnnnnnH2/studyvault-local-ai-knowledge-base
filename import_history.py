@@ -294,7 +294,7 @@ def sync_branch(db, conversation, nodes):
         pending, seen = [], set()
         while key in by_key and key not in inherited:
             if key in seen:
-                raise ValueError("导出的对话分支存在循环，请核对原始文件")
+                raise ValueError("会话分支有循环，请检查导出文件")
             seen.add(key)
             pending.append(key)
             key = by_key[key]["parent"]
@@ -321,7 +321,7 @@ def path_query(db, conversation, focus_message_id, path_message_id=None):
         target = db.execute("""SELECT COALESCE(l.active,1) FROM message m LEFT JOIN imported_branch_link l USING(message_id)
                                WHERE m.conversation_id=? AND m.message_id=?""", (conversation, anchor)).fetchone()
         if not target:
-            raise HTTPException(404, "这条来源消息已移除或不属于当前会话")
+            raise HTTPException(404, "来源消息已移除或不属于这个会话")
         if not target[0]:
             return """WITH RECURSIVE ancestors(mid) AS (
                    SELECT :anchor UNION SELECT l.parent_id FROM imported_branch_link l JOIN ancestors a ON l.message_id=a.mid WHERE l.parent_id IS NOT NULL),
@@ -345,7 +345,7 @@ def reading_window(db, conversation, focus_message_id, limit, path_message_id=No
     sql, args, anchor = path_query(db, conversation, focus_message_id, path_message_id)
     if limit is None:
         if focus_message_id is not None and not db.execute(sql+"SELECT 1 FROM visible WHERE message_id=:focus",args).fetchone():
-            raise HTTPException(404, "这条消息不属于选中的阅读路径")
+            raise HTTPException(404, "这条消息不在所选分支上")
         rows = db.execute(sql+"""SELECT m.*,v.path_order,v.is_main_path FROM visible v JOIN message m USING(message_id)
                                ORDER BY v.path_order,m.message_id""",args).fetchall()
         return rows, {"total":len(rows),"start":0,"limit":None,"previous_message_id":None,"next_message_id":None,"path_message_id":anchor}
@@ -361,7 +361,7 @@ def reading_window(db, conversation, focus_message_id, limit, path_message_id=No
               ON p.pos BETWEEN first AND first+:size-1 OR p.pos IN (first-:size,first+:size) ORDER BY p.pos""",args).fetchall()
     first = page[0]["first"]
     if focus_message_id is not None and page[0]["target"] is None:
-        raise HTTPException(404, "这条消息不属于选中的阅读路径")
+        raise HTTPException(404, "这条消息不在所选分支上")
     meta = {"total":page[0]["total"], "start":first,"limit":limit,"path_message_id":anchor,"previous_message_id":None,"next_message_id":None}
     included = []
     for item in page:
@@ -426,7 +426,7 @@ def select_batches(db, owner, ids):
     db.executemany("INSERT INTO selected_batch VALUES(?)", [(i,) for i in ids])
     found = db.execute("SELECT COUNT(*) FROM import_batch JOIN selected_batch USING(batch_id) WHERE owner_id=?", (owner,)).fetchone()[0]
     if found != len(ids):
-        raise HTTPException(404, "批次不存在或不属于当前用户")
+        raise HTTPException(404, "导入批次不存在")
     return ids
 
 
@@ -623,7 +623,7 @@ def create_router(backend):
             db.execute("BEGIN")
             receipt = db.execute("SELECT item_id FROM import_receipt WHERE receipt_id=?",(receipt_id,)).fetchone()
             if not receipt:
-                raise HTTPException(404,"这份写入记录已移除")
+                raise HTTPException(404,"写入记录已移除")
             return import_delta.item_page(db,owner,receipt[0],receipt_id,category,offset,limit)
 
     @router.get("/cards/{card_id}")
@@ -682,7 +682,7 @@ def create_router(backend):
                                 WHERE m.message_id=? AND c.conversation_id=? AND c.owner_id=?""",
                                 (message_id,conversation_id,owner)).fetchone()
             if not row:
-                raise HTTPException(404, "这条来源消息已移除或不属于当前会话")
+                raise HTTPException(404, "来源消息已移除或不属于这个会话")
             return dict(row)
 
     @router.post("/archive")
@@ -705,7 +705,7 @@ def create_router(backend):
             db.execute("BEGIN IMMEDIATE")
             impact = deletion_impact(db, owner, payload.batch_ids)
             if payload.confirmation != impact["confirmation"]:
-                raise HTTPException(409, "删除范围已变化，请重新预览影响")
+                raise HTTPException(409, "删除范围已变化，请重新预览")
             db.execute("DELETE FROM message WHERE message_id IN removed_message")
             db.execute("DELETE FROM conversation WHERE conversation_id IN removed_conversation")
             db.execute("DELETE FROM import_batch WHERE batch_id IN selected_batch")

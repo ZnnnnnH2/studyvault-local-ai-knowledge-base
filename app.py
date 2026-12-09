@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import import_history
+import privacy
 import chatgpt_archive
 import knowledge
 import learning_lab
@@ -175,6 +176,7 @@ def init_db() -> None:
                     added.add((table, name))
         db.executescript(SCHEMA)
         backfill_legacy_values(db, added)
+        mistake_detect.migrate_legacy_labels(db)
         if db.execute("SELECT COUNT(*) FROM message_fts_docsize").fetchone()[0] != db.execute("SELECT COUNT(*) FROM message").fetchone()[0]:
             db.execute("INSERT INTO message_fts(message_fts) VALUES('rebuild')")
         db.executemany("INSERT OR IGNORE INTO app_role(role_id, role_code, role_name) VALUES(?,?,?)", [(1, "STUDENT", "学生"), (2, "TEACHER", "教师"), (3, "ADMIN", "管理员")])
@@ -211,19 +213,32 @@ def text_from(value: Any) -> str:
     return ""
 
 
-SENSITIVE_VALUE = re.compile(r"(?i)(password|passwd|密码|api[\s_-]*key|[a-z0-9_]+_key|token|authorization|账号|secret|credential)\s*(?:[:=：]|是|为)\s*(?:bearer\s+)?([^\s,，;；\n\"']+)")
-BARE_SECRET = re.compile(r"(?i)\b(?:sk|tp)-[a-z0-9_-]{12,}\b")
 INTERNAL_BLOCK = re.compile(r"(?is)<(?:recommended_plugins|environment_context|codex_internal_context|app-context|permissions instructions|send_user_message_question_reply|external_codex_apps_open_page|in-app-browser-context)(?:\s[^>]*)?>.*?</(?:recommended_plugins|environment_context|codex_internal_context|app-context|permissions instructions|send_user_message_question_reply|external_codex_apps_open_page|in-app-browser-context)>")
-RUNTIME_NOISE = re.compile(r"(?i)^(?:current runtime context\.|current working directory:|the approval policy changed from|a new version of)")
+RUNTIME_NOISE = re.compile(r"(?i)^(?:current runtime context\.|current working directory:|the approval policy changed from|a new version of|"
+                           r"\[request interrupted by user|base directory for this skill:)")
+# Claude Code wraps editor context and harness notes in tags; keep what the student pointed at, drop the rest.
+HARNESS_BLOCK = re.compile(r"(?is)<(system-reminder|local-command-caveat|local-command-stdout|ide_opened_file|task-notification)>.*?</\1>")
+IDE_SELECTION = re.compile(r"(?is)<ide_selection>The user selected the lines? (\d+)(?: to (\d+))? from ([^<]*?):\s*(.*?)\s*"
+                           r"(?:This may or may not be related to the current task\.)?</ide_selection>")
+
+PASTE_TAG = re.compile(r"</?pasted_content[^>]*>\n?")
+
+
+def ide_selection(match: re.Match) -> str:
+    first, last, path, text = match.groups()
+    lines = first if not last or last == first else f"{first}–{last}"
+    return f"> 选中 {Path(path.strip()).name} 第 {lines} 行：{text.strip()}\n"
 
 
 def redact_sensitive(text: str) -> str:
-    redacted = SENSITIVE_VALUE.sub(lambda match: f"{match.group(1)}=<已脱敏>", text)
-    return BARE_SECRET.sub("<已脱敏>", redacted)
+    """Credentials never enter the library; personal details stay until shared (see privacy.py)."""
+    return privacy.scrub_credentials(text)
 
 
 def clean_import_text(text: str) -> str:
-    return redact_sensitive(INTERNAL_BLOCK.sub("", text)).strip()
+    text = IDE_SELECTION.sub(ide_selection, HARNESS_BLOCK.sub("", INTERNAL_BLOCK.sub("", text)))
+    text = PASTE_TAG.sub("", text)
+    return redact_sensitive(text).strip()
 
 
 def zstd_decompressed_chunks(path: Path, zstandard_module: Any, chunk_size: int = 128 * 1024) -> Iterator[bytes]:
@@ -260,12 +275,12 @@ def zstd_decompressed_chunks(path: Path, zstandard_module: Any, chunk_size: int 
                 if output:
                     yield output
                 if not current.eof:
-                    raise RuntimeError(f"压缩帧不完整或文件被截断: {path}")
+                    raise RuntimeError(f"压缩文件不完整：{path.name}")
                 frames += 1
     except (OSError, zstandard_module.ZstdError) as exc:
         raise RuntimeError(f"解压会话失败: {path}") from exc
     if frames == 0:
-        raise RuntimeError(f"压缩文件不包含完整帧: {path}")
+        raise RuntimeError(f"压缩文件不完整：{path.name}")
 
 
 def zstd_text_lines(path: Path, zstandard_module: Any) -> Iterator[str]:
@@ -315,7 +330,7 @@ def iter_records(path: Path):
             return
         executable = shutil.which("zstd") or str(Path.home() / "scoop" / "apps" / "miniconda3" / "current" / "Library" / "bin" / "zstd.exe")
         if not Path(executable).exists() and not shutil.which("zstd"):
-            raise RuntimeError(f"读取压缩会话需要 zstandard 或 zstd: {path}")
+            raise RuntimeError(f"读取 {path.name} 需要安装 zstandard 或 zstd")
         process = subprocess.Popen([executable, "-dc", str(path)], stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
         assert process.stdout is not None
         for line in process.stdout:
@@ -425,7 +440,7 @@ def parse_conversation(path: Path, platform: str, source_name: str | None = None
             if title == file_stem and speaker == "user":
                 title = re.sub(r"\s+", " ", content).split("\n", 1)[0][:120]
     if not messages:
-        raise ValueError(f"{platform} 文件没有可导入的用户/助手消息: {path}")
+        raise ValueError(f"{path.name} 里没有可导入的消息")
     return {"source_id": source_id, "title": redact_sensitive(title) or "未命名会话", "started_at": started, "messages": messages, "path": str(path)}
 
 
@@ -522,7 +537,7 @@ def chatgpt_thread(conversation: dict[str, Any]) -> list[dict[str, Any]]:
 def chatgpt_candidates(path: Path, payload: Any, include_branches: bool = True, *, first_position: int = 1):
     """Yield independent (record, error) pairs so one bad tree cannot hide its neighbours."""
     if not is_chatgpt_export(payload):
-        raise ValueError(f"不是 ChatGPT 导出的 conversations.json: {path}")
+        raise ValueError(f"{path.name} 不是 ChatGPT 导出的 conversations.json")
     for pos, conversation in enumerate(payload if isinstance(payload, list) else [payload], first_position):
         try:
             messages, branch, inferred = project_chatgpt_tree(conversation)
@@ -530,7 +545,7 @@ def chatgpt_candidates(path: Path, payload: Any, include_branches: bool = True, 
                 continue
             source_id = str(conversation.get("conversation_id") or conversation.get("id") or "")
             if not source_id:
-                raise ValueError("缺少原始会话编号")
+                raise ValueError("缺少会话编号")
             created = conversation.get("create_time")
             title = (conversation.get("title") or "").strip() or re.sub(r"\s+", " ", messages[0]["content"])[:120]
             parsed = {"source_id": source_id, "title": redact_sensitive(title) or "未命名会话",
@@ -559,7 +574,7 @@ def parse_chatgpt_export(path: Path, include_branches: bool = False) -> list[dic
             raise ValueError(error)
         parsed.append(chat)
     if not parsed:
-        raise ValueError(f"ChatGPT 导出中没有可导入的用户/助手消息: {path}")
+        raise ValueError(f"{path.name} 里没有可导入的消息")
     return parsed
 
 
@@ -793,7 +808,7 @@ def restore_bundled(manifest_path: Path | None = None, annotations_path: Path | 
                 stored = [(m["seq_no"], m["speaker"], m["content"], m["created_at"]) for m in db.execute("SELECT seq_no,speaker,content,created_at FROM message WHERE conversation_id=? ORDER BY seq_no", (conversation_id,))]
                 expected = [(i, m["speaker"], m["content"], m.get("created_at")) for i, m in enumerate(row["messages"], 1)]
                 if stored[:len(expected)] != expected:
-                    raise ValueError(f"恢复冲突：{row['platform']} 的已有会话 {row['source_id']} 消息内容、顺序或时间不同，整批恢复已回滚")
+                    raise ValueError(f"{row['platform']} 会话 {row['source_id']} 与已有数据不同，已撤销本次恢复")
                 if not existing["summary"]:
                     db.execute("UPDATE conversation SET summary=? WHERE conversation_id=?", (row["summary"], conversation_id))
                     result["summaries_added"] += 1
@@ -826,9 +841,22 @@ def restore_bundled(manifest_path: Path | None = None, annotations_path: Path | 
         result["integrity_check"] = db.execute("PRAGMA integrity_check").fetchone()[0]
         result["foreign_key_violations"] = len(db.execute("PRAGMA foreign_key_check").fetchall())
         if result["integrity_check"] != "ok" or result["foreign_key_violations"]:
-            raise ValueError("恢复后的数据库完整性检查失败，整批恢复已回滚")
+            raise ValueError("数据库未通过完整性检查，已撤销本次恢复")
         result["counts"] = {table: db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in ("conversation", "message", "conversation_annotation", "conversation_tag", "conversation_point")}
         db.execute("INSERT INTO audit_log(actor_id,operation,table_name,after_data) VALUES(?,?,?,?)", (DEMO_USER_ID, "RESTORE_BUNDLED", "conversation", json.dumps(result, ensure_ascii=False)))
+    return result
+
+
+REAL_SAMPLE = BASE_DIR / "staging" / "real_sample"
+
+
+def restore_real_sample() -> dict[str, Any]:
+    """Add the redacted real conversations (see DATA_POLICY.md) and run the import check on them."""
+    result = restore_bundled(Path(f"{REAL_SAMPLE}_manifest.jsonl"), Path(f"{REAL_SAMPLE}_annotations.jsonl"))
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        ids = [r[0] for r in db.execute("SELECT conversation_id FROM conversation WHERE owner_id=? AND source_conversation_id LIKE 'real-%'", (DEMO_USER_ID,))]
+        result["check"] = mistake_detect.scan(db, DEMO_USER_ID, ids)
     return result
 
 
@@ -1126,7 +1154,7 @@ def conversation_detail(conversation_id: int, focus_message_id: int | None = Non
     with connect() as db:
         conversation = db.execute("SELECT c.*,s.platform_name,co.course_name FROM conversation c JOIN conversation_source s ON s.source_id=c.source_id JOIN course co ON co.course_id=c.course_id WHERE c.conversation_id=? AND c.owner_id=?", (conversation_id, DEMO_USER_ID)).fetchone()
         if not conversation:
-            raise HTTPException(404, "会话不存在或无权访问")
+            raise HTTPException(404, "会话不存在")
         reading = db.execute("SELECT is_favorite,last_message_id,last_opened_at FROM conversation_state WHERE conversation_id=? AND owner_id=?", (conversation_id, DEMO_USER_ID)).fetchone()
         if resume and not focus_message_id and window_start is None and reading:
             focus_message_id = reading["last_message_id"]
@@ -1181,19 +1209,19 @@ def conversation_detail(conversation_id: int, focus_message_id: int | None = Non
 def curate_conversation(conversation_id: int, payload: CurationInput) -> dict[str, Any]:
     fields = {name for name in ("course_id", "title", "summary", "tags") if getattr(payload, name) is not None}
     if not fields:
-        raise HTTPException(400, "请提供要修改的整理信息")
+        raise HTTPException(400, "没有要保存的修改")
     if payload.title is not None and not payload.title.strip():
         raise HTTPException(400, "标题不能为空")
     if payload.summary is not None and not payload.summary.strip():
         raise HTTPException(400, "摘要不能为空")
     tags = list(dict.fromkeys(name.strip() for name in (payload.tags or [])))
     if payload.tags is not None and any(not name for name in tags):
-        raise HTTPException(400, "标签名称不能为空；清空标签请提交空列表")
+        raise HTTPException(400, "标签名称不能为空")
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         current = db.execute("SELECT * FROM conversation WHERE conversation_id=? AND owner_id=?", (conversation_id, DEMO_USER_ID)).fetchone()
         if not current:
-            raise HTTPException(404, "会话不存在或无权访问")
+            raise HTTPException(404, "会话不存在")
         if payload.course_id is not None and not db.execute("SELECT 1 FROM course WHERE course_id=?", (payload.course_id,)).fetchone():
             raise HTTPException(400, "课程不存在")
         before = {"course_id": current["course_id"], "title": current["title"], "summary": current["summary"], "tags": [r[0] for r in db.execute("SELECT t.tag_name FROM tag t JOIN conversation_tag ct USING(tag_id) WHERE ct.conversation_id=? ORDER BY t.tag_name", (conversation_id,))]}
@@ -1262,7 +1290,7 @@ def validate_annotation_points(db: sqlite3.Connection, course_id: int, point_ids
         (course_id, *unique)).fetchall()
     found = {int(row["point_id"]) for row in rows}
     if len(found) != len(unique):
-        raise HTTPException(400, "关联知识点不存在或不属于该会话课程")
+        raise HTTPException(400, "知识点不属于这门课程")
     return unique
 
 
@@ -1279,7 +1307,7 @@ def create_annotation(payload: AnnotationInput) -> dict[str, Any]:
     with connect() as db:
         allowed = db.execute("SELECT c.course_id FROM message m JOIN conversation c ON c.conversation_id=m.conversation_id WHERE m.message_id=? AND c.owner_id=?", (payload.message_id, DEMO_USER_ID)).fetchone()
         if not allowed:
-            raise HTTPException(403, "无权批注此消息")
+            raise HTTPException(403, "不能批注这条消息")
         point_ids = validate_annotation_points(db, int(allowed["course_id"]), payload.point_ids)
         row = db.execute("INSERT INTO annotation(message_id,author_id,annotation_type,content) VALUES(?,?,?,?) RETURNING annotation_id,annotation_type,content,is_resolved,created_at", (payload.message_id, DEMO_USER_ID, payload.annotation_type, payload.content.strip())).fetchone()
         replace_annotation_points(db, int(row["annotation_id"]), point_ids)
@@ -1312,7 +1340,7 @@ def update_annotation(annotation_id: int, payload: AnnotationUpdate) -> dict[str
         if not row:
             raise HTTPException(404, "批注不存在")
         if payload.is_resolved is not None and row["annotation_type"] not in TODO_TYPES:
-            raise HTTPException(404, "待办不存在或无权访问")
+            raise HTTPException(404, "批注不存在")
         content = payload.content.strip() if payload.content is not None else row["content"]
         if not content:
             raise HTTPException(400, "批注内容不能为空")
@@ -1391,7 +1419,7 @@ def create_point_note(point_id: int, payload: PointNoteInput) -> dict[str, Any]:
     if not content:
         raise HTTPException(400, "笔记内容不能为空")
     if len(content) > 4000:
-        raise HTTPException(400, "笔记不能超过 4000 个字符")
+        raise HTTPException(400, "笔记最多 4000 字")
     with connect() as db:
         if not db.execute("SELECT 1 FROM knowledge_point WHERE point_id=?", (point_id,)).fetchone():
             raise HTTPException(404, "知识点不存在")
@@ -1413,11 +1441,11 @@ def update_point_note(note_id: int, payload: PointNoteInput) -> dict[str, Any]:
     if not content:
         raise HTTPException(400, "笔记内容不能为空")
     if len(content) > 4000:
-        raise HTTPException(400, "笔记不能超过 4000 个字符")
+        raise HTTPException(400, "笔记最多 4000 字")
     with connect() as db:
         old = db.execute("SELECT * FROM point_note WHERE point_note_id=? AND author_id=?", (note_id, DEMO_USER_ID)).fetchone()
         if not old:
-            raise HTTPException(404, "知识点笔记不存在")
+            raise HTTPException(404, "笔记不存在")
         row = db.execute(
             "UPDATE point_note SET content=?,updated_at=? WHERE point_note_id=? "
             "RETURNING point_note_id,point_id,content,created_at,updated_at", (content, now(), note_id)).fetchone()
@@ -1432,7 +1460,7 @@ def delete_point_note(note_id: int) -> dict[str, Any]:
     with connect() as db:
         old = db.execute("SELECT * FROM point_note WHERE point_note_id=? AND author_id=?", (note_id, DEMO_USER_ID)).fetchone()
         if not old:
-            raise HTTPException(404, "知识点笔记不存在")
+            raise HTTPException(404, "笔记不存在")
         db.execute("DELETE FROM point_note WHERE point_note_id=?", (note_id,))
         db.execute("INSERT INTO audit_log(actor_id,operation,table_name,record_id,before_data) VALUES(?,?,?,?,?)",
                    (DEMO_USER_ID, "DELETE", "point_note", note_id, json.dumps(dict(old), ensure_ascii=False)))
@@ -1442,14 +1470,14 @@ def delete_point_note(note_id: int) -> dict[str, Any]:
 @app.post("/api/conversations/{conversation_id}/points/{point_id}")
 def decide_point(conversation_id: int, point_id: int, payload: PointDecision) -> dict[str, Any]:
     if payload.status not in {"CONFIRMED", "REJECTED"}:
-        raise HTTPException(400, "状态必须是 CONFIRMED 或 REJECTED")
+        raise HTTPException(400, "状态无效")
     with connect() as db:
         allowed = db.execute("SELECT 1 FROM conversation WHERE conversation_id=? AND owner_id=?", (conversation_id, DEMO_USER_ID)).fetchone()
         if not allowed:
             raise HTTPException(404, "会话不存在")
         point = db.execute("SELECT 1 FROM conversation_point WHERE conversation_id=? AND point_id=?", (conversation_id, point_id)).fetchone()
         if not point:
-            raise HTTPException(404, "知识点关系不存在")
+            raise HTTPException(404, "会话没有关联这个知识点")
         row = db.execute("UPDATE conversation_point SET status=?,confirmed_by=?,confirmed_at=? WHERE conversation_id=? AND point_id=? RETURNING conversation_id,point_id,status,confirmed_by,confirmed_at", (payload.status, DEMO_USER_ID, now(), conversation_id, point_id)).fetchone()
         return dict(row)
 
@@ -1467,7 +1495,7 @@ def remove_point(conversation_id: int, point_id: int) -> dict[str, Any]:
 @app.post("/api/conversations/{conversation_id}/points")
 def add_point(conversation_id: int, payload: PointAssignment) -> dict[str, Any]:
     if (payload.point_id is None) == (payload.point_name is None):
-        raise HTTPException(400, "请提供已有知识点 ID 或新知识点名称")
+        raise HTTPException(400, "请选择知识点或输入新名称")
     with connect() as db:
         conversation = db.execute("SELECT course_id FROM conversation WHERE conversation_id=? AND owner_id=?", (conversation_id, DEMO_USER_ID)).fetchone()
         if not conversation:
@@ -1475,7 +1503,7 @@ def add_point(conversation_id: int, payload: PointAssignment) -> dict[str, Any]:
         if payload.point_id is not None:
             point = db.execute("SELECT point_id,point_name FROM knowledge_point WHERE point_id=? AND course_id=?", (payload.point_id, conversation["course_id"])).fetchone()
             if not point:
-                raise HTTPException(404, "课程知识点不存在")
+                raise HTTPException(404, "知识点不存在")
             point_id, point_name = int(point["point_id"]), point["point_name"]
             created = False
         else:
@@ -1499,7 +1527,7 @@ def add_point(conversation_id: int, payload: PointAssignment) -> dict[str, Any]:
 @app.post("/api/conversations/{conversation_id}/tags")
 def add_tag(conversation_id: int, payload: TagInput) -> dict[str, Any]:
     if (payload.tag_id is None) == (payload.tag_name is None):
-        raise HTTPException(400, "请提供已有标签 ID 或新标签名称")
+        raise HTTPException(400, "请选择标签或输入新名称")
     with connect() as db:
         allowed = db.execute("SELECT 1 FROM conversation WHERE conversation_id=? AND owner_id=?", (conversation_id, DEMO_USER_ID)).fetchone()
         if not allowed:
@@ -1534,27 +1562,27 @@ def remove_tag(conversation_id: int, tag_id: int) -> dict[str, Any]:
 @app.patch("/api/conversations/{conversation_id}/classification")
 def review_classification(conversation_id: int, payload: ClassificationReview) -> dict[str, Any]:
     if payload.review_status not in {"PENDING", "CONFIRMED", "REVISED"}:
-        raise HTTPException(400, "分类审核状态无效")
+        raise HTTPException(400, "审核状态无效")
     with connect() as db:
         allowed = db.execute("SELECT 1 FROM conversation WHERE conversation_id=? AND owner_id=?", (conversation_id, DEMO_USER_ID)).fetchone()
         if not allowed:
             raise HTTPException(404, "会话不存在")
         row = db.execute("UPDATE conversation_annotation SET review_status=?,source=?,updated_at=? WHERE conversation_id=? RETURNING conversation_id,source,review_status,updated_at", (payload.review_status, "MANUAL" if payload.review_status != "PENDING" else "AUTO", now(), conversation_id)).fetchone()
         if not row:
-            raise HTTPException(404, "结构化标注不存在")
+            raise HTTPException(404, "整理记录不存在")
         return dict(row)
 
 
 @app.post("/api/reviews")
 def create_review(payload: ReviewInput) -> dict[str, Any]:
     if not payload.question.strip() or not payload.answer.strip():
-        raise HTTPException(400, "复习问题和答案不能为空")
+        raise HTTPException(400, "问题和答案不能为空")
     with connect() as db:
         message = db.execute("SELECT m.content FROM message m JOIN conversation c ON c.conversation_id=m.conversation_id WHERE m.message_id=? AND c.owner_id=?", (payload.message_id, DEMO_USER_ID)).fetchone()
         if not message:
-            raise HTTPException(403, "无权创建此复习卡")
+            raise HTTPException(403, "不能用这条消息生成复习卡")
         if payload.source_annotation_id is not None and not db.execute("SELECT 1 FROM annotation WHERE annotation_id=? AND message_id=? AND author_id=?", (payload.source_annotation_id, payload.message_id, DEMO_USER_ID)).fetchone():
-            raise HTTPException(400, "来源批注与当前消息不匹配")
+            raise HTTPException(400, "批注不属于这条消息")
         inserted = db.execute("INSERT INTO review_card(message_id,owner_id,question,answer,due_at) VALUES(?,?,?,?,datetime('now')) ON CONFLICT(owner_id,message_id) DO NOTHING RETURNING review_card_id", (payload.message_id, DEMO_USER_ID, payload.question.strip(), payload.answer.strip())).fetchone()
         if inserted and payload.source_annotation_id is not None:
             db.execute("INSERT INTO review_origin(review_card_id,annotation_id) VALUES(?,?)", (inserted[0], payload.source_annotation_id))
@@ -1612,9 +1640,9 @@ def complete_review(review_id: int, grade: str = Query(..., pattern="^(correct|w
         if expected_log_id is not None:
             latest = db.execute("SELECT COALESCE(MAX(review_log_id),0) FROM review_log WHERE review_card_id=?", (review_id,)).fetchone()[0]
             if expected_log_id != latest or (expected_due is not None and expected_due != card["due_at"]) or card["status"] != "ACTIVE":
-                raise HTTPException(409, "这张卡的复习记录或计划已有更新，队列已重新载入")
+                raise HTTPException(409, "复习卡已在别处更新，已重新加载队列")
         if card["status"] != "ACTIVE":
-            raise HTTPException(400, "该卡片已暂停或完成，请先恢复卡片")
+            raise HTTPException(400, "复习卡已暂停或已完成，请先恢复")
         return apply_review(db, card, grade, datetime.now(timezone.utc))
 
 
@@ -1625,7 +1653,7 @@ def review_history(review_card_id: int | None = None, limit: int = Query(20, ge=
         where = "r.owner_id=? AND c.owner_id=r.owner_id"
         if review_card_id is not None:
             if not owned_card(db, review_card_id):
-                raise HTTPException(404, "复习卡不存在或无权访问")
+                raise HTTPException(404, "复习卡不存在")
             where += " AND r.review_card_id=?"
             args.append(review_card_id)
         joins = "FROM review_log l JOIN review_card r ON r.review_card_id=l.review_card_id JOIN message m ON m.message_id=r.message_id JOIN conversation c ON c.conversation_id=m.conversation_id"
@@ -1694,7 +1722,7 @@ def export_json() -> Response:
 def export_structured() -> FileResponse:
     path = BASE_DIR / "staging" / "structured_manifest_final.jsonl"
     if not path.exists():
-        raise HTTPException(404, "结构化导出尚未生成")
+        raise HTTPException(404, "还没有结构化导出文件")
     return FileResponse(path, media_type="application/x-ndjson", filename="studyvault-structured.jsonl")
 
 
@@ -1702,7 +1730,7 @@ def export_structured() -> FileResponse:
 def export_manual_annotations() -> FileResponse:
     path = BASE_DIR / "staging" / "manual_annotations_all.jsonl"
     if not path.exists():
-        raise HTTPException(404, "人工标注尚未生成")
+        raise HTTPException(404, "还没有人工标注文件")
     return FileResponse(path, media_type="application/x-ndjson", filename="studyvault-manual-annotations.jsonl")
 
 
@@ -1754,6 +1782,7 @@ if __name__ == "__main__":
     actions.add_argument("--import-local", action="store_true")
     actions.add_argument("--restore-bundled", action="store_true", help="从附带的最终 JSONL 恢复全部会话和标注")
     actions.add_argument("--demo", action="store_true", help="恢复附带会话，并加上一学期的模拟学习记录（批注、复习卡、复习历史）")
+    actions.add_argument("--real-sample", action="store_true", help="追加 5 段脱敏后的作者真实学习会话，并对它们做导入体检")
     actions.add_argument("--import-file", metavar="PATH", help="导入会话文件，例如 ChatGPT 导出的 ZIP 或 conversations.json")
     parser.add_argument("--platform", default="ChatGPT", choices=sorted(PLATFORMS), help="--import-file 的来源平台")
     args = parser.parse_args()
@@ -1762,6 +1791,8 @@ if __name__ == "__main__":
             output = restore_bundled()
         elif args.demo:
             output = {"restore": restore_bundled(), "activity": seed_demo_activity()}
+        elif args.real_sample:
+            output = restore_real_sample()
         elif args.import_file:
             init_db()
             results = import_export_file(Path(args.import_file), args.platform)

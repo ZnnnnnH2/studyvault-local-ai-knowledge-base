@@ -68,7 +68,7 @@ TABLES = {
 
 def inspect_table(db, owner, table):
     if table not in TABLES:
-        raise HTTPException(404,"该表未收录在课程关系浏览器中")
+        raise HTTPException(404,"关系浏览器里没有这张表")
     title,group,scope=TABLES[table]
     columns=[dict(r) for r in db.execute('SELECT name,type,"notnull" AS required,pk FROM pragma_table_info(?) ORDER BY cid',(table,))]
     keys=[dict(r) for r in db.execute('SELECT id,seq,"from" AS field,"table" AS target,"to" AS target_field,on_delete FROM pragma_foreign_key_list(?) ORDER BY id,seq',(table,))]

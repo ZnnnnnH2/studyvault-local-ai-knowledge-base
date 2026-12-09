@@ -163,7 +163,7 @@ def add_member(db, group_id, name, alias, invite, token):
                   ON CONFLICT(token_hash) DO NOTHING""", (group_id, alias, digest(token))).rowcount
     member_row = db.execute("SELECT group_id,alias FROM group_member WHERE token_hash=?", (digest(token),)).fetchone()
     if member_row["group_id"] != group_id:
-        raise HTTPException(409, "成员凭据与当前小组不匹配")
+        raise HTTPException(409, "成员身份与小组不匹配")
     resumed = db.execute("UPDATE group_member SET active=1 WHERE group_id=? AND token_hash=? AND active=0",
                          (group_id, digest(token))).rowcount
     if added or resumed:
@@ -173,11 +173,11 @@ def add_member(db, group_id, name, alias, invite, token):
 
 def member(db, group_id, authorization, require_active=True):
     if not authorization.startswith("Bearer "):
-        raise HTTPException(401, "请先加入该小组")
+        raise HTTPException(401, "请先加入这个小组")
     row = db.execute("SELECT member_id,active FROM group_member WHERE group_id=? AND token_hash=?",
                      (group_id, digest(authorization[7:]))).fetchone()
     if not row or (require_active and not row["active"]):
-        raise HTTPException(403, "成员凭据与该小组不匹配")
+        raise HTTPException(403, "成员身份与小组不匹配")
     return row[0]
 
 
@@ -201,7 +201,7 @@ def join(payload: JoinGroup):
     with database() as db:
         row = db.execute("SELECT group_id,name FROM study_group WHERE invite_hash=?", (digest(payload.invite),)).fetchone()
         if not row:
-            raise HTTPException(404, "邀请码无效，请向小组成员核对")
+            raise HTTPException(404, "邀请码无效，请向组内成员确认")
         return add_member(db, row["group_id"], row["name"], payload.alias, payload.invite, payload.member_token)
 
 
@@ -238,14 +238,14 @@ def entry(group_id: int, entry_id: int, authorization: str = Header(""), entry_k
                             FROM shared_entry e JOIN shared_entry_identity k USING(entry_id) JOIN group_member m USING(member_id)
                             WHERE m.group_id=? AND e.entry_id=?""", (reader,group_id,entry_id)).fetchone()
         if not row:
-            raise HTTPException(404, "共享条目已撤回或不在该小组")
+            raise HTTPException(404, "分享的条目已撤回或不在这个小组")
         check_entry_key(row,entry_key)
         return dict(row)
 
 
 def check_entry_key(row,expected):
     if expected and row["entry_key"] != expected:
-        raise HTTPException(409,{"code":"ENTRY_REPLACED","message":"该编号对应的共享条目已更换，请刷新后重新选择。"})
+        raise HTTPException(409,{"code":"ENTRY_REPLACED","message":"分享的条目已更换，请刷新后重新选择"})
 
 
 @app.post("/groups/{group_id}/entries")
@@ -259,7 +259,7 @@ def publish(group_id: int, payload: SharedBatch, authorization: str = Header("")
                              (member_id,payload.request_id)).fetchone()
             if prior:
                 if prior["payload_hash"]!=payload_hash:
-                    raise HTTPException(409,"此分享请求已用于其他内容，请重新核对")
+                    raise HTTPException(409,"这次请求已用过，请重新分享")
                 keys=json.loads(prior["entry_keys_json"])
                 placeholders=",".join("?" for _ in keys)
                 active=db.execute(f"""SELECT COUNT(*) FROM shared_entry e JOIN shared_entry_identity k USING(entry_id)
@@ -305,7 +305,7 @@ def withdraw(group_id: int, entry_id: int, payload: EntryVersion | None = None, 
         if current and payload:
             check_entry_key(current,payload.entry_key)
         if current and current["version"] != (payload.version if payload else 1):
-            raise HTTPException(409, "共享条目已更新，请先核对最新内容再撤回")
+            raise HTTPException(409, "分享的条目已更新，请查看最新内容后再撤回")
         removed = db.execute("DELETE FROM shared_entry WHERE entry_id=? AND member_id=?", (entry_id, member_id)).rowcount
         if removed:
             mark_changed(db, group_id)
@@ -321,18 +321,18 @@ def replace(group_id: int, entry_id: int, payload: Replacement, authorization: s
                                 WHERE e.entry_id=? AND e.member_id=?""",
                              (entry_id,member_id)).fetchone()
         if not current:
-            raise HTTPException(404, "共享条目已撤回或无权替换")
+            raise HTTPException(404, "分享的条目已撤回或不能替换")
         check_entry_key(current,payload.entry_key)
         fingerprint = digest(payload.content)
         if current["fingerprint"] == fingerprint:
             return {"version":current["version"],"changed":False}
         if current["version"] != payload.version:
-            raise HTTPException(409, "其他窗口已更新此条目，请先核对最新版本")
+            raise HTTPException(409, "条目已在其他窗口更新，请查看最新版本")
         try:
             db.execute("""UPDATE shared_entry SET content=?,fingerprint=?,version=version+1,updated_at=CURRENT_TIMESTAMP
                           WHERE entry_id=? AND member_id=?""", (payload.content,fingerprint,entry_id,member_id))
         except sqlite3.IntegrityError as exc:
-            raise HTTPException(409, "你在组内已有相同内容的另一条记录") from exc
+            raise HTTPException(409, "你已在组内分享过相同内容") from exc
         mark_changed(db, group_id)
         return {"version":current["version"]+1,"changed":True}
 

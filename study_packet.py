@@ -144,7 +144,7 @@ def packet_entries(db, owner, folder_id, options):
 def collect(db, owner, folder_id, options, archive=None, stopped=None):
     folder=db.execute("SELECT name FROM topic_folder WHERE owner_id=? AND folder_id=?",(owner,folder_id)).fetchone()
     if not folder:
-        raise HTTPException(404,"找不到该专题夹")
+        raise HTTPException(404,"专题夹不存在")
     title=markdown_label(folder["name"])
     index=["# "+title,"","按课程列出此专题夹中收藏的消息。打开条目可查看所选原文。",""]
     exercises=["# 自测题单","","[返回专题目录](index.md)",""]
@@ -240,7 +240,7 @@ def create_router(backend):
             with packet_snapshot(backend,stopped,folder_id if options.anki else None) as db, zipfile.ZipFile(output,"w",compression=zipfile.ZIP_DEFLATED) as archive:
                 result=collect(db,backend.DEMO_USER_ID,folder_id,options,archive,stopped)
             if result["fingerprint"]!=options.expected:
-                raise HTTPException(409,"专题内容或附加记录已有变化，请核对更新后的范围")
+                raise HTTPException(409,"专题夹内容已变化，请重新核对范围")
             return TemporaryPacketResponse(output,media_type="application/zip",filename=f"StudyVault-topic-{folder_id}.zip",
                                            headers={"Cache-Control":"no-store"})
         except BaseException:

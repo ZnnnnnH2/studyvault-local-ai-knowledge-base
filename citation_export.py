@@ -29,11 +29,11 @@ def location_label(citation, locate):
         found=locate(citation)
     except HTTPException as error:
         if error.status_code==404:
-            return "原资料已移除，已保留回答时的原句。"
+            return "资料已移除，显示的是回答时的原句"
         raise
     line=found.get("match",{}).get("line")
     if line:
-        return f"按原句和上下文重新定位至当前资料第 {line} 行。" if found["state"]=="relocated" else f"已核对当前资料第 {line} 行。"
+        return f"已按原句重新定位到资料第 {line} 行" if found["state"]=="relocated" else f"已核对资料第 {line} 行"
     if found["total"]:
         quantity="至少 " if found.get("partial") else ""
         return f"当前资料中有{quantity}{found['total']} 处候选，需人工核对。"
@@ -92,7 +92,7 @@ def render(row, options, locate):
     citations=json.loads(row["response_json"]).get("citations",[])
     indices=sorted(set(options.indices))
     if indices[-1]>=len(citations):
-        raise HTTPException(422,"所选引文编号不在这条回答中")
+        raise HTTPException(422,"这条回答里没有所选的引用")
     items=[]
     for index in indices:
         c=citations[index];quote,position=citation_anchors.selectors(c)

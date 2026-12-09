@@ -33,7 +33,7 @@ class CitationExportTest(DatabaseTest):
         self.assertEqual(response.headers["cache-control"],"no-store")
         text=response.json()["content"]
         self.assertIn(self.phrase,text);self.assertIn("````text\n"+self.phrase+"\n````",text)
-        self.assertIn("甲讲义",text);self.assertIn("当前资料第 2 行",text)
+        self.assertIn("甲讲义",text);self.assertIn("资料第 2 行",text)
         for hidden in ("乙库哨兵","另一本资料","私有相邻前文","私有相邻后文","私人问题备注"):
             self.assertNotIn(hidden,text)
         opt=self.export(context=True,question=True,titles=False).json()["content"]
@@ -62,7 +62,7 @@ class CitationExportTest(DatabaseTest):
         self.client.delete(f"/api/study/materials/{self.mid}").raise_for_status()
         self.client.post("/api/study/materials",json={"title":"取代资料","content":"只在新库里出现的内容。"}).raise_for_status()
         text=self.export().json()["content"]
-        self.assertIn("原资料已移除",text);self.assertIn(self.phrase,text);self.assertNotIn("只在新库",text)
+        self.assertIn("资料已移除",text);self.assertIn(self.phrase,text);self.assertNotIn("只在新库",text)
         with app.connect() as db:
             raw=db.execute("SELECT response_json FROM qa_turn WHERE turn_id=?",(self.turn["turn_id"],)).fetchone()[0]
             result=json.loads(raw)

@@ -7,7 +7,7 @@
   let member = null, data = null, course = '', courseChosen = false, selected = null, sequence = 0, preview = null;
   // Notes are typed in Markdown-ish chat style; the summary reads better without the markup.
   const tidy = text => String(text ?? '').replace(/\*\*|__|`/g, '')
-    .replace(/^对话结束时还没弄懂：|^这段对话里 ?\d+ ?次说没懂，最后一次：|^学生指出：/, '').replace('\nAI 随后承认：', '\nAI 承认：');
+    .replace(/^你：|^对话结束时还没弄懂：|^这段对话里 ?\d+ ?次说没懂，最后一次：|^学生指出：/, '').replace('\nAI 随后承认：', '\nAI：');
 
   const base = () => `/api/study/groups/${member.membership_id}/issues`;
   const keyed = (path, params = {}) => `${base()}${path}?${new URLSearchParams({...params, membership_key: member.membership_key})}`;

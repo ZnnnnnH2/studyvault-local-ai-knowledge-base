@@ -53,7 +53,7 @@ class AnnotationPointTest(DatabaseTest):
             'course_id': other_course, 'point_name': '其他课程知识点', 'allow_similar': True}).json()
         response = self.create_annotation('跨课程', [other_point['point_id']])
         self.assertEqual(response.status_code, 400)
-        self.assertIn('不属于该会话课程', response.json()['detail'])
+        self.assertIn('不属于这门课程', response.json()['detail'])
         with app.connect() as db:
             self.assertEqual(db.execute('SELECT COUNT(*) FROM annotation').fetchone()[0], 0)
 

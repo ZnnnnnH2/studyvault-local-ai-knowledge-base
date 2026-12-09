@@ -19,7 +19,7 @@ def inspect(db, backend, log_id):
         JOIN conversation c USING(conversation_id) LEFT JOIN review_grade_receipt p USING(review_log_id)
         WHERE l.review_log_id=? AND r.owner_id=? AND c.owner_id=r.owner_id""",(log_id,backend.DEMO_USER_ID)).fetchone()
     if not event:
-        raise HTTPException(404,"这次评分已不存在")
+        raise HTTPException(404,"评分不存在")
     card=backend.owned_card(db,event["review_card_id"])
     changes=[dict(r) for r in db.execute("""SELECT before_grade,after_grade,changed_at FROM review_grade_change
         WHERE review_log_id=? ORDER BY rowid""",(log_id,))]
@@ -53,7 +53,7 @@ def create_router(backend):
         with backend.connect() as db:
             view=inspect(db,backend,log_id)[1]
             if ticket and ticket!=view["ticket"]:
-                raise HTTPException(409,"评分记录已更新，请从逐次复习记录重新打开")
+                raise HTTPException(409,"评分已更新，请从复习记录重新打开")
             return view
 
     @router.post("/{log_id}")
@@ -66,12 +66,12 @@ def create_router(backend):
             if prior:
                 if tuple(prior)==(log_id,payload.ticket,payload.grade):
                     return {"saved":True,"replayed":True}
-                raise HTTPException(409,"这份请求已经处理，请重新打开评分")
+                raise HTTPException(409,"请求已处理，请重新打开评分")
             if view["reason"] or view["ticket"]!=payload.ticket:
-                raise HTTPException(409,view["reason"] or "评分已有新的更正，请重新核对")
+                raise HTTPException(409,view["reason"] or "评分已被更正，请查看最新结果")
             next_grade=view["proposal"]
             if payload.grade!=next_grade["grade"]:
-                raise HTTPException(422,"请选择需要更正的结果")
+                raise HTTPException(422,"请选择要更正的结果")
             db.execute("""UPDATE review_card SET interval_days=:interval,review_count=:streak,ease_factor=:ease,
                 due_at=:due,lapse_count=:lapses WHERE review_card_id=:card""",dict(next_grade,card=event["review_card_id"]))
             db.execute("""UPDATE review_log SET grade=:grade,interval_after=:interval,streak_after=:streak,

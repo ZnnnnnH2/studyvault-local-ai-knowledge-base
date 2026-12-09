@@ -97,7 +97,7 @@ def comparison_result(db, owner, comparison_id):
     entry = db.execute("SELECT * FROM answer_comparison WHERE comparison_id=? AND owner_id=?",
                        (comparison_id, owner)).fetchone()
     if entry is None:
-        raise HTTPException(404, "这次对比已不存在")
+        raise HTTPException(404, "对比不存在")
     answers = [db.execute(ANSWERS + " AND m.message_id=?", (owner, entry[key])).fetchone()
                for key in ("answer_a", "answer_b")]
     if not all(answers):
@@ -116,12 +116,12 @@ def comparison_result(db, owner, comparison_id):
 def schedule(payload, completed=()):
     days = (payload.exam_date - payload.start_date).days
     if not 1 <= days <= 366:
-        raise HTTPException(422, "开始日须在考试前 1 至 366 天内")
+        raise HTTPException(422, "开始日期须在考试前 1–366 天内")
     chapters = list(dict.fromkeys(x.strip() for x in payload.chapters))
     if not payload.title.strip() or any(not x or len(x) > 100 for x in chapters):
-        raise HTTPException(422, "请填写计划名称，每个章节名为 1 至 100 字")
+        raise HTTPException(422, "请填写计划名称，章节名最多 100 字")
     if any(day < payload.start_date or day >= payload.exam_date for day in payload.availability):
-        raise HTTPException(422, "特殊日期须落在开始日至考试前一天")
+        raise HTTPException(422, "特殊日期须在开始日期和考试前一天之间")
     already_done = {(t["chapter"], t["activity"]) for t in completed}
     budgets = {day:payload.availability.get(day, payload.daily_minutes) for day in
                (payload.start_date + timedelta(days=n) for n in range(days))}
@@ -132,7 +132,7 @@ def schedule(payload, completed=()):
         if day in budgets:
             budgets[day] -= task["minutes"]
             if budgets[day] < 0:
-                raise HTTPException(422, f"{day} 的可用时间小于该日已完成的分钟数")
+                raise HTTPException(422, f"{day} 的可用时间少于当天已完成的时长")
     available = [day for day in budgets if budgets[day] >= 5]
     slots = sum(budgets[day] // 5 for day in available)
     lessons = [(c, "梳理概念与例题") for c in chapters if (c, "梳理概念与例题") not in already_done]
@@ -366,7 +366,7 @@ def create_router(backend):
             if group is not None:
                 anchor = db.execute(VISIBLE_ANSWERS + " AND m.message_id=?", (owner, group)).fetchone()
                 if not anchor:
-                    raise HTTPException(404, "该组原题已不在当前会话库")
+                    raise HTTPException(404, "原题所在的会话已移除")
                 predicate, value = "p.content=?", anchor["prompt"]
             else:
                 predicate, value = "p.content LIKE ? ESCAPE '\\'", escaped_match(q.strip())
@@ -390,13 +390,13 @@ def create_router(backend):
     @router.post("/comparisons")
     def create_comparison(payload: ComparisonInput):
         if len(set(payload.answer_ids)) != 2 or not payload.question.strip():
-            raise HTTPException(422, "请选择两个不同的已有回答并填写对比题目")
+            raise HTTPException(422, "请选择两个不同的回答并填写题目")
         with backend.connect() as db:
             rows = db.execute(VISIBLE_ANSWERS + " AND m.message_id IN (?,?)", (owner, *payload.answer_ids)).fetchall()
             if len(rows) != 2:
-                raise HTTPException(404, "找不到所选回答或对应的学生提问")
+                raise HTTPException(404, "所选回答或对应的提问不存在")
             if rows[0]["prompt"].strip() != rows[1]["prompt"].strip() and not payload.confirm_same_question:
-                raise HTTPException(422, "两条原始提问文字有差异，请核对后确认属于同一道题")
+                raise HTTPException(422, "两条提问的文字不同，请确认是同一道题")
             first, second = payload.answer_ids if secrets.randbelow(2) else reversed(payload.answer_ids)
             key = db.execute("""INSERT INTO answer_comparison(owner_id,question,answer_a,answer_b)
                 VALUES(?,?,?,?)""", (owner, payload.question.strip(), first, second)).lastrowid
@@ -428,10 +428,10 @@ def create_router(backend):
         with backend.connect() as db:
             result = comparison_result(db, owner, key)
             if result["verdict"]:
-                raise HTTPException(409, "此判断已提交并揭晓")
+                raise HTTPException(409, "这次判断已提交")
             quote = payload.evidence_quote.strip()
             if not quote or quote not in result["answers"][payload.evidence_side]:
-                raise HTTPException(422, "请从所选回答摘录一句原文作为依据")
+                raise HTTPException(422, "请从回答中摘录一句原文作为依据")
             db.execute("""UPDATE answer_comparison SET verdict=?,evidence_side=?,evidence_quote=?
                 WHERE comparison_id=? AND owner_id=? AND verdict IS NULL""",
                 (payload.verdict, payload.evidence_side, quote, key, owner))
@@ -458,9 +458,9 @@ def create_router(backend):
             if not old:
                 raise HTTPException(404, "复习计划不存在")
             if old["revision"] != payload.revision:
-                raise HTTPException(409, "计划已在其他页面更新，请重新打开计划后调整")
+                raise HTTPException(409, "计划已在其他页面更新，请重新打开")
             if old["course_id"] != payload.course_id:
-                raise HTTPException(422, "修改计划时请使用原课程")
+                raise HTTPException(422, "计划的课程不能修改")
             done = db.execute("SELECT * FROM exam_task WHERE plan_id=? AND done=1", (key,)).fetchall()
             tasks = schedule(payload, done)
             db.execute("""UPDATE exam_plan SET title=?,start_date=?,exam_date=?,daily_minutes=?,revision=revision+1
@@ -476,7 +476,7 @@ def create_router(backend):
                 JOIN course c USING(course_id) JOIN exam_plan_calendar cal USING(plan_id)
                 WHERE p.plan_id=? AND p.owner_id=?""",(key,owner)).fetchone()
             if row is None:
-                raise HTTPException(404, "未找到这份计划的日历")
+                raise HTTPException(404, "计划的日历不存在")
             events = db.execute("""SELECT * FROM (SELECT t.*,row_number() OVER
                 (PARTITION BY chapter,activity ORDER BY active DESC,task_id DESC) pos
                 FROM exam_task t WHERE plan_id=?) WHERE pos=1 ORDER BY study_date,task_id""",(key,)).fetchall()
@@ -528,7 +528,7 @@ def create_router(backend):
             if not plan:
                 raise HTTPException(404, "复习任务不存在")
             if payload.revision is not None and plan["revision"] != payload.revision:
-                raise HTTPException(409, "计划已更新，请刷新后核对任务")
+                raise HTTPException(409, "计划已更新，请刷新")
             if plan["done"] != payload.done:
                 db.execute("UPDATE exam_task SET done=? WHERE task_id=?", (payload.done,key))
                 db.execute("UPDATE exam_plan SET revision=revision+1 WHERE plan_id=?", (plan["plan_id"],))
@@ -571,7 +571,7 @@ def create_router(backend):
     def add_exam_source(payload: ExamSource):
         title, question, url = (s.strip() for s in (payload.source_title, payload.question, payload.source_url))
         if not title or not question:
-            raise HTTPException(422, "请填写可核对的出处和题干")
+            raise HTTPException(422, "请填写出处和题干")
         if url or payload.kind == "web":
             try:
                 loc = urlsplit(url)
@@ -579,11 +579,11 @@ def create_router(backend):
             except ValueError:
                 valid = False
             if not valid:
-                raise HTTPException(422, "网络资料需要完整的 http 或 https 来源链接")
+                raise HTTPException(422, "请填写完整的 http 或 https 链接")
         with backend.connect() as db:
             if not db.execute("SELECT 1 FROM knowledge_point WHERE point_id=? AND course_id=?",
                               (payload.point_id, payload.course_id)).fetchone():
-                raise HTTPException(422, "知识点与资料课程不匹配")
+                raise HTTPException(422, "知识点不属于资料所在的课程")
             db.execute("""INSERT INTO exam_source_question(owner_id,course_id,point_id,kind,source_title,source_url,question)
                 VALUES(?,?,?,?,?,?,?) ON CONFLICT(owner_id,course_id,point_id,kind,source_title,question)
                 DO UPDATE SET source_url=excluded.source_url""",

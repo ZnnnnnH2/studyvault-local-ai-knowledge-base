@@ -27,6 +27,11 @@ staging/*
 !staging/demo_activity.jsonl
 !staging/generate_classmates_corpus.py
 !staging/classmates_corpus_raw.jsonl
+!staging/real_sample_manifest.jsonl
+!staging/real_sample_annotations.jsonl
 
 # 演示小组的合成个人库（tools/seed_group_demo.py 生成）
 demo/
+
+# 本机脱敏词表（真实姓名、学校等），切勿提交
+.private_terms.local

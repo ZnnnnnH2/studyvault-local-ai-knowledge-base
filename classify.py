@@ -53,7 +53,7 @@ def create_router(backend: Any) -> APIRouter:
         row = db.execute("SELECT c.conversation_id,c.title,c.summary,c.course_id,co.course_name FROM conversation c JOIN course co USING(course_id) WHERE c.conversation_id=? AND c.owner_id=?",
                          (conversation_id, backend.DEMO_USER_ID)).fetchone()
         if not row:
-            raise HTTPException(404, "会话不存在或无权访问")
+            raise HTTPException(404, "会话不存在")
         dialogue, used = [], 0
         for message in db.execute("SELECT speaker,content FROM message WHERE conversation_id=? ORDER BY seq_no", (conversation_id,)):
             piece = f"{'学生' if message['speaker'] == 'user' else 'AI'}：{message['content']}"[: MAX_CONTEXT_CHARS - used]
@@ -120,7 +120,7 @@ def create_router(backend: Any) -> APIRouter:
         except HTTPException:
             raise
         except Exception as exc:  # noqa: BLE001 - network / model output problems
-            raise HTTPException(502, f"大模型建议失败：{exc}") from exc
+            raise HTTPException(502, f"AI 建议失败：{exc}") from exc
 
     @router.post("/api/classify/unclassified")
     def classify_unclassified() -> dict[str, Any]:

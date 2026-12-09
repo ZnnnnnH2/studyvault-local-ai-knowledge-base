@@ -139,7 +139,7 @@ def copy_sequences(source, target):
         if table not in incrementing:
             continue
         if not isinstance(seq,int) or seq < 0:
-            raise ValueError("自动编号记录无效")
+            raise ValueError("备份中的自动编号记录无效")
         updated = target.execute("UPDATE sqlite_sequence SET seq=MAX(seq,?) WHERE name=?", (seq,table))
         if not updated.rowcount:
             target.execute("INSERT INTO sqlite_sequence(name,seq) VALUES(?,?)", (table,seq))
@@ -148,14 +148,14 @@ def copy_sequences(source, target):
 def prepare(backend, uploaded, prepared):
     with uploaded.open("rb") as stream:
         if stream.read(16) != b"SQLite format 3\x00":
-            raise ValueError("该文件不是 SQLite 完整备份")
+            raise ValueError("这个文件不是完整的 SQLite 备份")
     with closing(sqlite3.connect(uploaded.as_uri() + "?mode=ro&immutable=1", uri=True)) as src, closing(sqlite3.connect(prepared)) as dst:
         src.execute("PRAGMA trusted_schema=OFF")
         src.execute("PRAGMA query_only=ON")
         dst.executescript(backend.SCHEMA)
         expected, actual = table_types(dst), table_types(src)
         if not REQUIRED.issubset(actual):
-            raise ValueError("备份不是受支持的 StudyVault 数据库")
+            raise ValueError("不是 StudyVault 的备份文件")
         for name, type_ in actual.items():
             # The first release used standalone FTS5, whose content shadow table
             # no longer exists in the external-content index. Neither is copied.
@@ -169,7 +169,7 @@ def prepare(backend, uploaded, prepared):
         if not set(src.execute("SELECT type,name FROM sqlite_master WHERE type IN ('trigger','view')")) <= allowed:
             raise ValueError("备份包含不支持的触发器或视图")
         if src.execute("PRAGMA integrity_check").fetchone()[0] != "ok" or src.execute("PRAGMA foreign_key_check").fetchone():
-            raise ValueError("备份完整性或外键检查失败")
+            raise ValueError("备份未通过完整性或外键检查")
         missing = set()
         with dst:
             dst.execute("BEGIN")
@@ -193,6 +193,6 @@ def prepare(backend, uploaded, prepared):
             copy_sequences(src,dst)
             backend.backfill_legacy_values(dst,missing)
             if not dst.execute("SELECT 1 FROM app_user WHERE user_id=?", (backend.DEMO_USER_ID,)).fetchone():
-                raise ValueError("备份缺少当前演示账户")
+                raise ValueError("备份里没有当前账户")
             if dst.execute("PRAGMA foreign_key_check").fetchone() or dst.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                 raise ValueError("重建后的备份未通过完整性检查")

@@ -269,7 +269,7 @@ def chapter_matches(db, owner, course_id, chapters, limit=0, offset=0, pending_l
 def folder_name(value: str) -> tuple[str, str]:
     name = " ".join(unicodedata.normalize("NFKC", value).split())
     if not name or len(name) > 80:
-        raise HTTPException(400, "请输入 1 至 80 字的专题夹名称")
+        raise HTTPException(400, "请输入专题夹名称，最多 80 字")
     return name, name.casefold()
 
 
@@ -338,9 +338,9 @@ def create_router(backend: Any) -> APIRouter:
                                  (course_id, chapter_no)).fetchone()
             if not chapter or not db.execute("SELECT 1 FROM conversation c WHERE " + ACTIVE_COURSE + " AND c.conversation_id=?",
                                              (owner, course_id, cid)).fetchone():
-                raise HTTPException(404, "本课程中的章节或可见会话已更新")
+                raise HTTPException(404, "课程的章节或会话已更新，请刷新后重试")
             if chapter["title"] != payload.expected_title:
-                raise HTTPException(409, "目录中的章名已更新，请核对最新章节后再归入")
+                raise HTTPException(409, "章名已更新，请刷新后再归入")
             created = db.execute("""INSERT OR IGNORE INTO syllabus_conversation(owner_id,course_id,chapter_no,conversation_id)
                 VALUES(?,?,?,?)""", (owner, course_id, chapter_no, cid)).rowcount
             return {"created": bool(created), "chapter_no": chapter_no}
@@ -382,10 +382,10 @@ def create_router(backend: Any) -> APIRouter:
             row = db.execute("SELECT title,keywords_json,source FROM syllabus_chapter WHERE course_id=? AND chapter_no=?",
                              (course_id,chapter_no)).fetchone()
             if not row:
-                raise HTTPException(404, "本章已移除，请重新读取课程目录")
+                raise HTTPException(404, "这一章已移除，请刷新目录")
             previous = json.loads(row["keywords_json"])
             if row["title"] != payload.title or (previous != payload.previous and previous != keywords):
-                raise HTTPException(409, {"message":"本章已被更新，可载入最新匹配词后继续编辑。",
+                raise HTTPException(409, {"message":"这一章已更新，请载入最新匹配词后继续编辑",
                                           "title":row["title"], "keywords":previous})
             if previous != keywords:
                 source = row["source"]
@@ -405,12 +405,12 @@ def create_router(backend: Any) -> APIRouter:
     def update_memberships(mid: int, payload: FolderChanges):
         adding, removing = set(payload.add), set(payload.remove)
         if adding & removing:
-            raise HTTPException(400, "同一专题夹的操作重复，请重新选择")
+            raise HTTPException(400, "专题夹操作重复，请重新选择")
         with backend.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             if not db.execute("SELECT 1 FROM message m JOIN conversation c USING(conversation_id) "
                               "WHERE m.message_id=? AND c.owner_id=?", (mid, owner)).fetchone():
-                raise HTTPException(404, "消息不存在或无权访问")
+                raise HTTPException(404, "消息不存在")
             for fid in adding | removing:
                 require_folder(db, fid)
             db.executemany("INSERT OR IGNORE INTO topic_folder_message(folder_id,message_id) VALUES(?,?)",
@@ -436,7 +436,7 @@ def create_router(backend: Any) -> APIRouter:
             try:
                 fid = db.execute("INSERT INTO topic_folder(owner_id,name,name_key) VALUES(?,?,?)", (owner, name, key)).lastrowid
             except sqlite3.IntegrityError as e:
-                raise HTTPException(409, "已存在同名专题夹") from e
+                raise HTTPException(409, "专题夹名称已存在") from e
             return {"folder_id": fid, "name": name}
 
     @router.patch("/folders/{fid}")
@@ -447,7 +447,7 @@ def create_router(backend: Any) -> APIRouter:
             try:
                 db.execute("UPDATE topic_folder SET name=?,name_key=? WHERE folder_id=?", (name, key, fid))
             except sqlite3.IntegrityError as e:
-                raise HTTPException(409, "已存在同名专题夹") from e
+                raise HTTPException(409, "专题夹名称已存在") from e
             return {"folder_id": fid, "name": name}
 
     @router.delete("/folders/{fid}")
@@ -469,7 +469,7 @@ def create_router(backend: Any) -> APIRouter:
             require_folder(db, fid)
             if not db.execute("SELECT 1 FROM message m JOIN conversation c USING(conversation_id) "
                               "WHERE m.message_id=? AND c.owner_id=?", (mid, owner)).fetchone():
-                raise HTTPException(404, "消息不存在或无权访问")
+                raise HTTPException(404, "消息不存在")
             added = db.execute("INSERT OR IGNORE INTO topic_folder_message(folder_id,message_id) VALUES(?,?)", (fid, mid)).rowcount
             return {"added": bool(added)}
 

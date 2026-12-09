@@ -37,7 +37,7 @@ async def exercise(service,folder,capture):
             # A second window edits a selected note after the current preview.
             await page.request.patch(service+'/api/annotations/1',data={'content':'已在另一页面修订'})
             await dialog.locator('[data-download]').click()
-            await expect(dialog.locator('[role=status]')).to_contain_text('已有变化')
+            await expect(dialog.locator('[role=status]')).to_contain_text('内容已变化')
             await dialog.locator('[name=anki]').focus()
             await dialog.locator('[name=anki]').press('Space')
             await expect(dialog).to_contain_text('复习卡 1（自测题单和 Anki 牌组）')

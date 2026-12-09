@@ -54,7 +54,7 @@ def documents(stream):
 
     token = next_token()
     if token not in ('[','{'):
-        raise ValueError('会话 JSON 需要以数组或对象开头')
+        raise ValueError('会话 JSON 格式无效，应以数组或对象开头')
     array = token == '['
     if array:
         pending = pending[1:]
@@ -72,7 +72,7 @@ def documents(stream):
                 except json.JSONDecodeError as exc:
                     data = stream.read(read_size)
                     if not data:
-                        raise ValueError('会话 JSON 结构不完整或格式无效') from exc
+                        raise ValueError('会话 JSON 格式无效') from exc
                     pending += data
                     read_size *= 2
             pending = pending[end:]
@@ -84,9 +84,9 @@ def documents(stream):
             if separator == ']':
                 break
             if separator != ',':
-                raise ValueError('会话 JSON 数组缺少逗号或结束标记')
+                raise ValueError('会话 JSON 格式无效，数组缺少逗号或结束符')
     if next_token():
-        raise ValueError('会话 JSON 末尾含有额外内容')
+        raise ValueError('会话 JSON 末尾有多余内容')
 
 
 def source_label(name,member):
@@ -125,7 +125,7 @@ def load_parsed(row):
 @contextmanager
 def contents(path,platform,budget):
     if platform not in ('auto','ChatGPT'):
-        raise ValueError('ChatGPT 导出 ZIP 请使用自动识别或 ChatGPT 来源平台')
+        raise ValueError('ChatGPT 导出的 ZIP 请选择自动识别或 ChatGPT')
     try:
         archive = ZipFile(path)
     except BadZipFile as exc:
@@ -133,7 +133,7 @@ def contents(path,platform,budget):
     with archive:
         entries,duplicates,ignored = members(archive)
         if not entries:
-            raise ValueError('ZIP 中没有支持的会话 JSON。请选择 conversations.json 或编号分片，也可以单独上传会话文件。')
+            raise ValueError('ZIP 里没有会话 JSON，请选择 conversations.json 或单独上传会话文件')
         size = sum(entry.file_size for entry in entries)
         if size > budget:
             raise ArchiveSizeError('这批会话文件解压后合计超过 100 MiB。可从 ZIP 选出需要的会话 JSON，分批上传。')
@@ -149,7 +149,7 @@ def inspect(path,name,platform,file_index,start,spool_path,budget,backend,inspec
                 begin = spool.tell()
                 try:
                     if entry.filename.casefold() in duplicates:
-                        raise ValueError('ZIP 中存在同名会话文件，请分别上传需要的会话 JSON')
+                        raise ValueError('ZIP 里有同名会话文件，请分别上传')
                     with closing(conversation_records(archive,entry,backend.chatgpt_candidates)) as records:
                         found = inspect_records(records,label,'ChatGPT',file_index,start+len(rows),spool=spool,
                                                 archive_name=name,member_name=entry.filename)
@@ -170,7 +170,7 @@ def prepared(path,platform,parse):
     with TemporaryFile(mode='w+b') as spool:
         with contents(path,platform,MAX_BATCH_BYTES) as (archive,entries,duplicates,_):
             if duplicates:
-                raise ValueError('ZIP 中存在同名会话文件，请分别导入需要的会话 JSON')
+                raise ValueError('ZIP 里有同名会话文件，请分别导入')
             for entry in entries:
                 label = source_label(path.name,entry.filename)
                 try:
@@ -183,7 +183,7 @@ def prepared(path,platform,parse):
                 except READ_ERRORS as exc:
                     raise ValueError(f'{label} 无法导入：{exc}') from exc
         if not spool.tell():
-            raise ValueError('ZIP 中没有可导入的用户或助手消息')
+            raise ValueError('ZIP 里没有可导入的消息')
         spool.seek(0)
         for record in spool:
             yield json.loads(record)

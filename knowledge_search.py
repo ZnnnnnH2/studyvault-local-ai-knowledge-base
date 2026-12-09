@@ -200,19 +200,19 @@ def embed(texts: list[str]) -> list[tuple[float, ...]]:
                            headers={"Content-Type": "application/json"})
         with connection.getresponse() as response:
             if response.status != 200:
-                raise ValueError("本机模型服务返回错误")
+                raise ValueError("Ollama 返回错误，请稍后重试")
             embeddings = json.load(response)["embeddings"]
         if not isinstance(embeddings, list) or len(embeddings) != len(texts):
-            raise ValueError("向量数目不匹配")
+            raise ValueError("模型返回的结果数量不对，请重试")
         output = []
         for vector in embeddings:
             norm = math.sqrt(sum(x*x for x in vector))
             if not 1 <= len(vector) <= 8192 or not math.isfinite(norm) or norm <= 0:
-                raise ValueError("向量无效")
+                raise ValueError("模型返回的结果无效，请重试")
             output.append(tuple(x/norm for x in vector))
         return output
     except (OSError, ValueError, KeyError, TypeError, HTTPProtocolError) as error:
-        raise HTTPException(503, "本机向量模型暂不可用，请检查 Ollama 和 bge-m3。") from error
+        raise HTTPException(503, "语义搜索不可用，请启动 Ollama 并安装 bge-m3") from error
     finally:
         connection.close()
 
@@ -418,11 +418,11 @@ def create_search_router(backend: Any) -> APIRouter:
         connected = Path(db.execute("PRAGMA database_list").fetchone()[2]).resolve()
         with JOBS_LOCK:
             if path != connected or _generations[path] != generation:
-                raise HTTPException(409,"数据库已切换，旧索引任务已停止")
+                raise HTTPException(409,"数据库已切换，索引已停止")
 
     def build_slice(path, generation, cursor, *, wait, stop=None):
         if not INDEX_LOCK.acquire(blocking=wait):
-            raise HTTPException(409,"另一个窗口正在建立索引")
+            raise HTTPException(409,"索引正在其他窗口建立，请稍后再试")
         try:
             if stop is not None and stop.is_set():
                 return cursor, 0, False
@@ -490,7 +490,7 @@ def create_search_router(backend: Any) -> APIRouter:
             generation = _generations[path]
             job = _jobs.get(path)
             if job and job.status in {"running","pausing"}:
-                raise HTTPException(409,"后台索引任务正在运行")
+                raise HTTPException(409,"索引正在建立，请稍后再试")
         build_slice(path,generation,0,wait=False)
         return index_snapshot()
 
@@ -520,7 +520,7 @@ def create_search_router(backend: Any) -> APIRouter:
         with JOBS_LOCK:
             job = _jobs.get(path)
             if job_id and (not job or job.job_id != job_id):
-                raise HTTPException(409,"索引任务已更新，请刷新进度")
+                raise HTTPException(409,"索引进度已更新，请刷新")
             if job and job.status == "running":
                 job.status = "pausing"
                 job.stop.set()
@@ -535,7 +535,7 @@ def create_search_router(backend: Any) -> APIRouter:
                review_status: str | None = Query(None, pattern="^(due|active|none)$")):
         q = q.strip()
         if not q:
-            raise HTTPException(400, "请输入检索词")
+            raise HTTPException(400, "请输入搜索词")
         where, args = ["c.owner_id=?", ACTIVE], [owner]
         for column, value in (("course_id",course_id), ("source_id",source_id)):
             if value is not None:
@@ -567,7 +567,7 @@ def create_search_router(backend: Any) -> APIRouter:
             result = rank(items,documents,q,limit,offset,memo,reused,degraded,evidence)
         with JOBS_LOCK:
             if _generations[path] != scope[1]:
-                raise HTTPException(409,"数据库已恢复，请重新检索")
+                raise HTTPException(409,"数据库已恢复，请重新搜索")
         return result
 
     return router

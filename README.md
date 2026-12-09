@@ -35,7 +35,9 @@ uv run uvicorn group_server:app --host 127.0.0.1 --port 8766
 1. 恢复仓库附带的 90 段合成学习对话（4 门课、6 个来源平台、一学期的时间跨度），等同于 `--restore-bundled`。
 2. 在其上补一学期的模拟学习记录：疑问、AI 答错的纠错、重点、复习卡和每次复习的结果、收藏和阅读进度。复习历史经由真实的调度函数重放，并整体平移到今天，所以复习队列里有当天到期的卡。
 
-只想要对话、不要模拟记录时用 `--restore-bundled`。这些数据全部是合成的，生成和核查方式见 [DATA_POLICY.md](DATA_POLICY.md)。数据库默认写在项目目录的 `studyvault.db`（被 Git 忽略），可用环境变量 `STUDYVAULT_DB` 指定别处。
+只想要对话、不要模拟记录时用 `--restore-bundled`。这些数据全部是合成的，生成和核查方式见 [DATA_POLICY.md](DATA_POLICY.md)。
+
+再加 `uv run python app.py --real-sample`，会追加 5 段作者本人的真实学习会话（已脱敏，标签“真实会话”），并对它们做导入体检。合成对话里学生质疑 AI 的说法比较规整，真实会话里更多是“你是在骗我吧”这样的直接质问，两者可以对照着看。数据库默认写在项目目录的 `studyvault.db`（被 Git 忽略），可用环境变量 `STUDYVAULT_DB` 指定别处。
 
 ### 导入自己的对话
 

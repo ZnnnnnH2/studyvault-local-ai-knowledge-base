@@ -175,7 +175,7 @@ def create_router(backend: Any) -> APIRouter:
                 " JOIN conversation c USING(conversation_id) WHERE a.annotation_id=? AND c.owner_id=? AND a.author_id=c.owner_id AND a.annotation_type IN ('QUESTION','CORRECTION')",
                 (annotation_id, backend.DEMO_USER_ID)).fetchone()
         if not row:
-            raise HTTPException(404, "错题不存在或无权访问")
+            raise HTTPException(404, "错题不存在")
         question = (payload.question or "").strip() or (row["content"] if row["annotation_type"] == "QUESTION" else f"这里 AI 哪里说错了？正确的是什么？（{row['content'][:40]}…）")
         answer = (payload.answer or "").strip() or (row["content"] if row["annotation_type"] == "CORRECTION" else row["message"])
         return backend.create_review(backend.ReviewInput(message_id=row["message_id"], question=question, answer=answer, source_annotation_id=annotation_id))

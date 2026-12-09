@@ -45,7 +45,7 @@ def selection(db, owner, spec):
     if spec.scope=="repeat":
         if not spec.repeat_round or not db.execute("SELECT 1 FROM rehearsal_round WHERE round_id=? AND owner_id=?",
                                                     (str(spec.repeat_round),owner)).fetchone():
-            raise HTTPException(404,"找不到可重新练习的自测记录")
+            raise HTTPException(404,"自测记录不存在")
         where.append("EXISTS(SELECT 1 FROM rehearsal_item i WHERE i.round_id=? AND i.card_id=r.review_card_id AND i.outcome='wrong')")
         args.append(str(spec.repeat_round))
     scope = CARD_RELATIONS + " WHERE " + " AND ".join(where)
@@ -62,7 +62,7 @@ def own_round(db, owner, key):
         LEFT JOIN course co USING(course_id) LEFT JOIN knowledge_point k USING(point_id)
         WHERE rr.round_id=? AND rr.owner_id=?""",(key,owner)).fetchone()
     if row is None:
-        raise HTTPException(404,"这次自测不存在")
+        raise HTTPException(404,"自测不存在")
     return row
 
 
@@ -111,11 +111,11 @@ def create_router(backend):
             existing=db.execute("SELECT owner_id,request_json FROM rehearsal_round WHERE round_id=?",(key,)).fetchone()
             if existing:
                 if existing["owner_id"]!=owner or existing["request_json"]!=criteria:
-                    raise HTTPException(409,"这份创建请求已被使用，请重新开始")
+                    raise HTTPException(409,"请求已用过，请重新开始")
                 return progress(db,owner,key)
             _, rows=selection(db,owner,spec)
             if not rows:
-                raise HTTPException(422,"这个范围没有可练习的卡片")
+                raise HTTPException(422,"这个范围内没有复习卡")
             db.execute("""INSERT INTO rehearsal_round(round_id,owner_id,course_id,point_id,scope,ordering,size_limit,request_json)
                 VALUES(?,?,?,?,?,?,?,?)""",(key,owner,spec.course_id,spec.point_id,spec.scope,spec.ordering,spec.limit,criteria))
             db.executemany("INSERT INTO rehearsal_item(round_id,position,card_id) VALUES(?,?,?)",
@@ -147,7 +147,7 @@ def create_router(backend):
             if row and row["outcome"]==answer.outcome:
                 return result
             if not result["current"] or result["current"]["position"]!=answer.position:
-                raise HTTPException(409,"这次自测已经更新，请查看当前进度")
+                raise HTTPException(409,"自测已更新，请查看最新进度")
             db.execute("UPDATE rehearsal_item SET outcome=?,answered_at=CURRENT_TIMESTAMP WHERE round_id=? AND position=?",
                        (answer.outcome,key,answer.position))
             return progress(db,owner,key)

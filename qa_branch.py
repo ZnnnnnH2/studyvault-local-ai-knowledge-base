@@ -27,9 +27,9 @@ def outline(db, rows, fields):
 def get_turn(db, owner, turn_id, expected=None):
     row = db.execute("SELECT * FROM qa_turn WHERE owner_id=? AND turn_id=?", (owner, turn_id)).fetchone()
     if not row:
-        raise HTTPException(404, "该问答节点不存在")
+        raise HTTPException(404, "问答不存在")
     if expected and turn_identity(row) != expected:
-        raise HTTPException(409, {"code":"TURN_REPLACED","message":"个人库中的问答记录已更换，请重新打开问答历史"})
+        raise HTTPException(409, {"code":"TURN_REPLACED","message":"问答记录已更换，请重新打开历史"})
     return row
 
 
@@ -50,7 +50,7 @@ def result(row):
 def previous_request(db, owner, payload, digest):
     row = db.execute("SELECT * FROM qa_turn WHERE owner_id=? AND request_key=?", (owner, payload.request_id)).fetchone()
     if row and row["request_hash"] != digest:
-        raise HTTPException(409, "此请求已用于其他问题")
+        raise HTTPException(409, "这次请求已用于其他问题，请重新提问")
     return result(row) if row else None
 
 
@@ -70,15 +70,15 @@ def lineage(db, owner, payload, current_sources):
     parent = get_turn(db, owner, payload.parent_turn_id, payload.parent_turn_key)
     saved = {(s["kind"], s["id"]): s for s in json.loads(parent["sources_json"])}
     if {(s["kind"], s["id"]) for s in current_sources} != set(saved):
-        raise HTTPException(409, "来源范围已改变，请按新选资料另起问答")
+        raise HTTPException(409, "资料范围已变化，请重新提问")
     for s in current_sources:
         before = saved[(s["kind"], s["id"])]
         if not before.get("source_key"):
-            raise HTTPException(409, "这条旧回答缺少来源身份，请重新勾选资料另起问答")
+            raise HTTPException(409, "这条回答缺少来源信息，请重新选择资料后提问")
         if before["source_key"] != s.get("source_key"):
-            raise HTTPException(409, "原资料已移除，请选择当前资料另起问答")
+            raise HTTPException(409, "资料已移除，请重新选择后提问")
         if before.get("fingerprint",s["fingerprint"]) != s["fingerprint"]:
-            raise HTTPException(409, "部分来源内容已更改，请按当前资料另起问答")
+            raise HTTPException(409, "部分资料已修改，请重新提问")
     # A short path of earlier questions resolves follow-up references. Answers are
     # always grounded anew in the selected material; siblings are never included.
     root = parent["root_id"] or parent["turn_id"]
@@ -130,7 +130,7 @@ def create_router(backend):
         with backend.connect() as db:
             root = get_turn(db, owner, root_id, turn_key)
             if root["parent_id"] is not None:
-                raise HTTPException(404, "问答根节点不存在")
+                raise HTTPException(404, "问答不存在")
             total = 1+db.execute("SELECT COUNT(*) FROM qa_turn WHERE owner_id=? AND root_id=?",(owner,root_id)).fetchone()[0]
             if compact and total>40:
                 return {"root_id":root_id,"nodes":[],"total":total,"browse":True}
@@ -147,12 +147,12 @@ def create_router(backend):
         with backend.connect() as db:
             root = get_turn(db,owner,root_id,turn_key)
             if root["parent_id"] is not None:
-                raise HTTPException(404,"问答根节点不存在")
+                raise HTTPException(404,"问答不存在")
             if (focus is None) != (focus_key is None):
-                raise HTTPException(422,"请选择带有身份标识的问题")
+                raise HTTPException(422,"请选择一个问题")
             node = get_turn(db,owner,focus,focus_key) if focus else root
             if (node["root_id"] or node["turn_id"]) != root_id:
-                raise HTTPException(404,"该问题不在本次问答树内")
+                raise HTTPException(404,"这个问题不在本次问答中")
             fields = ("turn_id","parent_id","question","created_at")
             def brief(row):
                 return dict({f:row[f] for f in fields},turn_key=turn_identity(row)) if row else None

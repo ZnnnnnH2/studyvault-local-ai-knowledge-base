@@ -45,13 +45,13 @@ COLUMNS = """ss.*,c.course_name AS current_course,s.platform_name AS current_sou
 def name_parts(value):
     name = " ".join(unicodedata.normalize("NFKC",value).split())
     if not name or len(name)>80:
-        raise HTTPException(400,"检索名称限 1 至 80 字")
+        raise HTTPException(400,"请输入名称，最多 80 字")
     return {"name":name,"name_key":name.casefold()}
 
 
 def criteria_values(db, criteria, owner):
     if criteria.search_mode=="hybrid" and criteria.q and (not criteria.q.strip() or len(criteria.q)>300):
-        raise HTTPException(400,"中文混合检索的查询限 1 至 300 字，也可留空使用筛选条件")
+        raise HTTPException(400,"搜索词最多 300 字")
     values = criteria.model_dump()
     for ref,(table,label) in REFERENCES.items():
         key = ref+"_id"
@@ -61,9 +61,9 @@ def criteria_values(db, criteria, owner):
             params = (values[key],owner) if ref=="tag" else (values[key],)
             row = db.execute(f"SELECT * FROM {table} WHERE {predicate}",params).fetchone()
             if row is None:
-                raise HTTPException(409,"课程、来源、标签或知识点已移除，请重新选择筛选条件")
+                raise HTTPException(409,"部分筛选条件已移除，请重新选择")
             if ref=="point" and criteria.course_id and row["course_id"]!=criteria.course_id:
-                raise HTTPException(400,"知识点与所选课程不一致")
+                raise HTTPException(400,"知识点不属于所选课程")
             values[ref+"_label"] = row[label]
     return values
 
@@ -80,9 +80,9 @@ def describe(row):
 def require(db, owner, search_id, expected=None):
     row = db.execute(f"SELECT {COLUMNS} {FROM} WHERE ss.owner_id=? AND ss.search_id=?",(owner,search_id)).fetchone()
     if not row:
-        raise HTTPException(404,"保存的检索已移除或不属于当前用户")
+        raise HTTPException(404,"保存的搜索已移除")
     if expected is not None and row["version"]!=expected:
-        raise HTTPException(409,"另一处已更新此检索，请重新载入后再操作")
+        raise HTTPException(409,"保存的搜索已在别处更新，请刷新后重试")
     return row
 
 
@@ -137,14 +137,14 @@ def create_saved_search_router(backend):
                            list(values.values()))
             except sqlite3.IntegrityError as error:
                 if db.execute("SELECT 1 FROM saved_library_search WHERE owner_id=? AND name_key=?",(owner,values["name_key"])).fetchone():
-                    raise HTTPException(409,"已存在同名检索，请换一个名称") from error
+                    raise HTTPException(409,"名称已存在，请换一个") from error
                 raise
             return describe(require(db,owner,search_id))
 
     @router.patch("/{search_id}")
     def update(search_id: str, payload: UpdateSearch):
         if payload.name is None and payload.criteria is None:
-            raise HTTPException(400,"请选择要更新的名称或检索条件")
+            raise HTTPException(400,"请修改名称或搜索条件")
         with backend.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             current = require(db,owner,search_id,payload.version)
@@ -161,7 +161,7 @@ def create_saved_search_router(backend):
             except sqlite3.IntegrityError as error:
                 if "name_key" in changes and db.execute("SELECT 1 FROM saved_library_search WHERE owner_id=? AND name_key=? AND search_id<>?",
                                                        (owner,changes["name_key"],search_id)).fetchone():
-                    raise HTTPException(409,"已存在同名检索，请换一个名称") from error
+                    raise HTTPException(409,"名称已存在，请换一个") from error
                 raise
             return describe(require(db,owner,search_id))
 

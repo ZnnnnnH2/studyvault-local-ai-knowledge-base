@@ -497,7 +497,7 @@
         if (version !== draftVersion) return;
         if (reviewFailure(err)) return;
         lastPreview = null;
-        $('#ss-review-status').textContent = `${err.message}，请重试`;
+        $('#ss-review-status').textContent = /请/.test(err.message) ? err.message : `${err.message}，请重试`;
         if (target && (err.status===404 || err.detail?.code==='ENTRY_REPLACED')) {
           $('#ss-review-status').textContent='要替换的分享已撤回或已被替换。请点击「取消替换」，然后重新分享。';
           $('#ss-edit-target [data-latest]').hidden=true;

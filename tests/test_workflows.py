@@ -98,7 +98,7 @@ class RestoreTest(DatabaseTest):
         dump_jsonl(self.manifest, [new, *rows])
         dump_jsonl(self.annotations, [note, *notes])
         before = self.table_counts()
-        with self.assertRaisesRegex(ValueError, '恢复冲突'):
+        with self.assertRaisesRegex(ValueError, '已撤销本次恢复'):
             self.restore()
         self.assertEqual(self.table_counts(), before)
 

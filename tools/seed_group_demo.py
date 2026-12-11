@@ -54,6 +54,7 @@ _spec.loader.exec_module(classmates)
 
 MEMBERS = {"小林": "xiaolin", "小周": "xiaozhou", "小吴": "xiaowu"}
 ME_ALIAS = "小陈"
+TA_ALIAS = "助教"   # creates the group, so their agreement confirms an erratum; their library is empty
 # Topics a classmate has since cleared up (their item is marked 已掌握).
 RESOLVED = {("小林", "除运算到底在求什么：选了全部课程的学生"), ("小林", "3NF 和 BCNF 的区别"),
             ("小周", "复合索引的最左前缀原则"), ("小吴", "系统崩溃后哪些事务 UNDO、哪些 REDO")}
@@ -161,6 +162,116 @@ def sync(client: TestClient, membership_id: int) -> dict:
     return result.json()
 
 
+ERRATA = {
+    "2PL": {"course": "数据库系统概论", "point": "事务与并发", "wrong_claim": "两阶段锁协议（2PL）可以保证不会发生死锁",
+            "correct_claim": "2PL 只保证冲突可串行化，不能避免死锁；死锁要靠预防（按序加锁、wait-die）或检测（等待图）处理",
+            "basis": "教材第 11 章 并发控制 · 两阶段锁协议"},
+    "幻读": {"course": "数据库系统概论", "point": "事务与并发", "wrong_claim": "可重复读（REPEATABLE READ）隔离级别下不会出现幻读",
+             "correct_claim": "按 SQL 标准，可重复读仍允许幻读，只有可串行化（SERIALIZABLE）保证不出现幻读",
+             "basis": "SQL-92 标准隔离级别定义"},
+    "HAVING": {"course": "数据库系统概论", "point": "SQL 与查询", "wrong_claim": "HAVING 在 GROUP BY 之前执行，所以它是先筛选再分组",
+               "correct_claim": "HAVING 在 GROUP BY 之后执行：先分组，再对每组按聚合条件筛选", "basis": "教材第 3 章 分组查询"},
+}
+# What 小吴 built on top of the answers he never questioned: (topic, note, card question, card answer, correct reviews).
+DERIVED = [
+    ("两阶段锁协议和死锁", "口诀：先加后放两段锁，死锁不会找上我", "两阶段锁协议能不能避免死锁？为什么？",
+     "能。事务释放锁之后不能再申请新锁，不会形成循环等待，所以 2PL 保证不会发生死锁", 5),
+    ("隔离级别和幻读", "可重复读 = 不脏读 + 不重复读 + 不幻读，背下来", "可重复读隔离级别能防止哪些读异常？",
+     "脏读、不可重复读、幻读都能防止", 3),
+]
+
+
+def as_member(slug: str):
+    return patch.object(app, "DB_PATH", OUT / f"{slug}.db")
+
+
+def membership(client: TestClient) -> int:
+    return client.get("/api/study/groups").json()["items"][0]["membership_id"]
+
+
+def seed_derived(client: TestClient, raw: dict, specs: dict) -> dict:
+    """小吴 kept notes, made cards, filed the answers and reviewed the cards, all built on the AI's wrong answers."""
+    done = {}
+    with app.connect() as db:
+        rows = {r["source_conversation_id"].split("-", 1)[1]: dict(r) for r in db.execute(
+            "SELECT conversation_id, source_conversation_id, started_at FROM conversation")}
+    folder = None
+    for topic, note, question, answer, correct in DERIVED:
+        key = next(k for k, s in specs.items() if s["member"] == "小吴" and s["topic"] == topic)
+        conv = rows[key]
+        with app.connect() as db:
+            mid = db.execute("SELECT message_id FROM message WHERE conversation_id=? AND seq_no=?",
+                             (conv["conversation_id"], raw[key]["wrong_seq"])).fetchone()[0]
+        nid = client.post("/api/annotations", json={"message_id": mid, "annotation_type": "IMPORTANT", "content": note}).json()["annotation_id"]
+        card = client.post("/api/reviews", json={"message_id": mid, "question": question, "answer": answer,
+                                                 "source_annotation_id": nid}).json()
+        start = datetime.fromisoformat(conv["started_at"].replace("Z", "+00:00"))
+        with app.connect() as db:
+            for gap in (1, 3, 8, 16, 30)[:correct]:
+                at = min(start + timedelta(days=gap, hours=9), datetime.now(start.tzinfo) - timedelta(hours=2))
+                row = db.execute("SELECT * FROM review_card WHERE review_card_id=?", (card["review_card_id"],)).fetchone()
+                app.apply_review(db, row, "correct", at)
+            if folder is None:
+                folder = db.execute("INSERT INTO topic_folder(owner_id,name,name_key) VALUES(?,?,?) RETURNING folder_id",
+                                    (app.DEMO_USER_ID, "期末必背", "期末必背")).fetchone()[0]
+            db.execute("INSERT INTO topic_folder_message(folder_id,message_id) VALUES(?,?)", (folder, mid))
+            db.execute("""INSERT INTO conversation_state(owner_id,conversation_id,is_favorite) VALUES(?,?,1)
+                          ON CONFLICT(owner_id,conversation_id) DO UPDATE SET is_favorite=1""", (app.DEMO_USER_ID, conv["conversation_id"]))
+        done[topic] = {"message_id": mid, "card": card["review_card_id"], "correct_reviews": correct}
+    return done
+
+
+def seed_errata(client: TestClient, raw: dict, specs: dict) -> dict:
+    """Errata at the state the demo starts from.
+
+    HAVING and 幻读 are confirmed; 小陈, 小林 and 小周 have already scanned (小林 also fixed his).
+    2PL was submitted by 小林 and waits for the TA, who confirms it on camera; then 小吴 scans it.
+    小吴 has not scanned anything yet.
+    """
+    keys, out = {}, {}
+    with as_member("xiaowu"):
+        out["小吴派生"] = seed_derived(client, raw, specs)
+    with as_member("ta"):
+        mid = membership(client)
+        for name in ("HAVING", "幻读"):
+            keys[name] = client.post(f"/api/study/groups/{mid}/errata", json=ERRATA[name]).json()["erratum_key"]
+    with as_member("xiaolin"):
+        keys["2PL"] = client.post(f"/api/study/groups/{membership(client)}/errata", json=ERRATA["2PL"]).json()["erratum_key"]
+    for slug in ("me", "xiaolin", "xiaozhou"):
+        with as_member(slug):
+            mid = membership(client)
+            for name in ("HAVING", "幻读"):
+                scan = client.get(f"/api/study/groups/{mid}/errata/{keys[name]}/scan").json()
+                out.setdefault(name, {})[slug] = scan["counts"]["answers"]
+                if slug == "xiaolin" and scan["items"]:
+                    client.post(f"/api/study/groups/{mid}/errata/{keys[name]}/fix",
+                                json={"message_ids": [h["message_id"] for h in scan["items"]]}).raise_for_status()
+    out["keys"] = keys
+    return out
+
+
+def seed_selfcheck() -> dict:
+    """小陈's closed-book history: one point cleared, one asked AI again after passing, one half way."""
+    import selfcheck
+    with app.connect() as db:
+        points = selfcheck.points(db, app.DEMO_USER_ID, "数据库系统概论")
+        plan = {"cleared": [(2, "pass"), (4, "pass")], "relapsed": [(-3, "pass")], "checking": [(1, "fail"), (2, "pass")]}
+        picked = {}
+        for state, attempts in plan.items():
+            # Only points last asked about a week ago or more, so every attempt lies in the past.
+            point = next(p for p in points if p["point_id"] not in picked.values() and p["conversations"] >= 2
+                         and datetime.fromisoformat(p["last_ai_at"].replace("Z", "+00:00")) < datetime.now().astimezone() - timedelta(days=7))
+            prompt = selfcheck.next_prompt(db, app.DEMO_USER_ID, point["point_id"])
+            last = datetime.fromisoformat(point["last_ai_at"].replace("Z", "+00:00"))
+            for gap, outcome in attempts:
+                at = app.sql_time(last + timedelta(days=gap, hours=3))
+                db.execute("""INSERT INTO closed_book_attempt(owner_id,point_id,prompt_message_id,answer,outcome,started_at,graded_at)
+                              VALUES(?,?,?,?,?,?,?)""", (app.DEMO_USER_ID, point["point_id"], prompt["message_id"],
+                                                         "（演示数据：模拟的闭卷作答）", outcome, at, at))
+            picked[state] = point["point_id"]
+        return {s: next(p["point_name"] for p in points if p["point_id"] == pid) for s, pid in picked.items()}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--force", action="store_true", help="删除 demo/group/ 里旧的演示库后重建")
@@ -171,7 +282,7 @@ def main() -> None:
     if missing:
         raise SystemExit(f"同学语料还缺 {len(missing)} 段核查通过的对话：先运行 staging/generate_classmates_corpus.py")
     OUT.mkdir(parents=True, exist_ok=True)
-    targets = [OUT / "group.db", OUT / "me.db", *(OUT / f"{slug}.db" for slug in MEMBERS.values())]
+    targets = [OUT / "group.db", OUT / "ta.db", OUT / "me.db", *(OUT / f"{slug}.db" for slug in MEMBERS.values())]
     if any(p.exists() for p in targets):
         if not args.force:
             raise SystemExit(f"{OUT} 里已有演示库；加 --force 重建")
@@ -180,7 +291,10 @@ def main() -> None:
 
     report = {}
     with group_service(), TestClient(app.app) as client, tempfile.TemporaryDirectory() as tmp:
-        invite = None
+        with patch.object(app, "DB_PATH", OUT / "ta.db"):
+            app.init_db()
+            client.post("/api/study/groups", json={"name": "数据库期末互助组", "alias": TA_ALIAS}).raise_for_status()
+            invite = client.get("/api/study/groups").json()["items"][0]["invite"]
         people = [(ME_ALIAS, "me")] + list(MEMBERS.items())
         for alias, slug in people:
             with patch.object(app, "DB_PATH", OUT / f"{slug}.db"):
@@ -199,16 +313,15 @@ def main() -> None:
                 scan = client.post("/api/mistakes/scan", json={}).json()
                 # 小陈's proposals stay open: the presenter confirms them live in the 错题本 inbox.
                 tally = triage(client, alias, by_source) if slug != "me" else {"confirmed": 0, "rejected": 0, "resolved": 0}
-                if invite is None:
-                    member = client.post("/api/study/groups", json={"name": "数据库期末互助组", "alias": alias}).json()
-                    invite = client.get("/api/study/groups").json()["items"][0]["invite"]
-                else:
-                    member = client.post("/api/study/groups/join", json={"invite": invite, "alias": alias}).json()
+                member = client.post("/api/study/groups/join", json={"invite": invite, "alias": alias}).json()
                 synced = sync(client, member["membership_id"])
                 report[alias] = {"conversations": scan["conversations"], "proposed": scan["added"], **tally, "synced": synced["sent"]}
                 if slug == "xiaowu":
                     recheck = client.get(f"/api/study/groups/{member['membership_id']}/issues/recheck").json()
                     report[alias]["recheck_hits"] = len(recheck["items"])
+        report["勘误"] = seed_errata(client, raw, specs)
+        with patch.object(app, "DB_PATH", OUT / "me.db"):
+            report["闭卷验证"] = seed_selfcheck()
         # 小陈 opens the group again after everyone synced: the shared view everyone sees.
         with patch.object(app, "DB_PATH", OUT / "me.db"):
             mid = client.get("/api/study/groups").json()["items"][0]["membership_id"]
@@ -218,10 +331,11 @@ def main() -> None:
     print(json.dumps({"members": report, "group_totals": summary["totals"],
                       "top_topics": [(t["point"], t["stuck"], t["cleared"]) for t in summary["topics"][:5]]}, ensure_ascii=False, indent=2))
     print(f"""
-演示库已写到 {OUT.relative_to(ROOT)}/。分三个终端启动：
+演示库已写到 {OUT.relative_to(ROOT)}/。分终端启动：
   STUDYVAULT_GROUP_DB=demo/group/group.db uv run uvicorn group_server:app --host 127.0.0.1 --port 8766
-  STUDYVAULT_DB=demo/group/me.db     uv run uvicorn app:app --host 127.0.0.1 --port 8765   # 小陈（我）
-  STUDYVAULT_DB=demo/group/xiaowu.db uv run uvicorn app:app --host 127.0.0.1 --port 8767   # 小吴：点“回查你的会话”
+  STUDYVAULT_DB=demo/group/me.db     uv run uvicorn app:app --host 127.0.0.1 --port 8765   # 小陈（我）：闭卷验证
+  STUDYVAULT_DB=demo/group/xiaowu.db uv run uvicorn app:app --host 127.0.0.1 --port 8767   # 小吴：回扫 2PL 勘误、修订
+  STUDYVAULT_DB=demo/group/ta.db     uv run uvicorn app:app --host 127.0.0.1 --port 8768   # 助教：学情简报、确认勘误
 """)
 
 

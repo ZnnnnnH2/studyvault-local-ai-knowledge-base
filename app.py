@@ -41,7 +41,7 @@ DEMO_USER_ID = 1
 DATA_LOCK = threading.RLock()
 
 SCHEMA = "\n".join((BASE_DIR / name).read_text(encoding="utf-8") for name in
-                   ("schema.sql", "import_history_schema.sql", "knowledge_schema.sql", "study_share_schema.sql", "rehearsal_schema.sql", "errorbook_schema.sql"))
+                   ("schema.sql", "import_history_schema.sql", "knowledge_schema.sql", "study_share_schema.sql", "rehearsal_schema.sql", "errorbook_schema.sql", "errata_schema.sql", "selfcheck_schema.sql"))
 # Columns added after the first release. schema.sql declares them for new databases;
 # init_db() appends them to older databases, so they must stay last in each table.
 MIGRATION_COLUMNS: dict[str, list[tuple[str, str]]] = {
@@ -1768,6 +1768,18 @@ app.include_router(mistake_detect.create_router(sys.modules[__name__]))
 
 import group_issues
 app.include_router(group_issues.create_router(sys.modules[__name__]))
+
+import errata
+app.include_router(errata.create_router(sys.modules[__name__]))
+
+
+@app.get("/api/demo")
+def demo_info() -> dict[str, Any]:
+    """Set only on the public demo, where each visitor picks whose library to open."""
+    return {"role": os.getenv("STUDYVAULT_DEMO_ROLE") or None}
+
+import selfcheck
+app.include_router(selfcheck.create_router(sys.modules[__name__]))
 
 
 for feature in (knowledge, import_history, study_share, learning_lab, rehearsal, study_packet, quick_find, study_calendar, review_grades):

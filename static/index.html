@@ -26,6 +26,7 @@
         <div id="nav-study" class="nav-panel">
           <button type="button" class="nav active" data-view="mistakes" aria-current="page">错题本</button>
           <button type="button" class="nav" data-view="review">复习</button>
+          <button type="button" class="nav" data-view="selfcheck">闭卷验证</button>
           <button type="button" class="nav" data-view="prep">备考</button>
         </div>
       </details>
@@ -261,6 +262,7 @@ GROUP BY co.course_id;</pre></article>
   <section id="prep" class="view hidden"></section>
   <section id="compare" class="view hidden"></section>
   <section id="group" class="view hidden"></section>
+  <section id="selfcheck" class="view hidden" aria-labelledby="sc-title"></section>
 </main>
 <dialog id="feature-finder" aria-labelledby="finder-title">
   <div class="finder-head"><h2 id="finder-title">快速查找</h2><button type="button" id="finder-close" class="text-button">关闭</button></div>
@@ -301,6 +303,9 @@ GROUP BY co.course_id;</pre></article>
 <script src="/static/share_feed.js"></script>
 <script src="/static/study_share.js"></script>
 <script src="/static/group_issues.js"></script>
+<script src="/static/errata.js"></script>
+<script src="/static/selfcheck.js"></script>
+<script src="/static/demo_banner.js"></script>
 <script src="/static/learning_lab.js"></script>
 <script src="/static/rehearsal.js"></script>
 <script src="/static/review_grades.js"></script>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>选择演示身份 · StudyVault</title>
+<style>
+  :root { color-scheme: light dark; --ink: #1d1b16; --muted: #6b675d; --line: #e4e0d5; --surface: #fffdf8; --bg: #f6f3ec;
+          --accent: #1f6a5b; --wrong: #a7382d; --serif: "Noto Serif SC", "Songti SC", serif; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #ece8de; --muted: #a39e91; --line: #3a372f; --surface: #22201b; --bg: #191813; --accent: #5fc2a9; --wrong: #ec8b7e; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.65 system-ui, "PingFang SC", "Noto Sans SC", sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 1040px; margin: 0 auto; padding: 56px 24px 40px; }
+  h1 { font-family: var(--serif); font-size: clamp(1.8rem, 1.3rem + 1.6vw, 2.5rem); margin: 0 0 8px; letter-spacing: .02em; }
+  .lead { color: var(--muted); margin: 0 0 32px; max-width: 46em; }
+  .roles { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .role { display: flex; flex-direction: column; gap: 10px; padding: 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+          text-align: left; font: inherit; color: inherit; cursor: pointer; transition: border-color .15s, transform .15s; }
+  .role:hover, .role:focus-visible { border-color: var(--accent); transform: translateY(-2px); outline: none; }
+  .role h2 { font-family: var(--serif); font-size: 1.35rem; margin: 0; }
+  .role .who { color: var(--muted); font-size: .9rem; }
+  .role ol { margin: 4px 0 0; padding-left: 1.2em; font-size: .95rem; }
+  .role .go { margin-top: auto; color: var(--accent); font-weight: 600; }
+  footer { margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--line); display: flex; gap: 16px; flex-wrap: wrap; align-items: center;
+           color: var(--muted); font-size: .9rem; }
+  footer button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+  b.w { color: var(--wrong); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>StudyVault 演示</h1>
+  <p class="lead">一个数据库学习小组：每人的 AI 聊天记录只留在自己的个人库，小组只共享勘误和数量。
+    下面三个身份各有一份个人库，选一个进入。所有数据都是合成的演示数据，访客共用，每天凌晨 4 点自动恢复。</p>
+  <div class="roles">
+    <button class="role" data-role="ta">
+      <h2>助教</h2><span class="who">小组创建者，个人库为空</span>
+      <ol><li>小组库 → 学情简报：卡住人数最多的知识点、AI 最常说错的地方</li>
+        <li>AI 勘误：小林提交的“2PL 能防死锁”等你确认，点<b>同意</b></li>
+        <li>导出简报给老师</li></ol>
+      <span class="go">以助教身份进入 →</span></button>
+    <button class="role" data-role="wu">
+      <h2>小吴</h2><span class="who">信任 AI，<b class="w">没发现</b> AI 说错的几处</span>
+      <ol><li>先让助教确认 2PL 勘误</li>
+        <li>小组库 → AI 勘误 → <b>回扫你的会话</b>：看到这句错话派生出的笔记、复习卡（按错答案答对过 5 次）、专题夹</li>
+        <li><b>修订选中的回答</b>，再去复习页看改过的卡；可撤销</li></ol>
+      <span class="go">以小吴身份进入 →</span></button>
+    <button class="role" data-role="chen">
+      <h2>小陈</h2><span class="who">一学期 90 段会话，4 门课</span>
+      <ol><li>复习备考 → <b>闭卷验证</b>：问了好几天 AI、还没自己答对过的知识点</li>
+        <li>点一个知识点，闭卷作答，交卷后对照 AI 当时的回答</li>
+        <li>错题本、会话库、Text2SQL 问答</li></ol>
+      <span class="go">以小陈身份进入 →</span></button>
+  </div>
+  <footer>
+    <span id="status">数据状态加载中…</span>
+    <form method="post" action="/__demo/reset" onsubmit="return confirm('把三个人的数据恢复到初始状态？其他访客的改动也会丢失')">
+      <button>恢复初始演示数据</button></form>
+  </footer>
+</main>
+<script>
+  document.querySelectorAll('[data-role]').forEach(b => b.addEventListener('click', () => {
+    document.cookie = `sv_role=${b.dataset.role}; path=/; max-age=2592000; samesite=lax`;
+    location.href = '/';
+  }));
+  fetch('/__demo/status').then(r => r.json()).then(d => { document.querySelector('#status').textContent = `上次恢复：${d.last_reset}`; })
+    .catch(() => { document.querySelector('#status').textContent = ''; });
+</script>
+</body>
+</html>

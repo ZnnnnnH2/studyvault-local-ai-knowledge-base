@@ -88,7 +88,7 @@
     const d = draft || {};
     return `<form id="er-form" class="er-form"><div class="er-form-row"><label>课程<input name="course" required maxlength="60" value="${esc(d.course || '数据库系统概论')}"></label>
         <label>知识点<input name="point" maxlength="60" value="${esc(d.point || '')}" placeholder="可不填"></label></div>
-      <label>AI 的错误说法<textarea name="wrong_claim" required minlength="4" maxlength="200" rows="2" placeholder="摘抄 AI 原话效果最好，例如：两阶段锁协议可以保证不会发生死锁">${esc(d.wrong_claim || '')}</textarea></label>
+      <label>AI 的错误说法<textarea name="wrong_claim" required minlength="4" maxlength="200" rows="2" placeholder="照抄 AI 的原话最好，回扫时更容易找到">${esc(d.wrong_claim || '')}</textarea></label>
       <label>正确说法<textarea name="correct_claim" required minlength="4" maxlength="400" rows="2">${esc(d.correct_claim || '')}</textarea></label>
       <label>依据<input name="basis" maxlength="200" placeholder="例如：教材第 11 章 11.4 节" value="${esc(d.basis || '')}"></label>
       <div class="er-actions"><button class="button">提交勘误</button><button type="button" class="text-button" id="er-cancel">取消</button>

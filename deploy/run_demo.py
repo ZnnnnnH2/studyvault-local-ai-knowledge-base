@@ -1,9 +1,10 @@
-"""公网演示：一台机器上跑一个小组服务和三个人的个人库，可以一键或定时恢复到初始演示数据。
+"""公网演示：一台机器上跑一个小组服务和四个人（三个学生加助教）的个人库，可以一键或定时恢复到初始演示数据。
 
     小组服务  127.0.0.1:8766   demo/group/group.db
-    小陈      127.0.0.1:9001   me.db      闭卷验证、错题本
-    小吴      127.0.0.1:9002   xiaowu.db  回扫勘误、修订
-    助教      127.0.0.1:9003   ta.db      学情简报、确认勘误
+    小张      127.0.0.1:9001   me.db      闭卷验证、错题本
+    小王      127.0.0.1:9002   wang.db    提交勘误
+    小胡      127.0.0.1:9003   hu.db      回扫勘误、修订
+    助教      127.0.0.1:9004   ta.db      学情简报、确认勘误
     重置      127.0.0.1:9009   POST /reset
 
 演示库只用 tools/seed_group_demo.py 生成的合成数据。启动时从 SNAPSHOT 目录复制到 WORK 目录，
@@ -30,7 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SNAPSHOT = Path(os.environ.get("STUDYVAULT_DEMO_SNAPSHOT", ROOT / "demo" / "group"))
 WORK = Path(os.environ.get("STUDYVAULT_DEMO_WORK", ROOT / "demo" / "work"))
 RESET_HOUR = int(os.environ.get("STUDYVAULT_DEMO_RESET_HOUR", "4"))   # every night, Asia/Shanghai
-ROLES = [("小陈", "me", 9001), ("小吴", "xiaowu", 9002), ("助教", "ta", 9003)]
+ROLES = [("小张", "me", 9001), ("小王", "wang", 9002), ("小胡", "hu", 9003), ("助教", "ta", 9004)]
 GROUP_PORT = 8766
 
 lock = threading.Lock()

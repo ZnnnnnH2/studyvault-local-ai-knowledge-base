@@ -1,12 +1,13 @@
-"""搭一个可以直接演示的学习小组：“我”加三位虚构同学，各自一个个人库，同步到同一个小组。
+"""搭一个可以直接演示的学习小组：助教和三个虚构的学生（小张、小王、小胡），各自一个个人库，同步到同一个小组。
 
 数据全部是合成的：
-- “我”：附带的 90 段演示对话和一学期模拟学习记录（与 ``app.py --demo`` 相同）；
-- 小林、小周、小吴：``staging/classmates_corpus_raw.jsonl`` 里的对话
-  （``staging/generate_classmates_corpus.py`` 生成，推理模型核查过）。
+- 小张（“我”）：附带的 90 段演示对话和一学期模拟学习记录（与 ``app.py --demo`` 相同）；
+- 小王、小胡：``staging/classmates_corpus_raw.jsonl`` 里的对话
+  （``staging/generate_classmates_corpus.py`` 生成，推理模型核查过）。语料按三种说话风格生成，
+  风格名是小林、小周、小吴；小林和小周两种风格的对话归小王，小吴的归小胡，见 ``CAST``。
 
 每个人都走真实流程：导入会话 → 导入体检（规则找出待确认的错题）→ 本人加入错题本或忽略 → 掌握一部分 →
-加入小组 → 预览后同步错题本。小吴有几处 AI 说错了却没发现，体检找不到；
+加入小组 → 预览后同步错题本。小胡有几处 AI 说错了却没发现，体检找不到；
 用他的库打开小组页点“回查你的会话”，能借别人的发现把它们找出来。
 
     uv run python tools/seed_group_demo.py            # 写到 demo/group/（已在 .gitignore 里）
@@ -52,14 +53,27 @@ _spec = importlib.util.spec_from_file_location("classmates", ROOT / "staging" / 
 classmates = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(classmates)
 
-MEMBERS = {"小林": "xiaolin", "小周": "xiaozhou", "小吴": "xiaowu"}
-ME_ALIAS = "小陈"
+# Corpus speaking style → demo student. Where 小林 and 小周 asked about the same topic, 小王 keeps 小林's conversation.
+CAST = {"小林": "小王", "小周": "小王", "小吴": "小胡"}
+MEMBERS = {"小王": "wang", "小胡": "hu"}
+ME_ALIAS = "小张"
 TA_ALIAS = "助教"   # creates the group, so their agreement confirms an erratum; their library is empty
 # Topics a classmate has since cleared up (their item is marked 已掌握).
-RESOLVED = {("小林", "除运算到底在求什么：选了全部课程的学生"), ("小林", "3NF 和 BCNF 的区别"),
-            ("小周", "复合索引的最左前缀原则"), ("小吴", "系统崩溃后哪些事务 UNDO、哪些 REDO")}
-# 小林 writes their own note for AI errors instead of keeping the suggested text.
-OWN_WORDS = {"小林"}
+RESOLVED = {("小王", "除运算到底在求什么：选了全部课程的学生"), ("小王", "3NF 和 BCNF 的区别"),
+            ("小王", "复合索引的最左前缀原则"), ("小胡", "系统崩溃后哪些事务 UNDO、哪些 REDO")}
+# 小王 writes their own note for AI errors instead of keeping the suggested text.
+OWN_WORDS = {"小王"}
+
+
+def cast(plan: list[dict]) -> dict[str, dict]:
+    """The classmates' conversation specs by id, with ``member`` set to the demo student (see ``CAST``)."""
+    specs, seen = {}, set()
+    for spec in sorted(plan, key=lambda s: s["member"] != "小林"):
+        who = CAST[spec["member"]]
+        if (who, spec["topic"]) not in seen:
+            seen.add((who, spec["topic"]))
+            specs[spec["id"]] = {**spec, "member": who, "style": spec["member"]}
+    return specs
 
 
 @contextmanager
@@ -172,7 +186,7 @@ ERRATA = {
     "HAVING": {"course": "数据库系统概论", "point": "SQL 与查询", "wrong_claim": "HAVING 在 GROUP BY 之前执行，所以它是先筛选再分组",
                "correct_claim": "HAVING 在 GROUP BY 之后执行：先分组，再对每组按聚合条件筛选", "basis": "教材第 3 章 分组查询"},
 }
-# What 小吴 built on top of the answers he never questioned: (topic, note, card question, card answer, correct reviews).
+# What 小胡 built on top of the answers he never questioned: (topic, note, card question, card answer, correct reviews).
 DERIVED = [
     ("两阶段锁协议和死锁", "口诀：先加后放两段锁，死锁不会找上我", "两阶段锁协议能不能避免死锁？为什么？",
      "能。事务释放锁之后不能再申请新锁，不会形成循环等待，所以 2PL 保证不会发生死锁", 5),
@@ -190,14 +204,14 @@ def membership(client: TestClient) -> int:
 
 
 def seed_derived(client: TestClient, raw: dict, specs: dict) -> dict:
-    """小吴 kept notes, made cards, filed the answers and reviewed the cards, all built on the AI's wrong answers."""
+    """小胡 kept notes, made cards, filed the answers and reviewed the cards, all built on the AI's wrong answers."""
     done = {}
     with app.connect() as db:
         rows = {r["source_conversation_id"].split("-", 1)[1]: dict(r) for r in db.execute(
             "SELECT conversation_id, source_conversation_id, started_at FROM conversation")}
     folder = None
     for topic, note, question, answer, correct in DERIVED:
-        key = next(k for k, s in specs.items() if s["member"] == "小吴" and s["topic"] == topic)
+        key = next(k for k, s in specs.items() if s["member"] == "小胡" and s["topic"] == topic)
         conv = rows[key]
         with app.connect() as db:
             mid = db.execute("SELECT message_id FROM message WHERE conversation_id=? AND seq_no=?",
@@ -224,26 +238,26 @@ def seed_derived(client: TestClient, raw: dict, specs: dict) -> dict:
 def seed_errata(client: TestClient, raw: dict, specs: dict) -> dict:
     """Errata at the state the demo starts from.
 
-    HAVING and 幻读 are confirmed; 小陈, 小林 and 小周 have already scanned (小林 also fixed his).
-    2PL was submitted by 小林 and waits for the TA, who confirms it on camera; then 小吴 scans it.
-    小吴 has not scanned anything yet.
+    HAVING and 幻读 are confirmed; 小张 and 小王 have already scanned (小王 also fixed theirs).
+    2PL was submitted by 小王 and waits for the TA, who confirms it on camera; then 小胡 scans it.
+    小胡 has not scanned anything yet.
     """
     keys, out = {}, {}
-    with as_member("xiaowu"):
-        out["小吴派生"] = seed_derived(client, raw, specs)
+    with as_member("hu"):
+        out["小胡派生"] = seed_derived(client, raw, specs)
     with as_member("ta"):
         mid = membership(client)
         for name in ("HAVING", "幻读"):
             keys[name] = client.post(f"/api/study/groups/{mid}/errata", json=ERRATA[name]).json()["erratum_key"]
-    with as_member("xiaolin"):
+    with as_member("wang"):
         keys["2PL"] = client.post(f"/api/study/groups/{membership(client)}/errata", json=ERRATA["2PL"]).json()["erratum_key"]
-    for slug in ("me", "xiaolin", "xiaozhou"):
+    for slug in ("me", "wang"):
         with as_member(slug):
             mid = membership(client)
             for name in ("HAVING", "幻读"):
                 scan = client.get(f"/api/study/groups/{mid}/errata/{keys[name]}/scan").json()
                 out.setdefault(name, {})[slug] = scan["counts"]["answers"]
-                if slug == "xiaolin" and scan["items"]:
+                if slug == "wang" and scan["items"]:
                     client.post(f"/api/study/groups/{mid}/errata/{keys[name]}/fix",
                                 json={"message_ids": [h["message_id"] for h in scan["items"]]}).raise_for_status()
     out["keys"] = keys
@@ -251,7 +265,7 @@ def seed_errata(client: TestClient, raw: dict, specs: dict) -> dict:
 
 
 def seed_selfcheck() -> dict:
-    """小陈's closed-book history: one point cleared, one asked AI again after passing, one half way."""
+    """小张's closed-book history: one point cleared, one asked AI again after passing, one half way."""
     import selfcheck
     with app.connect() as db:
         points = selfcheck.points(db, app.DEMO_USER_ID, "数据库系统概论")
@@ -277,7 +291,7 @@ def main() -> None:
     parser.add_argument("--force", action="store_true", help="删除 demo/group/ 里旧的演示库后重建")
     args = parser.parse_args()
     raw = classmates.load()
-    specs = {s["id"]: s for s in classmates.plan()}
+    specs = cast(classmates.plan())
     missing = [k for k in specs if not raw.get(k, {}).get("verified")]
     if missing:
         raise SystemExit(f"同学语料还缺 {len(missing)} 段核查通过的对话：先运行 staging/generate_classmates_corpus.py")
@@ -311,18 +325,18 @@ def main() -> None:
                         sources = {r[0] for r in db.execute("SELECT source_conversation_id FROM conversation")}
                     by_source = {s: (raw[s.split("-", 1)[1]], specs[s.split("-", 1)[1]]) for s in sources}
                 scan = client.post("/api/mistakes/scan", json={}).json()
-                # 小陈's proposals stay open: the presenter confirms them live in the 错题本 inbox.
+                # 小张's proposals stay open: the presenter confirms them live in the 错题本 inbox.
                 tally = triage(client, alias, by_source) if slug != "me" else {"confirmed": 0, "rejected": 0, "resolved": 0}
                 member = client.post("/api/study/groups/join", json={"invite": invite, "alias": alias}).json()
                 synced = sync(client, member["membership_id"])
                 report[alias] = {"conversations": scan["conversations"], "proposed": scan["added"], **tally, "synced": synced["sent"]}
-                if slug == "xiaowu":
+                if slug == "hu":
                     recheck = client.get(f"/api/study/groups/{member['membership_id']}/issues/recheck").json()
                     report[alias]["recheck_hits"] = len(recheck["items"])
         report["勘误"] = seed_errata(client, raw, specs)
         with patch.object(app, "DB_PATH", OUT / "me.db"):
             report["闭卷验证"] = seed_selfcheck()
-        # 小陈 opens the group again after everyone synced: the shared view everyone sees.
+        # 小张 opens the group again after everyone synced: the shared view everyone sees.
         with patch.object(app, "DB_PATH", OUT / "me.db"):
             mid = client.get("/api/study/groups").json()["items"][0]["membership_id"]
             summary = client.get(f"/api/study/groups/{mid}/issues/summary", params={"course": "数据库系统概论"}).json()
@@ -333,9 +347,11 @@ def main() -> None:
     print(f"""
 演示库已写到 {OUT.relative_to(ROOT)}/。分终端启动：
   STUDYVAULT_GROUP_DB=demo/group/group.db uv run uvicorn group_server:app --host 127.0.0.1 --port 8766
-  STUDYVAULT_DB=demo/group/me.db     uv run uvicorn app:app --host 127.0.0.1 --port 8765   # 小陈（我）：闭卷验证
-  STUDYVAULT_DB=demo/group/xiaowu.db uv run uvicorn app:app --host 127.0.0.1 --port 8767   # 小吴：回扫 2PL 勘误、修订
-  STUDYVAULT_DB=demo/group/ta.db     uv run uvicorn app:app --host 127.0.0.1 --port 8768   # 助教：学情简报、确认勘误
+  STUDYVAULT_DB=demo/group/me.db   uv run uvicorn app:app --host 127.0.0.1 --port 8765   # 小张（我）：闭卷验证
+  STUDYVAULT_DB=demo/group/wang.db uv run uvicorn app:app --host 127.0.0.1 --port 8767   # 小王：提交 2PL 勘误
+  STUDYVAULT_DB=demo/group/hu.db   uv run uvicorn app:app --host 127.0.0.1 --port 8768   # 小胡：回扫 2PL 勘误、修订
+  STUDYVAULT_DB=demo/group/ta.db   uv run uvicorn app:app --host 127.0.0.1 --port 8769   # 助教：学情简报、确认勘误
+或者一次启动全部（公网演示用的同一个脚本）：uv run python deploy/run_demo.py
 """)
 
 

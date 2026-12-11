@@ -7,7 +7,7 @@
 标准答案：每段预埋错误的会话里，第 wrong_seq 条消息（一定是 AI 回答）。其他回答若被命中算误报，误报逐条列出，便于人工判断
 （有些误报其实是同一段会话里 AI 又重复了一遍错误说法）。
 
-库：“我”的 90 段演示会话（app.py --demo），以及小林、小周、小吴三人的会话（tools/seed_group_demo.py）。
+库：小张（“我”）的 90 段演示会话（app.py --demo），以及小王、小胡两人的会话（tools/seed_group_demo.py，与演示小组相同）。
 都在临时目录里重建，不碰 studyvault.db 或 demo/group/。
 
     uv run python eval/run_errata_eval.py      # 写 eval/errata_scan_result.md
@@ -70,18 +70,18 @@ PARAPHRASE = {
 
 
 def build() -> tuple[dict[str, Path], dict[tuple[str, int], str]]:
-    """Rebuild the four libraries; return their paths and the planted (db, message_id) → topic map."""
+    """Rebuild the three libraries; return their paths and the planted (db, message_id) → topic map."""
     specs = {s["id"]: s for s in corpus.specs()}
-    mates = {s["id"]: s for s in classmates.plan()}
+    seed = load("seed_group_demo", ROOT / "tools" / "seed_group_demo.py")
+    mates = seed.cast(classmates.plan())
     raw_me = {r["id"]: r for r in (json.loads(l) for l in (ROOT / "staging" / "demo_corpus_raw.jsonl").open(encoding="utf-8"))}
     raw_cm = classmates.load()
-    seed = load("seed_group_demo", ROOT / "tools" / "seed_group_demo.py")
     paths, planted = {}, {}
-    for who in ("我", "小林", "小周", "小吴"):
+    for who in ("小张", "小王", "小胡"):
         path = TMP / f"{who}.db"
         with patch.object(app, "DB_PATH", path):
             app.init_db()
-            if who == "我":
+            if who == "小张":
                 app.restore_bundled()
             else:
                 folder = TMP / who
@@ -91,12 +91,12 @@ def build() -> tuple[dict[str, Path], dict[tuple[str, int], str]]:
             with app.connect() as db:
                 for cid, source in db.execute("SELECT conversation_id, source_conversation_id FROM conversation"):
                     key = source.split("-", 1)[1]
-                    spec, raw = (specs.get(key), raw_me.get(key)) if who == "我" else (mates.get(key), raw_cm.get(key))
+                    spec, raw = (specs.get(key), raw_me.get(key)) if who == "小张" else (mates.get(key), raw_cm.get(key))
                     if not spec or not spec.get("error") or not raw or not raw.get("wrong_seq"):
                         continue
-                    if who != "我" and spec["kind"] not in ("error", "unnoticed"):
+                    if who != "小张" and spec["kind"] not in ("error", "unnoticed"):
                         continue
-                    if who == "我" and spec["kind"] != "error":
+                    if who == "小张" and spec["kind"] != "error":
                         continue
                     # wrong_seq counts every message of the dialogue from 1, the same numbering as message.seq_no.
                     row = db.execute("SELECT message_id, speaker FROM message WHERE conversation_id=? AND seq_no=?",
@@ -144,7 +144,7 @@ def main() -> None:
                 fp = len(false)
             out[f"{wording} · {stage}"] = {"tp": tp, "fp": fp, "fn": fn, "misses": misses, "false": false}
     lines = ["# 勘误回扫评测", "",
-             f"标准答案：演示语料里预埋的 {len(errors)} 处 AI 错误说法，分布在 4 个人的库里共 {len(planted)} 条 AI 回答。"
+             f"标准答案：演示语料里预埋的 {len(errors)} 处 AI 错误说法，分布在 3 个人的库里共 {len(planted)} 条 AI 回答。"
              "第一步是本机规则（不调用模型）；第二步可选，把规则选出的句子连同前后句交给 DeepSeek 判断是否肯定地说了错误说法。", "",
              "| 勘误写法 · 步骤 | 命中 | 漏掉 | 误报 | 召回率 | 精确率 |", "| --- | ---: | ---: | ---: | ---: | ---: |"]
     for wording, r in out.items():

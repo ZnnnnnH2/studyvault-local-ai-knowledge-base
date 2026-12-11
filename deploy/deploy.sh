@@ -12,11 +12,11 @@ HOST=${1:?用法：deploy/deploy.sh <ssh 主机名>}
 cd "$(dirname "$0")/.."
 REV=$(git rev-parse --short HEAD)
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "工作区有未提交的改动，先提交再发布"; exit 1; }
-for f in group ta me xiaowu; do [ -f "demo/group/$f.db" ] || { echo "缺 demo/group/$f.db：先运行 tools/seed_group_demo.py"; exit 1; }; done
+for f in group ta me wang hu; do [ -f "demo/group/$f.db" ] || { echo "缺 demo/group/$f.db：先运行 tools/seed_group_demo.py"; exit 1; }; done
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 git archive --format=tar.gz -o "$TMP/app.tar.gz" HEAD
-tar -czf "$TMP/snapshot.tar.gz" -C demo/group group.db ta.db me.db xiaowu.db
+tar -czf "$TMP/snapshot.tar.gz" -C demo/group group.db ta.db me.db wang.db hu.db
 scp -q "$TMP/app.tar.gz" "$TMP/snapshot.tar.gz" "$HOST:/tmp/"
 # 大模型密钥只在服务器上还没有时从本机 .env.local 复制一次（Text2SQL 和“让 AI 核对”要用）。
 if [ -f .env.local ] && ! ssh "$HOST" 'grep -qs DEEPSEEK_API_KEY /opt/studyvault/env'; then
@@ -28,7 +28,7 @@ set -euo pipefail
 BASE=/opt/studyvault; UV=/opt/uv/uv
 mkdir -p $BASE/releases/$REV $BASE/snapshot $BASE/work
 tar -xzf /tmp/app.tar.gz -C $BASE/releases/$REV
-tar -xzf /tmp/snapshot.tar.gz -C $BASE/snapshot
+rm -f $BASE/snapshot/*.db && tar -xzf /tmp/snapshot.tar.gz -C $BASE/snapshot
 rm -f /tmp/app.tar.gz /tmp/snapshot.tar.gz
 cd $BASE/releases/$REV
 UV_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/ UV_PYTHON_PREFERENCE=only-managed $UV sync --frozen --no-dev -q
@@ -37,7 +37,7 @@ touch $BASE/env && chmod 600 $BASE/env
 
 cat > /etc/systemd/system/studyvault-demo.service <<UNIT
 [Unit]
-Description=StudyVault public demo (group service + three personal libraries)
+Description=StudyVault public demo (group service + four personal libraries)
 After=network-online.target
 
 [Service]
@@ -73,7 +73,7 @@ docker run -d --name studyvault-proxy --restart unless-stopped --network host \
   nginx:stable-alpine >/dev/null
 # Keep the three newest releases.
 ls -1dt $BASE/releases/* | tail -n +4 | xargs -r rm -rf
-for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:9003/ && break; sleep 1; done
+for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:9004/ && break; sleep 1; done
 curl -s -o /dev/null -w "本机自检 8765：%{http_code}\n" -u "demo:${DEMO_PASSWORD:-x}" http://127.0.0.1:8765/__demo/
 REMOTE
 echo "已发布 $REV"

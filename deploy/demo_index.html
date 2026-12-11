@@ -30,20 +30,20 @@
 <body>
 <main>
   <h1>StudyVault 演示</h1>
-  <p class="lead">一个数据库学习小组：每人的 AI 聊天记录只留在自己的个人库，小组只共享勘误和数量。
-    下面四个身份各有一份个人库，选一个进入。所有数据都是合成的演示数据，访客共用，每天凌晨 4 点自动恢复。</p>
+  <p class="lead">一个四人的数据库复习小组。每个人的 AI 聊天记录只在自己的个人库里，小组里只看得到勘误和人数。
+    选一个身份进入。人名和对话都是合成的，所有访客共用同一份数据，每天凌晨 4 点恢复原样。</p>
   <div class="roles">
     <button class="role" data-role="ta">
       <h2>助教</h2><span class="who">小组创建者，个人库为空</span>
-      <ol><li>小组库 → 学情简报：卡住人数最多的知识点、AI 最常说错的地方</li>
-        <li>AI 勘误：小王提交的“2PL 能防止死锁”等你确认，点<b>同意</b></li>
-        <li>导出简报给老师</li></ol>
+      <ol><li>小王提交幻读勘误后，在小组库的“AI 勘误”里点<b>同意</b></li>
+        <li>学情简报：哪些知识点卡住的人最多，AI 在哪里讲错过</li>
+        <li>点“导出简报”，得到一份可以发给老师的 Markdown</li></ol>
       <span class="go">以助教身份进入 →</span></button>
     <button class="role" data-role="hu">
-      <h2>小胡</h2><span class="who">信任 AI，<b class="w">没发现</b> AI 说错的几处</span>
-      <ol><li>先让助教确认 2PL 勘误</li>
-        <li>小组库 → AI 勘误 → <b>回扫你的会话</b>：看到这句错话派生出的笔记、复习卡（按错答案答对过 5 次）、专题夹</li>
-        <li><b>修订选中的回答</b>，再去复习页看改过的卡；可撤销</li></ol>
+      <h2>小胡</h2><span class="who">AI 说可重复读不会幻读，他<b class="w">没发现</b>不对</span>
+      <ol><li>会话库里打开《事务隔离级别与幻读学习对话》，看 AI 那句话和他记的笔记</li>
+        <li>幻读勘误确认后，到小组库点<b>回扫你的会话</b>，看这句话牵连到的笔记、复习卡和专题夹</li>
+        <li>点<b>修订选中的回答</b>，再去复习页看改过的卡；可以撤销</li></ol>
       <span class="go">以小胡身份进入 →</span></button>
     <button class="role" data-role="zhang">
       <h2>小张</h2><span class="who">一学期 90 段会话，4 门课</span>
@@ -52,10 +52,10 @@
         <li>错题本、会话库、Text2SQL 问答</li></ol>
       <span class="go">以小张身份进入 →</span></button>
     <button class="role" data-role="wang">
-      <h2>小王</h2><span class="who">对课本熟，常指出 AI 说错</span>
-      <ol><li>错题本里是自己标出的 AI 答错</li>
-        <li>小组库 → AI 勘误：提交一条新的勘误，看它等待确认</li>
-        <li>共性问题：和小组其他人卡在同一处的知识点</li></ol>
+      <h2>小王</h2><span class="who">对课本熟，常发现 AI 和课本对不上</span>
+      <ol><li>小组库 → AI 勘误 → 提交勘误：AI 说“按 SQL 标准，可重复读不会出现幻读”，写上正确说法和出处</li>
+        <li>提交后等助教或另一位同学同意</li>
+        <li>错题本里是他自己标出的 AI 答错</li></ol>
       <span class="go">以小王身份进入 →</span></button>
   </div>
   <footer>

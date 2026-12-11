@@ -177,21 +177,23 @@ def sync(client: TestClient, membership_id: int) -> dict:
 
 
 ERRATA = {
-    "2PL": {"course": "数据库系统概论", "point": "事务与并发", "wrong_claim": "两阶段锁协议（2PL）可以保证不会发生死锁",
-            "correct_claim": "2PL 只保证冲突可串行化，不能避免死锁；死锁要靠预防（按序加锁、wait-die）或检测（等待图）处理",
-            "basis": "教材第 11 章 并发控制 · 两阶段锁协议"},
-    "幻读": {"course": "数据库系统概论", "point": "事务与并发", "wrong_claim": "可重复读（REPEATABLE READ）隔离级别下不会出现幻读",
-             "correct_claim": "按 SQL 标准，可重复读仍允许幻读，只有可串行化（SERIALIZABLE）保证不出现幻读",
-             "basis": "SQL-92 标准隔离级别定义"},
-    "HAVING": {"course": "数据库系统概论", "point": "SQL 与查询", "wrong_claim": "HAVING 在 GROUP BY 之前执行，所以它是先筛选再分组",
-               "correct_claim": "HAVING 在 GROUP BY 之后执行：先分组，再对每组按聚合条件筛选", "basis": "教材第 3 章 分组查询"},
+    # 小王 submits this one on camera (the recorder types it); the seed leaves it out.
+    "幻读": {"course": "数据库系统概论", "point": "事务与并发", "wrong_claim": "按 SQL 标准，可重复读隔离级别下不会出现幻读",
+             "correct_claim": "SQL 标准里可重复读允许幻读，只有可串行化才禁止；不出现幻读是 MySQL InnoDB 的实现",
+             "basis": "教材第 11 章；SQL-92 隔离级别定义"},
+    "NOT IN": {"course": "数据库系统概论", "point": "SQL 与查询", "wrong_claim": "NOT IN 子查询结果里含有 NULL 时，结果和 NOT EXISTS 完全一样",
+               "correct_claim": "子查询结果里有 NULL 时，NOT IN 的条件都是 UNKNOWN，查不出任何行；NOT EXISTS 不受影响",
+               "basis": "教材第 3 章 空值的处理"},
+    "最左前缀": {"course": "数据库系统概论", "point": "索引与查询优化", "wrong_claim": "建了复合索引 (a, b) 之后，只写 WHERE b = ? 也能利用最左前缀走这个索引",
+                "correct_claim": "最左前缀要从 a 开始，只有 WHERE b = ? 时一般用不上 (a, b) 的索引查找",
+                "basis": "教材第 7 章 索引"},
 }
 # What 小胡 built on top of the answers he never questioned: (topic, note, card question, card answer, correct reviews).
 DERIVED = [
-    ("两阶段锁协议和死锁", "口诀：先加后放两段锁，死锁不会找上我", "两阶段锁协议能不能避免死锁？为什么？",
-     "能。事务释放锁之后不能再申请新锁，不会形成循环等待，所以 2PL 保证不会发生死锁", 5),
     ("隔离级别和幻读", "可重复读 = 不脏读 + 不重复读 + 不幻读，背下来", "可重复读隔离级别能防止哪些读异常？",
-     "脏读、不可重复读、幻读都能防止", 3),
+     "脏读、不可重复读、幻读都能防止", 5),
+    ("两阶段锁协议和死锁", "口诀：先加后放两段锁，死锁不会找上我", "两阶段锁协议能不能避免死锁？为什么？",
+     "能。事务释放锁之后不能再申请新锁，不会形成循环等待，所以 2PL 保证不会发生死锁", 3),
 ]
 
 
@@ -238,28 +240,27 @@ def seed_derived(client: TestClient, raw: dict, specs: dict) -> dict:
 def seed_errata(client: TestClient, raw: dict, specs: dict) -> dict:
     """Errata at the state the demo starts from.
 
-    HAVING and 幻读 are confirmed; 小张 and 小王 have already scanned (小王 also fixed theirs).
-    2PL was submitted by 小王 and waits for the TA, who confirms it on camera; then 小胡 scans it.
-    小胡 has not scanned anything yet.
+    The TA has confirmed NOT IN and 最左前缀; 小张 and 小王 have scanned them (小王 also fixed theirs).
+    幻读 is not submitted yet: on camera 小王 submits it, the TA agrees, and 小胡 scans and fixes it.
     """
     keys, out = {}, {}
     with as_member("hu"):
         out["小胡派生"] = seed_derived(client, raw, specs)
     with as_member("ta"):
         mid = membership(client)
-        for name in ("HAVING", "幻读"):
+        for name in ("NOT IN", "最左前缀"):
             keys[name] = client.post(f"/api/study/groups/{mid}/errata", json=ERRATA[name]).json()["erratum_key"]
-    with as_member("wang"):
-        keys["2PL"] = client.post(f"/api/study/groups/{membership(client)}/errata", json=ERRATA["2PL"]).json()["erratum_key"]
     for slug in ("me", "wang"):
         with as_member(slug):
             mid = membership(client)
-            for name in ("HAVING", "幻读"):
+            for name in ("NOT IN", "最左前缀"):
                 scan = client.get(f"/api/study/groups/{mid}/errata/{keys[name]}/scan").json()
                 out.setdefault(name, {})[slug] = scan["counts"]["answers"]
                 if slug == "wang" and scan["items"]:
+                    # 小王 read the hits and fixes only the answer that really says it (the others restate the correction).
+                    best = max(scan["items"], key=lambda h: h["score"])
                     client.post(f"/api/study/groups/{mid}/errata/{keys[name]}/fix",
-                                json={"message_ids": [h["message_id"] for h in scan["items"]]}).raise_for_status()
+                                json={"message_ids": [best["message_id"]]}).raise_for_status()
     out["keys"] = keys
     return out
 
@@ -348,8 +349,8 @@ def main() -> None:
 演示库已写到 {OUT.relative_to(ROOT)}/。分终端启动：
   STUDYVAULT_GROUP_DB=demo/group/group.db uv run uvicorn group_server:app --host 127.0.0.1 --port 8766
   STUDYVAULT_DB=demo/group/me.db   uv run uvicorn app:app --host 127.0.0.1 --port 8765   # 小张（我）：闭卷验证
-  STUDYVAULT_DB=demo/group/wang.db uv run uvicorn app:app --host 127.0.0.1 --port 8767   # 小王：提交 2PL 勘误
-  STUDYVAULT_DB=demo/group/hu.db   uv run uvicorn app:app --host 127.0.0.1 --port 8768   # 小胡：回扫 2PL 勘误、修订
+  STUDYVAULT_DB=demo/group/wang.db uv run uvicorn app:app --host 127.0.0.1 --port 8767   # 小王：提交幻读勘误
+  STUDYVAULT_DB=demo/group/hu.db   uv run uvicorn app:app --host 127.0.0.1 --port 8768   # 小胡：回扫幻读勘误、修订
   STUDYVAULT_DB=demo/group/ta.db   uv run uvicorn app:app --host 127.0.0.1 --port 8769   # 助教：学情简报、确认勘误
 或者一次启动全部（公网演示用的同一个脚本）：uv run python deploy/run_demo.py
 """)

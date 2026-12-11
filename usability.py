@@ -61,7 +61,7 @@ class ProgressInput(BaseModel):
 
 
 class LibraryPreferences(BaseModel):
-    view: Literal['mistakes', 'overview', 'library', 'review', 'stats', 'ask', 'todos', 'data', 'vocab', 'knowledge', 'group', 'prep', 'compare'] = 'mistakes'
+    view: Literal['mistakes', 'overview', 'library', 'review', 'stats', 'ask', 'todos', 'data', 'vocab', 'knowledge', 'group', 'prep', 'compare', 'selfcheck'] = 'mistakes'
     q: str = Field('', max_length=2000)
     course_id: int | None = None
     source_id: int | None = None

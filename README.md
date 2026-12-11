@@ -63,6 +63,8 @@ uv run uvicorn group_server:app --host 127.0.0.1 --port 8766
 - 错题本：三种错按知识点分组，组内优先级 = 疑问 ×3 + AI 答错 ×2 + 不稳的卡 ×2 + 逾期 ×1。疑问和 AI 答错可以标“标为已掌握”、一键出复习卡、跳回原消息；答错过的卡连续答对 3 次才算攻克。
 - 导入体检：导入时本机规则自动找出“你指出后 AI 承认说错”和“到最后还没懂”的地方，列在错题本顶部，确认后才进错题本。刚导入、一条批注都没有的库也能马上用起来。
 - 小组共性问题：成员各自预览后把错题本同步到小组（隐私在本机隐去），小组按知识点统计几个人卡住、归并不同人对同一问题的不同问法、列出 AI 对好几个人说过的同一个错误，可导出给老师的 Markdown；“回查你的会话”用别人的发现找出自己没注意到的 AI 错误。见 [导入体检与小组共性问题](docs/GROUP_INSIGHTS.md)。
+- AI 勘误：成员提交一条 AI 错误说法，组内确认后，每人在本机回扫自己的会话，看到这句错话派生出的批注、复习卡（以及按错误答案答对过几次）和专题夹，在一个事务里统一修订，可撤销；小组只收到数量。学情简报给老师列出卡住人数最多的知识点和 AI 最常说错的地方。见 [AI 勘误、学情简报与闭卷验证](docs/AI_ERRATA.md)。
+- 闭卷验证：按知识点统计问了几天 AI、隔几天又回来问、几次一上来就要答案，再看离开 AI 闭卷答对过几次。用你当时问 AI 的原话出题，作答时不显示 AI 的回答。
 - 会话库：关键词、课程、来源、知识点、批注和复习状态筛选，后端分页；键盘 `j/k` 移动、`o` 打开、`f` 收藏、`/` 搜索。正文渲染 Markdown、公式和代码。每条消息下可以记疑问、AI 答错、重点或笔记，可以出复习卡；批注可以直接关联到一个或多个知识点。会话的标签和知识点从词库里选，可确认、拒绝、移除，或让 AI 提建议。
 - 词库：标签和知识点各一套词库。输入时先列已有词，同名直接复用，“外键”和“外键约束”这类相近名称要明确确认才会新建；可以重命名、合并，旧名留作别名，以后导入或恢复快照时仍落到合并后的那一项。每个知识点有自己的笔记页，汇总关联到它的消息批注，也能写不依赖消息的独立笔记。
 - 复习：先看问题，空格揭晓，`1` 答错、`2` 答对。调度是 SM-2：答错次日再来并把这张卡的难度系数降 0.2，所以常错的卡以后间隔也长得慢。另有逐次复习记录和卡片管理。
@@ -105,7 +107,7 @@ uv run python eval/run_text2sql_eval.py
 
 ## 文档
 
-[16 项课程需求与验收](docs/COURSE_EXTENSION.md) · [导入与分支](docs/IMPORT_HISTORY.md) · [小组与问答](docs/STUDY_SHARE.md) · [导入体检与小组共性问题](docs/GROUP_INSIGHTS.md) · [体检规则评测](eval/mistake_detect_result.md) · [中文检索评估](eval/knowledge_search_eval_result.md)
+[16 项课程需求与验收](docs/COURSE_EXTENSION.md) · [导入与分支](docs/IMPORT_HISTORY.md) · [小组与问答](docs/STUDY_SHARE.md) · [导入体检与小组共性问题](docs/GROUP_INSIGHTS.md) · [AI 勘误、学情简报与闭卷验证](docs/AI_ERRATA.md) · [勘误回扫评测](eval/errata_scan_result.md) · [公网演示部署](deploy/README.md) · [体检规则评测](eval/mistake_detect_result.md) · [中文检索评估](eval/knowledge_search_eval_result.md)
 
 - [项目报告](docs/PROJECT_REPORT.md)：立意、E-R 图与关系模式、逐功能的输入输出/设计/实现位置/效果、关键 SQL、截图、评测和限制。
 - [基础结构](schema.sql)、[批次与分支](import_history_schema.sql)、[知识整理](knowledge_schema.sql) 和 [个人材料与小组成员](study_share_schema.sql) 共同组成个人库 DDL。小组服务单独建库。

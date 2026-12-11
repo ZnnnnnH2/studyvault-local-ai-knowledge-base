@@ -5,6 +5,7 @@
       ['library', '搜索会话', '会话库 检索 查找 消息 中文 关键词 语义', '#query'],
       ['review', '到期复习', '复习卡 卡片 答题 记忆', '#due-course','#scheduled-tab'],
       ['review', '考前自测', '提前复习 错题重练 限量 预演', '#round-limit','#rehearsal-tab'],
+      ['selfcheck', '闭卷验证', '依赖 AI 不看答案 自己答 回炉 直接要答案 验证'],
       ['prep', '复习计划', '考试计划 备考 日期 章节 日程 复习', '#plan-create input[name="title"]', '#plan-tab'],
       ['prep', '薄弱考题', '备考 往年真题 预测 网上资料 优先练习', '#source-form [name=kind]', '#practice-tab']]],
     ['知识与协作', [
@@ -12,7 +13,8 @@
       ['vocab', '词库', '标签 知识点 词条 合并 重命名 别名 笔记', '#vocab-query'],
       ['ask', '资料问答', '提问 问答 引用 勾选 材料 分支 本机模型', '#ask-material-tab', '#ask-material-tab'],
       ['compare', '答案对比', '双答案 匿名 盲评 揭晓 证据 同题 AI 回答', '#answer-query'],
-      ['group', '小组库', '小组 成员 分享 共享 同步 协作 隐私预览 片段 脱敏']]],
+      ['group', '小组库', '小组 成员 分享 共享 同步 协作 隐私预览 片段 脱敏'],
+      ['group', 'AI 勘误', '勘误 AI 说错 回扫 修订 复习卡 学情简报 老师 助教']]],
     ['数据与统计', [
       ['overview', '总览', '学习总览 最近阅读 数量 继续阅读'],
       ['stats', '学习周报', '周报 导出 下载 答对率', '#analytics-week','#stats-learning-tab'],

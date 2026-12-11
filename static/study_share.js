@@ -444,6 +444,8 @@
       <label><span id="ss-group-label">小组名称</span><input id="ss-name" required maxlength="60" placeholder="例如：数据库期末互助组"></label>
       <label>组内昵称<input id="ss-alias" required maxlength="60" placeholder="其他成员会看到这个昵称"></label>
       <button id="ss-join-btn" class="button">创建小组</button><small class="field-hint">小组服务启动命令：<code>uv run uvicorn group_server:app --host 127.0.0.1 --port 8766</code></small></form></details></section>
+      <section class="panel br" id="br-panel" aria-labelledby="br-title" hidden></section>
+      <section class="panel er" id="er-panel" aria-labelledby="er-title" hidden></section>
       <section class="panel gc" id="gc-panel" aria-labelledby="gc-title" hidden></section>
       <section class="panel" id="ss-feed-panel"><div class="panel-head"><h2>小组分享</h2><div class="ss-sync"><small class="muted" data-sync role="status"></small><button type="button" class="text-button" data-updates hidden>查看最新</button></div></div><div class="ss-search"><input id="ss-feed-query" type="search" aria-label="搜索小组分享" placeholder="搜索内容或成员昵称"><button id="ss-feed-search" class="button ghost">搜索</button></div><div id="ss-feed" aria-live="polite"></div></section>
       <section class="panel"><div class="panel-head"><div><h2>从个人库分享</h2><p class="muted">小组只会收到分享预览中的正文和你的组内昵称</p></div></div>
@@ -537,7 +539,7 @@
       });
       $('#ss-groups').append(leave);
     }
-    await Promise.all([feed.setGroup(activeMember), window.groupIssues?.setGroup(activeMember)]);
+    await Promise.all([feed.setGroup(activeMember), window.groupIssues?.setGroup(activeMember), window.groupErrata?.setGroup(activeMember)]);
   }
   async function loadGroup() {
     if (!$('#group')) return;

@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
+import group_errata
 import group_insights
 
 from fastapi import FastAPI, Header, HTTPException, Query
@@ -143,6 +144,7 @@ async def lifespan(_app):
         db.execute("""INSERT OR IGNORE INTO shared_entry_identity(entry_id)
                       SELECT entry_id FROM shared_entry WHERE entry_id NOT IN (SELECT entry_id FROM shared_entry_identity)""")
         db.execute("UPDATE study_group SET revision_key=lower(hex(randomblob(16))) WHERE revision_key IS NULL")
+        group_errata.migrate(db)
     yield
 
 
@@ -159,8 +161,10 @@ def mark_changed(db, group_id):
 
 def add_member(db, group_id, name, alias, invite, token):
     token = token or secrets.token_urlsafe(32)
-    added = db.execute("""INSERT INTO group_member(group_id,alias,token_hash) VALUES(?,?,?)
-                  ON CONFLICT(token_hash) DO NOTHING""", (group_id, alias, digest(token))).rowcount
+    # The first member created the group (often the TA or study lead); their agreement confirms an erratum.
+    first = not db.execute("SELECT 1 FROM group_member WHERE group_id=?", (group_id,)).fetchone()
+    added = db.execute("""INSERT INTO group_member(group_id,alias,token_hash,role) VALUES(?,?,?,?)
+                  ON CONFLICT(token_hash) DO NOTHING""", (group_id, alias, digest(token), "owner" if first else "member")).rowcount
     member_row = db.execute("SELECT group_id,alias FROM group_member WHERE token_hash=?", (digest(token),)).fetchone()
     if member_row["group_id"] != group_id:
         raise HTTPException(409, "成员身份与小组不匹配")
@@ -179,6 +183,9 @@ def member(db, group_id, authorization, require_active=True):
     if not row or (require_active and not row["active"]):
         raise HTTPException(403, "成员身份与小组不匹配")
     return row[0]
+
+
+group_errata.register(app, lambda: database(), lambda *a, **k: member(*a, **k), lambda *a: mark_changed(*a))
 
 
 @app.get("/health")

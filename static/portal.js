@@ -1,5 +1,4 @@
-/* 学生操作台导引条 + 导入后 STEP 5 整理（关键词过滤与疑点抽取）。
-   全部用自然平实的中文，不说官腔。 */
+/* 侧栏实时计数 + 导入后 STEP 5 挑重点与滤闲聊（Notion 扁平文档风格）。 */
 (() => {
   const esc = escapeHtml;
   let wbSeq = 0;
@@ -7,63 +6,48 @@
   let analyzing = false;
   let selectedLimit = 5;
 
-  const STUDENT_STEPS = [
-    {view: 'data', num: '01', name: '导入对话', meta: d => `已有 <b>${d.conversations}</b> 段`},
-    {view: 'mistakes', num: '02', name: '错题本', meta: d => d.pending_candidates
-      ? `待确认 <b class="hot">${d.pending_candidates}</b> · 没弄懂 <b>${d.open_mistakes}</b>`
-      : `没弄懂 <b>${d.open_mistakes}</b> 条`},
-    {view: 'selfcheck', num: '03', name: '闭卷自测', meta: d => {
-      const need = (d.selfcheck?.owed || 0) + (d.selfcheck?.relapsed || 0);
-      return need ? `待测 <b class="hot">${need}</b> · 已过 <b>${d.selfcheck?.cleared || 0}</b>` : `已通过 <b>${d.selfcheck?.cleared || 0}</b> 项`;
-    }},
-    {view: 'group', num: '04', name: '小组勘误', meta: d => d.confirmed_errata
-      ? `已确认 <b>${d.confirmed_errata}</b> · 已改 <b>${d.fixed_errata}</b>`
-      : '去小组看看'},
-  ];
-
-  async function refreshWorkbench() {
-    const rail = $('#student-workbench');
-    if (!rail) return;
-    if (document.documentElement.dataset.portal === 'teacher') {
-      rail.hidden = true;
-      return;
-    }
-    const showOn = new Set(['data', 'mistakes', 'library', 'selfcheck', 'group', 'review', 'overview']);
-    if (!showOn.has(state.view)) {
-      rail.hidden = true;
-      return;
-    }
-    const seq = ++wbSeq;
-    let data;
-    try {
-      data = await api('/api/workbench');
-    } catch {
-      rail.hidden = true;
-      return;
-    }
-    if (seq !== wbSeq) return;
-    const role = window.studyDemo?.role;
-    const title = role ? `${role}的复习进度` : '我的复习进度';
-    rail.hidden = false;
-    rail.innerHTML = `<div class="wb-rail-head">
-        <div class="wb-rail-title"><strong>${esc(title)}</strong><span>先导入聊天记录，挑出错题、自己闭卷写一遍，有勘误再回来改笔记</span></div>
-      </div>
-      <div class="wb-steps">${STUDENT_STEPS.map(s => `<button type="button" class="wb-step${state.view === s.view || (s.view === 'mistakes' && state.view === 'library') ? ' active' : ''}" data-wb-view="${s.view}">
-        <span class="wb-step-head"><span class="wb-step-num">${s.num}</span><span class="wb-step-name">${s.name}</span></span>
-        <span class="wb-step-meta">${s.meta(data)}</span>
-      </button>`).join('')}</div>`;
-    rail.querySelectorAll('[data-wb-view]').forEach(btn => {
-      btn.onclick = run(() => switchView(btn.dataset.wbView));
+  function setSidebarBadge(view, text, hot = false) {
+    document.querySelectorAll(`.topnav .nav[data-view="${view}"]`).forEach(btn => {
+      let badge = btn.querySelector('.nav-badge');
+      if (!text) {
+        if (badge) badge.remove();
+        return;
+      }
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'nav-badge';
+        btn.append(badge);
+      }
+      badge.textContent = String(text);
+      badge.classList.toggle('hot', Boolean(hot));
     });
   }
 
-  /* ———— 导入页：STEP 5 帮着滤掉闲聊、挑出重点和可疑错题 ———— */
+  async function refreshWorkbench() {
+    if (document.documentElement.dataset.portal === 'teacher') return;
+    const seq = ++wbSeq;
+    let d;
+    try {
+      d = await api('/api/workbench');
+    } catch {
+      return;
+    }
+    if (seq !== wbSeq) return;
+    setSidebarBadge('data', d.conversations || '');
+    setSidebarBadge('mistakes', (d.pending_candidates || 0) + (d.open_mistakes || 0) || '', (d.pending_candidates || 0) > 0);
+    const scNeed = (d.selfcheck?.owed || 0) + (d.selfcheck?.relapsed || 0);
+    setSidebarBadge('selfcheck', scNeed || '', scNeed > 0);
+    setSidebarBadge('group', d.confirmed_errata || '');
+    setSidebarBadge('review', d.due_cards || '');
+  }
+
+  /* ———— 导入页：STEP 5 挑重点、滤闲聊 ———— */
   function renderImportLab() {
     const host = $('#ai-import-lab');
     if (!host) return;
     const llm = window.studyDemo?.llm;
-    const note = llm?.enabled ? `会先在本机隐去学号邮箱，再交给 ${llm.model} 整理` : '当前没连模型，按本机规则整理';
-    let body = `<p class="muted">导入对话之后，可以让 STEP 5 顺手把里面的课程关键词挑出来、滤掉客套话，再看看有没有 AI 讲偏或者你当时没听懂的地方；挑出来的会先放到错题本顶部等你确认。</p>`;
+    const note = llm?.enabled ? `先在本机隐去学号邮箱，再交给 ${llm.model} 整理` : '当前没连模型，按本机规则整理';
+    let body = `<p class="muted">导入聊天记录后，可以让 STEP 5 把里面的课程重点词挑出来、滤掉客套话，再看看有没有 AI 讲偏或者当时没听懂的地方；挑出来的会先放到错题本顶部等你确认。</p>`;
     if (analyzing) {
       body = `<p class="sv-loading-note">正在隐去个人信息并让 STEP 5 读这几段对话，大概需要 5–12 秒…</p>`;
     } else if (lastAnalysis) {
@@ -123,10 +107,10 @@
 
     host.innerHTML = `<div class="panel-head">
         <div>
-          <h2>导入后用 AI 挑重点、滤闲聊 <span class="ai-source-note${llm?.enabled ? ' is-llm' : ''}">${esc(note)}</span></h2>
+          <h2>导入后挑重点、滤闲聊 <span class="ai-source-note${llm?.enabled ? ' is-llm' : ''}">${esc(note)}</span></h2>
         </div>
         <div class="imp-controls">
-          <label class="gc-filter">整理范围 <select id="imp-limit">${[3, 5, 8].map(n => `<option value="${n}" ${selectedLimit === n ? 'selected' : ''}>最近 ${n} 段对话</option>`).join('')}</select></label>
+          <label class="gc-filter">范围 <select id="imp-limit">${[3, 5, 8].map(n => `<option value="${n}" ${selectedLimit === n ? 'selected' : ''}>最近 ${n} 段对话</option>`).join('')}</select></label>
           <button type="button" class="button" id="imp-run-ai" ${analyzing ? 'disabled' : ''}>${analyzing ? '整理中…' : '帮我挑重点和错题'}</button>
         </div>
       </div>

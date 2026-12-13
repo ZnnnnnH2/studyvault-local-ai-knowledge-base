@@ -8,381 +8,332 @@
 <style>
   :root {
     color-scheme: light only;
-    accent-color: #1b5e50;
-    --bg: #faf9f5;
-    --surface: #ffffff;
-    --surface-soft: #f2f0ea;
-    --ink: #181816;
-    --ink-soft: #48453e;
-    --muted: #666158;
-    --line: #e7e3da;
-    --line-strong: #cfc9bc;
-    --accent: #1b5e50;
-    --accent-strong: #13483d;
-    --accent-soft: #eaf3ef;
-    --accent-ink: #13443a;
-    --wrong: #a63228;
-    --serif: "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", Georgia, serif;
-    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
-    --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    accent-color: #2383e2;
+    --bg: #ffffff;
+    --soft: #f7f7f5;
+    --callout: #f1f1ef;
+    --hover: rgba(55, 53, 47, .04);
+    --ink: #37352f;
+    --ink-soft: rgba(55, 53, 47, .78);
+    --muted: rgba(55, 53, 47, .55);
+    --line: rgba(55, 53, 47, .09);
+    --line-strong: rgba(55, 53, 47, .16);
+    --blue: #2383e2;
+    --blue-hover: #0077d4;
+    --red-bg: #fbe4e4;
+    --red-ink: #9f2d2d;
+    --blue-bg: #e7f3f8;
+    --blue-ink: #0b6e99;
+    --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   }
   * { box-sizing: border-box; }
-  ::selection { background: rgb(27 94 80 / .16); color: var(--ink); }
+  ::selection { background: rgba(35, 131, 226, .22); color: var(--ink); }
   body {
     margin: 0;
-    font: 15px/1.7 var(--sans);
-    color: var(--ink);
     background: var(--bg);
+    color: var(--ink);
+    font: 14.5px/1.6 var(--sans);
     -webkit-font-smoothing: antialiased;
   }
-  h1, h2, h3 { text-wrap: balance; margin: 0; font-weight: 600; }
-  p, li { text-wrap: pretty; }
-  .shell {
-    max-width: 1080px;
-    margin: 0 auto;
-    padding: 52px clamp(20px, 4vw, 40px) 64px;
-  }
 
-  .masthead {
-    padding-bottom: 28px;
-    border-bottom: 1px solid var(--line-strong);
-  }
-  .brand-line {
+  /* 顶部极简导航（仿 notion.so 顶栏） */
+  .nav {
+    height: 52px;
+    padding: 0 24px;
+    border-bottom: 1px solid var(--line);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 16px;
   }
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
-    font-size: .88rem;
-    color: var(--muted);
+    gap: 8px;
+    font-weight: 600;
+    font-size: 14.5px;
+    color: var(--ink);
   }
   .mark {
-    width: 26px; height: 26px;
-    border-radius: 6px;
-    background: var(--accent);
+    width: 22px; height: 22px;
+    border-radius: 4px;
+    background: #37352f;
     color: #fff;
     display: grid;
     place-items: center;
-    font: 700 15px/1 var(--serif);
+    font-size: 12.5px;
+    font-weight: 700;
   }
-  .meta-line {
-    font-size: .82rem;
+  .nav-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
     color: var(--muted);
-    font-variant-numeric: tabular-nums;
   }
-  .masthead h1 {
-    font-family: var(--serif);
-    font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem);
-    letter-spacing: -.01em;
-    line-height: 1.18;
+  .reset-btn {
+    appearance: none;
+    border: 1px solid var(--line-strong);
+    background: #fff;
+    color: var(--ink);
+    font: 500 13px var(--sans);
+    padding: 4px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .reset-btn:hover { background: var(--hover); }
+
+  /* 主体：居中单列工作区选择器（仿 Notion Workspace Picker） */
+  main {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 48px 24px 80px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -.025em;
+    line-height: 1.2;
   }
   .lead {
-    margin: 12px 0 0;
+    margin: 10px 0 0;
     color: var(--ink-soft);
-    max-width: 48em;
-    font-size: .98rem;
+    font-size: 15px;
+    max-width: 44em;
   }
 
-  .section-bar {
+  .callout {
+    margin: 22px 0 32px;
+    padding: 12px 15px;
+    border-radius: 6px;
+    background: var(--callout);
+    font-size: 13.5px;
+    color: var(--ink-soft);
+  }
+
+  .group-title {
+    margin: 30px 0 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin: 40px 0 18px;
-  }
-  .section-bar h2 {
-    font-family: var(--serif);
-    font-size: 1.3rem;
-  }
-  .section-bar span {
-    font-size: .85rem;
-    color: var(--muted);
   }
 
-  .teacher-panel {
-    display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(260px, .9fr);
-    gap: 0;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-top: 3px solid var(--accent);
-    border-radius: 10px;
-    overflow: hidden;
+  /* 扁平列表项（仿 Notion 数据库行） */
+  .ws-list {
+    border-top: 1px solid var(--line);
   }
-  @media (max-width: 820px) {
-    .teacher-panel { grid-template-columns: 1fr; }
-  }
-  .teacher-main {
-    padding: 28px 32px;
-  }
-  .teacher-main h3 {
-    font-family: var(--serif);
-    font-size: 1.5rem;
-  }
-  .teacher-sub {
-    margin: 8px 0 20px;
-    color: var(--ink-soft);
-    font-size: .94rem;
-  }
-  .teacher-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 12px;
-  }
-  .teacher-list li {
-    font-size: .92rem;
-    color: var(--ink-soft);
-    padding-inline-start: 14px;
-    border-inline-start: 2px solid var(--line-strong);
-  }
-  .teacher-list b { color: var(--ink); font-weight: 600; }
-  .teacher-side {
-    padding: 28px 30px;
-    border-inline-start: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 20px;
-    background: #fcfbf8;
-  }
-  @media (max-width: 820px) {
-    .teacher-side { border-inline-start: 0; border-top: 1px solid var(--line); }
-  }
-  .teacher-side h4 {
-    margin: 0 0 10px;
-    font-size: .84rem;
-    color: var(--muted);
-    font-weight: 600;
-  }
-  .teacher-side ol {
-    margin: 0;
-    padding-left: 1.2em;
-    font-size: .9rem;
-    color: var(--ink-soft);
-    display: grid;
-    gap: 8px;
-  }
-  .cta {
-    appearance: none;
-    border: 1px solid var(--accent);
-    background: var(--accent);
-    color: #fff;
-    padding: 11px 18px;
-    border-radius: 7px;
-    font: 600 .94rem/1.25 var(--sans);
-    cursor: pointer;
+  .ws-row {
     width: 100%;
-    transition: background .14s ease;
-  }
-  .cta:hover { background: var(--accent-strong); }
-  .cta:focus-visible, .student-col:focus-visible, footer button:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  .student-grid {
-    display: grid;
-    gap: 18px;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  @media (max-width: 860px) {
-    .student-grid { grid-template-columns: 1fr; }
-  }
-  .student-col {
-    display: grid;
-    grid-template-rows: subgrid;
-    grid-row: span 4;
-    row-gap: 10px;
-    padding: 22px 24px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 10px;
+    appearance: none;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+    padding: 16px 10px;
     text-align: left;
     font: inherit;
     color: inherit;
     cursor: pointer;
-    transition: border-color .14s ease;
-  }
-  .student-col:hover {
-    border-color: var(--accent);
-  }
-  .student-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px;
-  }
-  .student-col h3 {
-    font-family: var(--serif);
-    font-size: 1.25rem;
-  }
-  .student-role {
-    font-size: .78rem;
-    color: var(--muted);
-    font-weight: 500;
-  }
-  .student-role.is-warn { color: var(--wrong); }
-  .student-desc {
-    margin: 0;
-    font-size: .88rem;
-    color: var(--muted);
-  }
-  .student-col ol {
-    margin: 2px 0 4px;
-    padding-left: 1.2em;
-    font-size: .88rem;
-    color: var(--ink-soft);
     display: grid;
-    gap: 5px;
-    align-content: start;
-  }
-  .student-go {
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
-    color: var(--accent-ink);
-    font-weight: 600;
-    font-size: .88rem;
-    text-underline-offset: .22em;
-  }
-  .student-col:hover .student-go { text-decoration: underline; }
-
-  footer {
-    margin-top: 40px;
-    padding-top: 18px;
-    border-top: 1px solid var(--line);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
     gap: 14px;
+    align-items: start;
+    border-radius: 4px;
+    transition: background .1s ease;
+  }
+  .ws-row:hover { background: var(--hover); }
+  .ws-row:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+
+  .avatar {
+    width: 34px; height: 34px;
+    border-radius: 6px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-top: 2px;
+  }
+  .avatar.is-ta {
+    background: var(--blue-bg);
+    border-color: transparent;
+    color: var(--blue-ink);
+  }
+
+  .ws-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     flex-wrap: wrap;
-    color: var(--muted);
-    font-size: .85rem;
   }
-  footer button {
-    font: inherit;
-    padding: 6px 14px;
-    border-radius: 7px;
-    border: 1px solid var(--line-strong);
-    background: var(--surface);
+  .ws-name {
+    font-size: 15.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .tag {
+    font-size: 12px;
+    font-weight: 500;
+    padding: 1px 7px;
+    border-radius: 4px;
+    background: var(--callout);
     color: var(--ink-soft);
-    cursor: pointer;
   }
-  footer button:hover { border-color: var(--accent); color: var(--accent-ink); }
-  @media (prefers-reduced-motion: reduce) {
-    * { transition-duration: .01ms !important; }
+  .tag.blue { background: var(--blue-bg); color: var(--blue-ink); }
+  .tag.red { background: var(--red-bg); color: var(--red-ink); }
+
+  .ws-desc {
+    margin: 4px 0 0;
+    font-size: 13.5px;
+    color: var(--ink-soft);
+  }
+  .ws-steps {
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
+  .enter-btn {
+    align-self: center;
+    padding: 5px 12px;
+    border-radius: 5px;
+    font-size: 13px;
+    font-weight: 500;
+    border: 1px solid var(--line-strong);
+    background: #fff;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .ws-row:hover .enter-btn { background: var(--soft); }
+  .enter-btn.primary {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #fff;
+  }
+  .ws-row:hover .enter-btn.primary {
+    background: var(--blue-hover);
+    border-color: var(--blue-hover);
+  }
+
+  @media (max-width: 640px) {
+    .ws-row { grid-template-columns: 32px minmax(0, 1fr); }
+    .enter-btn { grid-column: 2; justify-self: start; margin-top: 6px; }
   }
 </style>
 </head>
 <body>
-<main class="shell">
-  <header class="masthead">
-    <div class="brand-line">
-      <span class="brand"><span class="mark">S</span>数据库系统概论 · 期末复习小组演示</span>
-      <span class="meta-line">人名和对话都是合成的 · 每天凌晨 4 点重置</span>
-    </div>
-    <h1>StudyVault</h1>
-    <p class="lead">大家问 AI 的聊天记录都留在自己电脑上，用 STEP 5 帮忙筛出重点和错题；老师和助教这边看不到聊天原文，但能看到哪些知识点卡住的人多、AI 在哪讲偏了，确认以后全组都能一键把自己记错的笔记和复习卡改过来。</p>
-  </header>
-
-  <div class="section-bar">
-    <h2>老师和助教这边</h2>
-    <span>看看大家卡在哪、AI 在哪讲错了，确认后发给全组</span>
-  </div>
-  <section class="teacher-panel">
-    <div class="teacher-main">
-      <h3>助教</h3>
-      <p class="teacher-sub">只看汇总人数和勘误，看不到任何同学的聊天记录。</p>
-      <ul class="teacher-list">
-        <li><b>课前提醒</b>：STEP 5 帮助教把近期最容易卡住的点和 AI 讲偏的地方理出来，写一段课前两三分钟就能讲完的提要。</li>
-        <li><b>学情简报</b>：按最近 7 天或 30 天看大家没弄懂的知识点排行，点一下就能导出 Markdown 发给老师。</li>
-        <li><b>确认勘误</b>：同学发现 AI 跟课本对不上发过来求证，助教点同意后，大家就能在自己电脑上搜出受影响的笔记和复习卡。</li>
-      </ul>
-    </div>
-    <div class="teacher-side">
-      <div>
-        <h4>可以这样看</h4>
-        <ol>
-          <li>先看顶部的<b>课前提醒</b>和讲评提要</li>
-          <li>把多人遇到的 AI 答错做成勘误，或点同意确认</li>
-          <li>看下面的学情简报，点“导出简报”</li>
-        </ol>
-      </div>
-      <button type="button" class="cta" data-role="ta">以助教身份进入 →</button>
-    </div>
-  </section>
-
-  <div class="section-bar">
-    <h2>三位同学这边</h2>
-    <span>导入聊天记录、整理错题、闭卷自测，再把确认的勘误改到自己笔记里</span>
-  </div>
-  <section class="student-grid">
-    <button type="button" class="student-col" data-role="hu">
-      <div class="student-top">
-        <h3>小胡</h3>
-        <span class="student-role is-warn">没发现 AI 讲错</span>
-      </div>
-      <p class="student-desc">AI 把 MySQL 的做法当成了 SQL 标准，他已经做成复习卡背了五次。</p>
-      <ol>
-        <li><b>导入处理</b>：让 STEP 5 滤掉闲聊，抽出重点和可疑的地方</li>
-        <li><b>回扫自己的会话</b>：找出那句错话牵连的笔记、复习卡和专题夹</li>
-        <li><b>一键修订</b>：把几处一起改过来、重新开始复习，也能撤销</li>
-      </ol>
-      <span class="student-go">以小胡身份进入 →</span>
-    </button>
-
-    <button type="button" class="student-col" data-role="zhang">
-      <div class="student-top">
-        <h3>小张</h3>
-        <span class="student-role">一学期 90 段对话</span>
-      </div>
-      <p class="student-desc">问了四门课一整个学期，想看看哪些知识点是真会了、哪些只是看着懂。</p>
-      <ol>
-        <li><b>导入整理</b>：批量导入多平台对话，自动筛掉客套话和废话</li>
-        <li><b>闭卷验证</b>：挑出问了好几天 AI、还没自己答对过的知识点</li>
-        <li><b>闭卷作答</b>：拿当初问 AI 的原话当题，写完再对照当时的回答</li>
-      </ol>
-      <span class="student-go">以小张身份进入 →</span>
-    </button>
-
-    <button type="button" class="student-col" data-role="wang">
-      <div class="student-top">
-        <h3>小王</h3>
-        <span class="student-role">常对照课本核对</span>
-      </div>
-      <p class="student-desc">翻书发现 AI 讲得跟教材对不上，发到小组里向助教求证。</p>
-      <ol>
-        <li><b>错题本</b>：看导入时挑出来的疑问和 AI 答错</li>
-        <li><b>提交勘误</b>：写上教材出处，发给助教和组里确认</li>
-        <li><b>同步给小组</b>：只发自己勾中的摘要，个人信息在本机隐去</li>
-      </ol>
-      <span class="student-go">以小王身份进入 →</span>
-    </button>
-  </section>
-
-  <footer>
-    <span>进去之后点页面最上面一行就能随时切换身份 · <span id="status">正在查看数据状态…</span></span>
+<header class="nav">
+  <span class="brand"><span class="mark">S</span>StudyVault</span>
+  <div class="nav-right">
+    <span id="status">演示数据已就绪</span>
     <form method="post" action="/__demo/reset" onsubmit="return confirm('把所有人的数据恢复到初始状态？其他访客的改动也会丢失')">
-      <button type="submit">恢复初始演示数据</button>
+      <button type="submit" class="reset-btn">恢复初始数据</button>
     </form>
-  </footer>
+  </div>
+</header>
+
+<main>
+  <h1>选择一个身份进入</h1>
+  <p class="lead">这是一个四人的数据库期末复习小组。聊天记录都留在各自电脑上，老师和助教这边只看汇总人数和勘误；进去以后点左上角就能随时换人看。</p>
+
+  <div class="callout">人名和对话都是合成的，已接入 STEP 5 帮着整理重点、滤掉闲聊和写课前提醒；所有访客共用这一套演示数据，每天凌晨 4 点自动恢复。</div>
+
+  <div class="group-title">
+    <span>老师和助教这边</span>
+    <span>看大家卡在哪、AI 在哪讲错了，确认后发给全组</span>
+  </div>
+  <div class="ws-list">
+    <button type="button" class="ws-row" data-role="ta">
+      <span class="avatar is-ta">助</span>
+      <div>
+        <div class="ws-head">
+          <span class="ws-name">助教</span>
+          <span class="tag blue">主视图 · 课前提醒与学情简报</span>
+        </div>
+        <p class="ws-desc">看不到任何同学的聊天原文，只能看到卡住人数最多的知识点、多人遇到的 AI 错误和待确认勘误。</p>
+        <ul class="ws-steps">
+          <li>1. 看顶部 STEP 5 整理的课前提醒和讲评提要</li>
+          <li>2. 把多人遇到的 AI 错误做成勘误或点同意</li>
+          <li>3. 导出 Markdown 学情简报给老师</li>
+        </ul>
+      </div>
+      <span class="enter-btn primary">进入助教端</span>
+    </button>
+  </div>
+
+  <div class="group-title">
+    <span>三位同学这边</span>
+    <span>导入聊天记录、挑出错题、闭卷自测、回扫勘误</span>
+  </div>
+  <div class="ws-list">
+    <button type="button" class="ws-row" data-role="hu">
+      <span class="avatar">胡</span>
+      <div>
+        <div class="ws-head">
+          <span class="ws-name">小胡</span>
+          <span class="tag red">没发现 AI 讲错</span>
+        </div>
+        <p class="ws-desc">AI 把 MySQL 的做法当成了 SQL 标准，他没看出来，还做成复习卡背对了五次。</p>
+        <ul class="ws-steps">
+          <li>导入页：让 STEP 5 挑重点、滤闲聊</li>
+          <li>小组库：回扫查出受影响的笔记、复习卡和专题夹，一键修订或撤销</li>
+        </ul>
+      </div>
+      <span class="enter-btn">进入</span>
+    </button>
+
+    <button type="button" class="ws-row" data-role="zhang">
+      <span class="avatar">张</span>
+      <div>
+        <div class="ws-head">
+          <span class="ws-name">小张</span>
+          <span class="tag">一学期 90 段对话 · 4 门课</span>
+        </div>
+        <p class="ws-desc">一学期问了很多 AI，用闭卷验证看看哪些知识点是真会了、哪些只是看着懂。</p>
+        <ul class="ws-steps">
+          <li>闭卷验证：找出问了好几天 AI 但还没闭卷答对过的知识点</li>
+          <li>闭卷作答：拿当初问 AI 的原话当题，写完再对照当时的回答</li>
+        </ul>
+      </div>
+      <span class="enter-btn">进入</span>
+    </button>
+
+    <button type="button" class="ws-row" data-role="wang">
+      <span class="avatar">王</span>
+      <div>
+        <div class="ws-head">
+          <span class="ws-name">小王</span>
+          <span class="tag">常对照课本核对</span>
+        </div>
+        <p class="ws-desc">翻教材发现 AI 讲得跟课本对不上，发到小组里向助教求证。</p>
+        <ul class="ws-steps">
+          <li>错题本：看导入时挑出来的疑问和 AI 答错</li>
+          <li>小组库：写上教材出处提交勘误，只同步勾选的摘要</li>
+        </ul>
+      </div>
+      <span class="enter-btn">进入</span>
+    </button>
+  </div>
 </main>
+
 <script>
   document.querySelectorAll('[data-role]').forEach(b => b.addEventListener('click', () => {
     document.cookie = `sv_role=${b.dataset.role}; path=/; max-age=2592000; samesite=lax`;
     location.href = '/';
   }));
   fetch('/__demo/status').then(r => r.json()).then(d => {
-    document.querySelector('#status').textContent = `上次重置：${d.last_reset}`;
-  }).catch(() => { document.querySelector('#status').textContent = '演示数据已就绪'; });
+    document.querySelector('#status').textContent = `上次恢复：${d.last_reset}`;
+  }).catch(() => {});
 </script>
 </body>
 </html>

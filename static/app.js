@@ -158,7 +158,11 @@ let hoverPreview = null;
 function reflectNavGroup(group) {
   group.querySelector('summary').setAttribute('aria-expanded', String(group.open));
 }
+function isDesktopSidebar() {
+  return window.innerWidth >= 900;
+}
 function setNavGroup(group, returnFocus = false) {
+  if (isDesktopSidebar()) return;
   hoverPreview = null;
   const previous = topnav.querySelector('.nav-group[open]');
   if (previous && previous !== group) {
@@ -189,6 +193,10 @@ for (const group of navGroups) {
   });
 }
 topnav.addEventListener('click', event => {
+  if (isDesktopSidebar()) {
+    if (event.target.closest('.nav-toggle')) event.preventDefault();
+    return;
+  }
   const toggle = event.target.closest('.nav-toggle');
   if (toggle) {
     // A click pins a hover preview. Subsequent clicks use the native disclosure.

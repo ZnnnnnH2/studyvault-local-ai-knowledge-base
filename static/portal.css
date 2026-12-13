@@ -1,350 +1,596 @@
-/* StudyVault 白日排版美学层
-   参考 Google Chrome Modern Web Guidance（typography / color / contrast / container-queries /
-   subgrid / native controls / :user-invalid / forced-colors / reduced-motion）。
-   纯白日模式（light only），去重框、去胶囊堆砌、让留白与层级主导阅读。 */
+/* StudyVault — Notion Light Mode 精确复现
+   色板、字阶、左侧 240px 工作区边栏、纯白文档画布与扁平表格全部对齐 notion.so 日间版：
+   - 主画布 #ffffff | 左侧边栏 #f7f7f5 | 主文字 #37352f | 次文字 rgba(55,53,47,.65)
+   - 分隔线 rgba(55,53,47,.09) | 控件边框 rgba(55,53,47,.16) | 主按钮 Notion 蓝 #2383e2
+   - 全程纯无衬线字体，零米黄卡片、零墨绿装饰条、零盒子套盒子。 */
 
 :root,
 :root[data-theme="light"] {
   color-scheme: light only;
-  accent-color: #1b5e50;
-  scrollbar-color: #cbc5b8 transparent;
+  accent-color: #2383e2;
+  scrollbar-color: rgba(55, 53, 47, .22) transparent;
 
-  /* 纯净白日纸墨色板（严格满足 WCAG AA 4.5:1 正文 / 3:1 控件边界） */
-  --bg: #faf9f5;
+  /* Notion Light Mode 核心色值 */
+  --bg: #ffffff;
+  --sidebar-bg: #f7f7f5;
   --surface: #ffffff;
-  --surface-soft: #f2f0ea;
-  --ink: #181816;
-  --ink-soft: #48453e;
-  --muted: #666158;
-  --line: #e7e3da;
-  --line-strong: #d0cabd;
-  --control-border: #8c8679;
+  --surface-soft: #f7f7f5;
+  --callout-bg: #f1f1ef;
+  --hover-bg: rgba(55, 53, 47, .06);
+  --active-bg: rgba(55, 53, 47, .08);
 
-  --accent: #1b5e50;
-  --accent-strong: #13483d;
-  --accent-soft: #eaf3ef;
-  --accent-ink: #13443a;
+  --ink: #37352f;
+  --ink-soft: rgba(55, 53, 47, .8);
+  --muted: rgba(55, 53, 47, .58);
+  --line: rgba(55, 53, 47, .09);
+  --line-strong: rgba(55, 53, 47, .16);
+  --control-border: rgba(55, 53, 47, .18);
+
+  --accent: #2383e2;
+  --accent-strong: #0077d4;
+  --accent-soft: #e7f3f8;
+  --accent-ink: #0b6e99;
   --on-accent: #ffffff;
 
-  --stuck: #8f5610;    --stuck-soft: #fcf5e6;
-  --resolved: #1b5e50; --resolved-soft: #eaf3ef;
-  --ai-wrong: #a63228; --ai-wrong-soft: #fdf1ef;
-  --shaky: #2f5275;    --shaky-soft: #edf2f7;
+  /* Notion 语义色（克制柔和，非高饱和） */
+  --stuck: #d9730d;    --stuck-soft: #faebdd;
+  --resolved: #0f7b6c; --resolved-soft: #ddedea;
+  --ai-wrong: #e03e3e; --ai-wrong-soft: #fbe4e4;
+  --shaky: #0b6e99;    --shaky-soft: #ddebf1;
+  --warm: #d9730d;
+  --gold: #dfab01;     --gold-soft: #fbf3db;
+  --danger: #e03e3e;   --danger-soft: #fbe4e4;
 
-  --shadow-1: 0 1px 2px rgb(24 24 22 / .04);
-  --shadow-2: 0 2px 8px rgb(24 24 22 / .05);
-  --shadow-3: 0 8px 28px rgb(24 24 22 / .09);
+  /* 统一现代无衬线字体（覆盖 style.css 里的宋体） */
+  --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --serif: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --mono: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+
+  --radius: 6px;
+  --radius-sm: 4px;
+  --radius-lg: 8px;
+  --radius-pill: 4px;
+  --shadow-sm: none;
+  --shadow-1: none;
+  --shadow-2: 0 1px 2px rgba(15, 15, 15, .06);
+  --shadow-3: rgba(15, 15, 15, .05) 0 0 0 1px, rgba(15, 15, 15, .1) 0 3px 6px, rgba(15, 15, 15, .2) 0 9px 24px;
+  --shadow: var(--shadow-3);
+
+  --sidebar-w: 240px;
+  --maxw: 960px;
 }
 
 ::selection {
-  background: rgb(27 94 80 / .16);
+  background: rgba(35, 131, 226, .22);
   color: var(--ink);
 }
 
-/* 现代排版与原生表单校验（Modern Web Guidance） */
-h1, h2, h3, h4 { text-wrap: balance; }
-p, li, td { text-wrap: pretty; }
-a, .text-button {
-  text-underline-offset: .22em;
-  text-decoration-thickness: 1.5px;
-  text-decoration-skip-ink: auto;
-}
-:is(input, textarea, select):user-invalid {
-  border-color: var(--ai-wrong);
-  background: color-mix(in srgb, var(--ai-wrong-soft) 45%, var(--surface));
-}
-
-/* ---------- 顶部白日身份切换细条（取代深色条，轻盈融合） ---------- */
-.demo-bar {
-  display: block;
-  background: #f3f1ea;
-  color: var(--ink-soft);
-  border-bottom: 1px solid var(--line);
-  padding: 0;
-  font-size: .8125rem;
-}
-.demo-bar-inner {
-  width: 100%;
-  max-width: var(--maxw);
-  margin: 0 auto;
-  padding: 7px clamp(16px, 2vw, 28px);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 20px;
-  flex-wrap: wrap;
-}
-.demo-bar-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted);
-}
-.demo-portal-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: .8rem;
-  font-weight: 600;
+html, body {
+  background: var(--bg);
   color: var(--ink);
-}
-.demo-portal-badge::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--muted);
-}
-.demo-portal-badge.is-teacher {
-  color: var(--accent-ink);
-}
-.demo-portal-badge.is-teacher::before {
-  background: var(--accent);
-}
-.demo-llm-tag {
-  font-family: var(--mono);
-  font-size: .74rem;
-  color: var(--muted);
-  padding-inline-start: 10px;
-  border-inline-start: 1px solid var(--line-strong);
-}
-.demo-switchers {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex-wrap: wrap;
-}
-.demo-role-btn {
-  appearance: none;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: .8rem;
-  padding: 3px 9px;
-  border-radius: 5px 5px 0 0;
-  cursor: pointer;
-  transition: color .14s ease, background .14s ease, border-color .14s ease;
-}
-.demo-role-btn:hover {
-  color: var(--ink);
-  background: rgb(24 24 22 / .04);
-}
-.demo-role-btn.active {
-  color: var(--accent-ink);
-  border-bottom-color: var(--accent);
-  font-weight: 600;
-}
-.demo-role-sep {
-  color: var(--line-strong);
-  margin: 0 4px;
-  user-select: none;
-}
-.demo-portal-link {
-  color: var(--ink-soft);
-  text-decoration: none;
-  font-size: .8rem;
-  padding: 3px 8px;
-  border-radius: 5px;
-}
-.demo-portal-link:hover {
-  color: var(--accent-ink);
-  background: rgb(24 24 22 / .04);
-  text-decoration: none;
-}
-
-/* ---------- 顶栏（干净通透白底 + 发丝分隔） ---------- */
-.topbar {
-  background: rgb(255 255 255 / .92);
-  backdrop-filter: saturate(1.2) blur(10px);
-  border-bottom: 1px solid var(--line);
-}
-.topbar-inner {
-  height: 58px;
-}
-.wordmark {
-  font-family: var(--serif);
-  font-size: 1.12rem;
-  letter-spacing: .01em;
-}
-.wordmark .mark {
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-}
-.portal-subtitle {
   font-family: var(--sans);
-  font-size: .78rem;
-  font-weight: 500;
-  color: var(--muted);
-  padding-inline-start: 10px;
-  border-inline-start: 1px solid var(--line-strong);
-  margin-inline-start: 2px;
+  font-size: 14.5px;
+  line-height: 1.55;
 }
 
-/* 教师/助教端精简顶栏与学生专属操作，聚焦教研核心 */
+h1, h2, h3, h4 {
+  font-family: var(--sans);
+  color: var(--ink);
+  letter-spacing: -.015em;
+  text-wrap: balance;
+}
+
+a, .text-button {
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-decoration-color: rgba(55, 53, 47, .3);
+  text-underline-offset: .2em;
+  text-decoration-thickness: 1px;
+  font-weight: 500;
+}
+a:hover, .text-button:hover {
+  color: var(--ink);
+  text-decoration-color: var(--ink);
+}
+
+/* ==========================================================================
+   Notion 桌面布局壳：左侧 240px #f7f7f5 边栏 + 右侧纯白文档区
+   ========================================================================== */
+@media (min-width: 900px) {
+  body {
+    display: block;
+    padding-left: var(--sidebar-w);
+  }
+
+  .topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--sidebar-w);
+    height: 100dvh;
+    z-index: 40;
+    background: var(--sidebar-bg);
+    backdrop-filter: none;
+    border-bottom: 0;
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .topbar-inner {
+    max-width: none;
+    height: auto;
+    min-height: 100%;
+    padding: 10px 8px 16px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+
+  .wordmark {
+    padding: 6px 8px;
+    border-radius: 5px;
+    font-size: 14px;
+    font-weight: 600;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .wordmark:hover {
+    background: var(--hover-bg);
+    text-decoration: none;
+  }
+  .wordmark .mark {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    background: #37352f;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .portal-subtitle {
+    margin-left: auto;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--muted);
+    background: rgba(55, 53, 47, .06);
+    padding: 1px 6px;
+    border-radius: 3px;
+  }
+
+  /* 边栏内的角色切换器（仿 Notion 左上角 Workspace 切换） */
+  .sb-role-box {
+    margin: 2px 0 8px;
+    padding: 4px;
+    border-radius: 6px;
+    background: rgba(55, 53, 47, .04);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+  }
+  .sb-role-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: 500 12px/1.2 var(--sans);
+    padding: 5px 2px;
+    border-radius: 4px;
+    cursor: pointer;
+    text-align: center;
+    transition: background .1s ease, color .1s ease;
+  }
+  .sb-role-btn:hover {
+    background: var(--hover-bg);
+    color: var(--ink);
+  }
+  .sb-role-btn.active {
+    background: #ffffff;
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 15, 15, .08);
+  }
+  .sb-portal-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 8px 6px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .sb-portal-meta a {
+    font-size: 11.5px;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .sb-portal-meta a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+  .sb-llm-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .sb-llm-dot::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #0f7b6c;
+  }
+
+  /* 边栏搜索行（仿 Notion Search ⌘K） */
+  .topbar-actions {
+    order: -1;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    margin-bottom: 8px;
+  }
+  .wordmark { order: -3; }
+  .sb-switcher-wrap { order: -2; }
+
+  #nav-finder, #present-toggle {
+    width: 100%;
+    justify-content: space-between;
+    border: 0;
+    background: transparent;
+    color: var(--ink-soft);
+    padding: 5px 8px;
+    border-radius: 5px;
+    font-size: 13.5px;
+    font-weight: 500;
+    text-align: left;
+  }
+  #nav-finder:hover, #present-toggle:hover {
+    background: var(--hover-bg);
+    color: var(--ink);
+  }
+  #nav-finder kbd {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    background: transparent;
+    border: 0;
+    padding: 0;
+  }
+  #present-toggle { display: none; }
+
+  /* 边栏导航树 */
+  .topnav {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1px;
+    flex: 1;
+  }
+  .topnav > .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    text-align: left;
+    padding: 5px 8px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--ink-soft);
+    border-radius: 5px;
+  }
+  .topnav > .nav:hover {
+    background: var(--hover-bg);
+    color: var(--ink);
+  }
+  .topnav > .nav.active {
+    background: var(--active-bg);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .topnav > .nav.active::after,
+  .nav-toggle.active::after {
+    display: none;
+  }
+
+  .nav-group {
+    margin-top: 10px;
+  }
+  .nav-toggle {
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+    padding: 4px 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    border-radius: 4px;
+    letter-spacing: .01em;
+  }
+  .nav-toggle::before {
+    display: none;
+  }
+  .nav-toggle:hover, .nav-group[open] > .nav-toggle {
+    background: transparent;
+    color: var(--muted);
+  }
+  .nav-toggle.active {
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .nav-panel {
+    position: static;
+    min-width: 0;
+    padding: 2px 0 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .nav-panel::before { display: none; }
+  .nav-panel > :is(button, a) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 8px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--ink-soft);
+    border-radius: 5px;
+    text-decoration: none;
+  }
+  .nav-panel > :is(button, a):hover {
+    background: var(--hover-bg);
+    color: var(--ink);
+  }
+  .nav-panel > .nav.active {
+    background: var(--active-bg);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  /* 边栏右侧静默数字角标（仿 Notion / Linear 侧栏计数） */
+  .nav-badge {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--muted);
+    padding: 0 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .nav-badge.hot {
+    color: var(--ai-wrong);
+    font-weight: 600;
+  }
+}
+
+/* 移动端退回简洁顶栏 */
+@media (max-width: 899px) {
+  .sb-switcher-wrap { display: flex; gap: 6px; align-items: center; }
+  .sb-role-box { display: inline-flex; gap: 2px; background: var(--surface-soft); padding: 2px; border-radius: 5px; }
+  .sb-role-btn { border: 0; background: transparent; padding: 3px 6px; font: 500 12px var(--sans); color: var(--muted); border-radius: 4px; cursor: pointer; }
+  .sb-role-btn.active { background: #fff; color: var(--ink); }
+  .sb-portal-meta { display: none; }
+}
+
+/* 助教视角精简边栏，隐藏学生专属模块 */
 :root[data-portal="teacher"] .topnav .nav-student-only,
 :root[data-portal="teacher"] .ss-share-student,
 :root[data-portal="teacher"] #gc-sync-open,
 :root[data-portal="teacher"] .gc-recheck {
-  display: none;
+  display: none !important;
 }
 
-/* ---------- 内容区、标题与面板降噪 ---------- */
-.content {
-  padding-top: clamp(22px, 2.4vw, 34px);
+/* 不再使用旧的顶部横条和四步大卡片横幅 */
+.demo-bar { display: none !important; }
+#student-workbench { display: none !important; }
+
+/* ==========================================================================
+   右侧纯白 Notion 文档区
+   ========================================================================== */
+.notion-crumb {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: 44px;
+  padding: 0 clamp(24px, 4vw, 56px);
+  background: rgba(255, 255, 255, .92);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted);
 }
+.notion-crumb-path {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.notion-crumb-path b {
+  color: var(--ink);
+  font-weight: 500;
+}
+.notion-crumb-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.notion-crumb-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font: 500 13px var(--sans);
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.notion-crumb-btn:hover {
+  background: var(--hover-bg);
+  color: var(--ink);
+}
+
+.content {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 28px clamp(24px, 5vw, 64px) 96px;
+}
+
 .view-head {
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--line);
   margin-bottom: 24px;
+  padding-bottom: 0;
+  border-bottom: 0;
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
+  align-items: baseline;
   gap: 12px;
   flex-wrap: wrap;
 }
 .view-head h1 {
-  font-size: clamp(1.65rem, 1.35rem + 1vw, 2.1rem);
-  letter-spacing: -.005em;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+  color: var(--ink);
 }
+
+/* Notion 扁平文档分区：去掉所有卡片外框和阴影，改用清晰留白与 1px 细分隔线 */
 .panel {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   box-shadow: none;
-  padding: 24px 26px;
+  padding: 24px 0;
+  border-top: 1px solid var(--line);
 }
 .ss-area {
-  gap: 22px;
+  gap: 0;
 }
+.ss-area > .panel:first-of-type,
+#data > .panel:first-of-type {
+  border-top: 0;
+  padding-top: 4px;
+}
+.panel-head {
+  margin-bottom: 14px;
+  align-items: center;
+}
+.panel-head h2 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -.015em;
+}
+.eyebrow {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0;
+  margin-bottom: 4px;
+}
+
+/* ==========================================================================
+   Notion 按钮、输入框、分段控件
+   ========================================================================== */
 .button {
-  border-radius: 7px;
-  padding: 8px 16px;
-  letter-spacing: .01em;
-  font-weight: 550;
-}
-.small-button {
-  border-radius: 7px;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: #ffffff;
+  border-radius: 5px;
   padding: 6px 12px;
-  background: var(--surface);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  box-shadow: rgba(15, 15, 15, .1) 0 1px 2px;
+}
+.button:hover {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+.button.ghost, .small-button {
+  background: #ffffff;
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  border-radius: 5px;
+  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.button.ghost:hover, .small-button:hover {
+  background: var(--hover-bg);
   border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+input:not([type="checkbox"], [type="radio"], [type="range"]),
+select,
+textarea {
+  background: #ffffff;
+  border: 1px solid var(--control-border);
+  border-radius: 5px;
+  color: var(--ink);
+  font-size: 13.5px;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(35, 131, 226, .22);
+}
+
+.seg, .segmented, .ss-mode-tabs {
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--sidebar-bg);
+}
+.seg span, .segmented-button, .ss-mode-tabs button {
+  padding: 4px 10px;
+  font-size: 13px;
+  border-radius: 4px !important;
+  color: var(--muted);
+}
+.seg input:checked + span,
+.segmented-button:is([aria-pressed="true"], [aria-selected="true"], .active),
+.ss-mode-tabs [aria-selected="true"] {
+  background: #ffffff;
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(15, 15, 15, .08);
+}
+.seg input:checked + span::after,
+.segmented-button:is([aria-pressed="true"], [aria-selected="true"], .active)::after,
+.ss-mode-tabs [aria-selected="true"]::after {
+  display: none;
+}
+
+.pill {
+  background: var(--callout-bg);
   color: var(--ink-soft);
-}
-.small-button:hover {
-  background: var(--surface-soft);
-  border-color: var(--control-border);
-  color: var(--ink);
-}
-
-/* ---------- 学生操作台四步导引条（无外框嵌套，纯白底发丝分段） ---------- */
-.wb-rail {
-  margin-bottom: 22px;
-  padding: 0 0 14px;
-  border-bottom: 1px solid var(--line);
-}
-.wb-rail-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-.wb-rail-title {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.wb-rail-title strong {
-  font-family: var(--serif);
-  font-size: 1rem;
-  color: var(--ink);
-}
-.wb-rail-title span {
-  font-size: .84rem;
-  color: var(--muted);
-}
-.wb-steps {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-@media (max-width: 820px) {
-  .wb-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-.wb-step {
-  appearance: none;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-top: 2px solid transparent;
-  border-radius: 8px;
-  padding: 11px 14px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  transition: border-color .14s ease, background .14s ease;
-}
-.wb-step:hover {
-  border-color: var(--line-strong);
-  border-top-color: var(--accent);
-}
-.wb-step.active {
-  background: var(--surface);
-  border-color: var(--line-strong);
-  border-top: 2px solid var(--accent);
-}
-.wb-step-head {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-}
-.wb-step-num {
-  font-family: var(--mono);
-  font-size: .74rem;
-  color: var(--muted);
-}
-.wb-step.active .wb-step-num {
-  color: var(--accent-ink);
-  font-weight: 600;
-}
-.wb-step-name {
-  font-weight: 600;
-  font-size: .92rem;
-  color: var(--ink);
-}
-.wb-step-meta {
-  font-size: .8rem;
-  color: var(--muted);
-  margin-top: 3px;
-}
-.wb-step-meta b {
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.wb-step-meta b.hot {
-  color: var(--ai-wrong);
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 12px;
+  font-weight: 500;
 }
 
-/* ---------- 教师 / 助教教研页头（去重框，清爽定位条） ---------- */
+/* ==========================================================================
+   助教页：Notion 文档说明条 + Callout 讲评块 + 扁平列表提醒
+   ========================================================================== */
 .ta-masthead {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 12px 20px;
   flex-wrap: wrap;
-  padding: 0 0 14px;
+  padding: 0 0 16px;
+  margin-bottom: 4px;
   border-bottom: 1px solid var(--line);
 }
 .ta-masthead p {
+  font-size: 13.5px;
   color: var(--muted);
-  font-size: .88rem;
   margin: 0;
 }
 .ta-masthead strong {
@@ -353,57 +599,52 @@ a, .text-button {
 }
 .ta-anchor-bar {
   display: flex;
-  gap: 16px;
+  gap: 4px;
   flex-wrap: wrap;
-  align-items: center;
 }
 .ta-anchor {
   border: 0;
   background: transparent;
-  color: var(--ink-soft);
-  padding: 2px 0;
-  font: inherit;
-  font-size: .86rem;
-  font-weight: 500;
+  color: var(--muted);
+  padding: 4px 8px;
+  border-radius: 4px;
+  font: 500 13px var(--sans);
   cursor: pointer;
-  border-bottom: 1.5px solid transparent;
 }
 .ta-anchor:hover {
-  color: var(--accent-ink);
-  border-bottom-color: var(--accent);
+  background: var(--hover-bg);
+  color: var(--ink);
 }
 
-/* ---------- STEP 5 智能教学提醒面板（无重框，2×2 subgrid 杂志排布） ---------- */
-.ai-alerts-panel {
-  container-type: inline-size;
-}
 .ai-alerts-head {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  gap: 14px;
+  align-items: center;
+  gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 .ai-alerts-head h2 {
-  font-family: var(--serif);
-  font-size: 1.24rem;
+  font-size: 18px;
+  font-weight: 600;
 }
 .ai-source-note {
-  display: inline-block;
-  font-size: .8rem;
-  color: var(--muted);
-  margin-inline-start: 10px;
+  font-size: 12.5px;
   font-weight: 400;
-  font-family: var(--sans);
+  color: var(--muted);
+  margin-left: 8px;
 }
 .ai-source-note.is-llm {
   color: var(--accent-ink);
 }
+
+/* Notion 标志性 Callout 块：纯浅灰 #f1f1ef，零边框，4px 圆角 */
 .ta-brief-box {
-  padding: 4px 0 4px 16px;
-  border-inline-start: 2.5px solid var(--accent);
-  margin-bottom: 18px;
+  background: var(--callout-bg);
+  border: 0;
+  border-radius: 6px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -412,41 +653,42 @@ a, .text-button {
 }
 .ta-brief-box p {
   flex: 1 1 420px;
-  font-size: .95rem;
-  line-height: 1.75;
+  font-size: 14px;
+  line-height: 1.65;
   color: var(--ink);
 }
 .ta-brief-box small {
   display: block;
-  font-size: .78rem;
+  font-size: 12px;
   color: var(--muted);
   margin-bottom: 4px;
   font-weight: 600;
 }
+
 .ta-kw-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 8px;
+  gap: 6px;
   align-items: center;
-  margin-bottom: 20px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
 }
 .ta-kw-label {
-  font-size: .8rem;
+  font-size: 12.5px;
   color: var(--muted);
-  margin-inline-end: 4px;
+  margin-right: 4px;
 }
+
+/* Notion 风格属性标签（Select Tag） */
 .kw-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 10px;
-  border-radius: 5px;
-  font-size: .8125rem;
-  background: var(--surface-soft);
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 12.5px;
+  background: var(--callout-bg);
   color: var(--ink);
-  font-weight: 500;
+  font-weight: 400;
 }
 .kw-chip.is-accent {
   background: var(--accent-soft);
@@ -454,110 +696,168 @@ a, .text-button {
 }
 .kw-chip b {
   font-family: var(--mono);
-  font-size: .72rem;
-  color: var(--muted);
+  font-size: 11px;
+  opacity: .65;
   font-weight: 500;
 }
 .kw-chip.is-noise {
-  background: transparent;
+  background: var(--sidebar-bg);
   color: var(--muted);
-  border: 1px dashed var(--line-strong);
   text-decoration: line-through;
-  font-weight: 400;
 }
+
+/* 课前提醒：Notion 数据库列表（扁平全宽行，彻底告别装饰彩框） */
 .ta-alert-grid {
-  display: grid;
-  gap: 18px 24px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   list-style: none;
   margin: 0;
   padding: 0;
-}
-@container (max-width: 680px) {
-  .ta-alert-grid { grid-template-columns: 1fr; }
+  border-top: 1px solid var(--line);
 }
 .ta-alert-card {
-  padding: 16px 0 4px;
-  border-top: 2px solid var(--line-strong);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: baseline;
+  padding: 12px 6px;
+  border-bottom: 1px solid var(--line);
+  transition: background .1s ease;
 }
-.ta-alert-card.prio-high { border-top-color: var(--ai-wrong); }
-.ta-alert-card.prio-medium { border-top-color: var(--stuck); }
-.ta-alert-card.prio-watch { border-top-color: var(--shaky); }
+.ta-alert-card:hover {
+  background: rgba(55, 53, 47, .025);
+}
+@media (max-width: 720px) {
+  .ta-alert-card { grid-template-columns: 1fr; }
+}
 .ta-alert-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: .78rem;
+  display: contents;
 }
 .ta-alert-cat {
-  font-weight: 600;
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--callout-bg);
   color: var(--ink-soft);
+  white-space: nowrap;
 }
-.prio-high .ta-alert-cat { color: var(--ai-wrong); }
-.prio-medium .ta-alert-cat { color: var(--stuck); }
-.prio-watch .ta-alert-cat { color: var(--shaky); }
-.ta-alert-affected {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
+.prio-high .ta-alert-cat { background: var(--ai-wrong-soft); color: #9f2d2d; }
+.prio-medium .ta-alert-cat { background: var(--stuck-soft); color: #934d0a; }
+.prio-watch .ta-alert-cat { background: var(--shaky-soft); color: #0b6e99; }
+
 .ta-alert-card h3 {
-  font-family: var(--serif);
-  font-size: 1.05rem;
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 14.5px;
+  font-weight: 600;
   line-height: 1.4;
 }
+.ta-alert-affected {
+  grid-column: 3;
+  grid-row: 1;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .ta-alert-detail {
-  font-size: .88rem;
+  grid-column: 2 / 4;
+  font-size: 13.5px;
   color: var(--ink-soft);
-  line-height: 1.65;
+  line-height: 1.55;
+  margin-top: 2px;
 }
 .ta-alert-action {
-  margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-  font-size: .84rem;
+  grid-column: 2 / 4;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
   flex-wrap: wrap;
+  margin-top: 4px;
+  font-size: 13px;
 }
 .ta-alert-action span {
-  flex: 1 1 180px;
   color: var(--muted);
 }
 
-/* ---------- 导入处理与 STEP 5 抽取工作台（去掉多余介绍盒，直接进内容） ---------- */
+/* ==========================================================================
+   勘误列表、学情简报、导入抽取与统计条的 Notion 风格统一
+   ========================================================================== */
+.gc-stats {
+  border-block: 1px solid var(--line);
+  padding: 12px 0;
+  margin: 8px 0 18px;
+  gap: 12px 36px;
+}
+.gc-stats strong {
+  font-family: var(--sans);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+.gc-stats span {
+  font-size: 12.5px;
+}
+
+.er-list {
+  gap: 0;
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.er-item {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 16px 4px;
+  background: transparent;
+}
+.er-status {
+  border-radius: 4px;
+  font-size: 12px;
+  padding: 2px 7px;
+}
+.er-form {
+  background: var(--sidebar-bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+}
+.er-hit {
+  background: var(--sidebar-bg);
+  border-radius: 6px;
+}
+
+/* 导入抽取（#ai-import-lab）扁平 Notion 表格/列表风 */
 .imp-controls {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 .imp-kw-grid {
   display: grid;
   gap: 16px 28px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin: 16px 0 20px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--line);
+  margin: 12px 0 18px;
+  padding: 14px 16px;
+  background: var(--callout-bg);
+  border-radius: 6px;
 }
 @media (max-width: 720px) {
   .imp-kw-grid { grid-template-columns: 1fr; }
 }
 .imp-kw-box h3 {
-  font-size: .84rem;
+  font-size: 12.5px;
   color: var(--muted);
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   font-weight: 600;
 }
 .imp-kw-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 .imp-toolbar-row {
   display: flex;
@@ -565,21 +865,18 @@ a, .text-button {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
+  font-size: 13px;
 }
 .imp-cards {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: 0;
-}
-.imp-card {
-  padding: 16px 0;
   border-top: 1px solid var(--line);
 }
-.imp-card:last-child {
-  padding-bottom: 4px;
+.imp-card {
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--line);
 }
 .imp-card-head {
   display: flex;
@@ -590,24 +887,23 @@ a, .text-button {
 }
 .imp-card-head h4 {
   margin: 0;
-  font-family: var(--serif);
-  font-size: 1.02rem;
-  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
 }
 .imp-score {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: .8rem;
+  font-size: 12.5px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 .imp-score i {
   display: inline-block;
-  width: 56px;
-  height: 5px;
+  width: 52px;
+  height: 4px;
   border-radius: 99px;
-  background: var(--line);
+  background: var(--line-strong);
   overflow: hidden;
   position: relative;
 }
@@ -617,20 +913,19 @@ a, .text-button {
   inset: 0 auto 0 0;
   width: var(--p, 70%);
   background: var(--accent);
-  border-radius: 99px;
 }
 .imp-summary {
-  margin: 6px 0 10px;
-  font-size: .9rem;
+  margin: 5px 0 8px;
+  font-size: 13.5px;
   color: var(--ink-soft);
 }
 .imp-findings {
   list-style: none;
-  margin: 10px 0 0;
-  padding: 10px 0 0;
+  margin: 8px 0 0;
+  padding: 8px 0 0;
   border-top: 1px dashed var(--line);
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 .imp-finding {
   display: flex;
@@ -638,25 +933,61 @@ a, .text-button {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  font-size: .86rem;
+  font-size: 13.5px;
 }
 .imp-finding-main {
-  flex: 1 1 320px;
+  flex: 1 1 300px;
   display: flex;
   align-items: baseline;
   gap: 8px;
   flex-wrap: wrap;
 }
 .imp-signal {
-  margin-top: 8px;
-  font-size: .82rem;
+  margin-top: 6px;
+  font-size: 12.5px;
   color: var(--accent-ink);
 }
 
+/* 错题本与表格收敛为 Notion 简洁行 */
+.eb-group-head h2 {
+  font-family: var(--sans);
+  font-size: 17px;
+  font-weight: 600;
+}
+.eb-stat strong {
+  font-family: var(--sans);
+  font-size: 26px;
+  font-weight: 700;
+}
+.eb-item {
+  border-inline-start-width: 2px;
+}
+.eb-kind {
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.eb-inbox {
+  background: var(--callout-bg);
+  border: 0;
+  border-radius: 6px;
+  padding: 16px 18px;
+}
+
+.gc-card {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-inline-start: 0;
+  border-radius: 0;
+  padding: 10px 4px;
+  background: transparent;
+}
+
 .sv-loading-note {
-  font-size: .88rem;
+  font-size: 13.5px;
   color: var(--muted);
-  padding: 12px 0;
+  padding: 10px 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

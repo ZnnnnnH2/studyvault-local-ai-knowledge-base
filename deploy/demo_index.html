@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>选择演示身份 · StudyVault</title>
+<style>
+  :root { color-scheme: light dark; --ink: #1d1b16; --muted: #6b675d; --line: #e4e0d5; --surface: #fffdf8; --bg: #f6f3ec;
+          --accent: #1f6a5b; --wrong: #a7382d; --serif: "Noto Serif SC", "Songti SC", serif; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #ece8de; --muted: #a39e91; --line: #3a372f; --surface: #22201b; --bg: #191813; --accent: #5fc2a9; --wrong: #ec8b7e; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.65 system-ui, "PingFang SC", "Noto Sans SC", sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 1040px; margin: 0 auto; padding: 56px 24px 40px; }
+  h1 { font-family: var(--serif); font-size: clamp(1.8rem, 1.3rem + 1.6vw, 2.5rem); margin: 0 0 8px; letter-spacing: .02em; }
+  .lead { color: var(--muted); margin: 0 0 32px; max-width: 46em; }
+  .roles { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .role { display: flex; flex-direction: column; gap: 10px; padding: 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+          text-align: left; font: inherit; color: inherit; cursor: pointer; transition: border-color .15s, transform .15s; }
+  .role:hover, .role:focus-visible { border-color: var(--accent); transform: translateY(-2px); outline: none; }
+  .role h2 { font-family: var(--serif); font-size: 1.35rem; margin: 0; }
+  .role .who { color: var(--muted); font-size: .9rem; }
+  .role ol { margin: 4px 0 0; padding-left: 1.2em; font-size: .95rem; }
+  .role .go { margin-top: auto; color: var(--accent); font-weight: 600; }
+  footer { margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--line); display: flex; gap: 16px; flex-wrap: wrap; align-items: center;
+           color: var(--muted); font-size: .9rem; }
+  footer button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+  b.w { color: var(--wrong); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>StudyVault 演示</h1>
+  <p class="lead">一个四人的数据库复习小组。每个人的 AI 聊天记录只在自己的个人库里，小组里只看得到勘误和人数。
+    选一个身份进入。人名和对话都是合成的，所有访客共用同一份数据，每天凌晨 4 点恢复原样。</p>
+  <div class="roles">
+    <button class="role" data-role="ta">
+      <h2>助教</h2><span class="who">小组创建者，个人库为空</span>
+      <ol><li>小王提交幻读勘误后，在小组库的“AI 勘误”里点<b>同意</b></li>
+        <li>学情简报：哪些知识点卡住的人最多，AI 在哪里讲错过</li>
+        <li>点“导出简报”，得到一份可以发给老师的 Markdown</li></ol>
+      <span class="go">以助教身份进入 →</span></button>
+    <button class="role" data-role="hu">
+      <h2>小胡</h2><span class="who">AI 说可重复读不会幻读，他<b class="w">没发现</b>不对</span>
+      <ol><li>会话库里打开《事务隔离级别与幻读学习对话》，看 AI 那句话和他记的笔记</li>
+        <li>幻读勘误确认后，到小组库点<b>回扫你的会话</b>，看这句话牵连到的笔记、复习卡和专题夹</li>
+        <li>点<b>修订选中的回答</b>，再去复习页看改过的卡；可以撤销</li></ol>
+      <span class="go">以小胡身份进入 →</span></button>
+    <button class="role" data-role="zhang">
+      <h2>小张</h2><span class="who">一学期 90 段会话，4 门课</span>
+      <ol><li>复习备考 → <b>闭卷验证</b>：问了好几天 AI、还没自己答对过的知识点</li>
+        <li>点一个知识点，闭卷作答，交卷后对照 AI 当时的回答</li>
+        <li>错题本、会话库、Text2SQL 问答</li></ol>
+      <span class="go">以小张身份进入 →</span></button>
+    <button class="role" data-role="wang">
+      <h2>小王</h2><span class="who">对课本熟，常发现 AI 和课本对不上</span>
+      <ol><li>小组库 → AI 勘误 → 提交勘误：AI 说“按 SQL 标准，可重复读不会出现幻读”，写上正确说法和出处</li>
+        <li>提交后等助教或另一位同学同意</li>
+        <li>错题本里是他自己标出的 AI 答错</li></ol>
+      <span class="go">以小王身份进入 →</span></button>
+  </div>
+  <footer>
+    <span id="status">数据状态加载中…</span>
+    <form method="post" action="/__demo/reset" onsubmit="return confirm('把所有人的数据恢复到初始状态？其他访客的改动也会丢失')">
+      <button>恢复初始演示数据</button></form>
+  </footer>
+</main>
+<script>
+  document.querySelectorAll('[data-role]').forEach(b => b.addEventListener('click', () => {
+    document.cookie = `sv_role=${b.dataset.role}; path=/; max-age=2592000; samesite=lax`;
+    location.href = '/';
+  }));
+  fetch('/__demo/status').then(r => r.json()).then(d => { document.querySelector('#status').textContent = `上次恢复：${d.last_reset}`; })
+    .catch(() => { document.querySelector('#status').textContent = ''; });
+</script>
+</body>
+</html>

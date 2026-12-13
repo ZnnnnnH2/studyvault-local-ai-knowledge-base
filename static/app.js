@@ -151,7 +151,7 @@ function updatePagination() {
   $('#next-page').disabled = state.loading || state.offset + state.limit >= state.total;
   $('#conversation-list').setAttribute('aria-busy', String(state.loading));
 }
-const VIEWS = {mistakes: '错题本', overview: '总览', library: '会话库', review: '复习', stats: '统计', vocab: '词库', ask: '问答', data: '导入', knowledge: '知识整理', prep: '备考', compare: '答案对比', group: '小组库'};
+const VIEWS = {mistakes: '错题本', overview: '总览', library: '会话库', review: '复习', stats: '统计', vocab: '词库', ask: '问答', data: '导入', knowledge: '知识整理', prep: '备考', compare: '答案对比', group: '小组库', selfcheck: '闭卷验证'};
 const topnav = $('.topnav');
 const navGroups = [...topnav.querySelectorAll('.nav-group')];
 let hoverPreview = null;
@@ -252,6 +252,7 @@ async function switchView(view, {record = true, viewContext = null} = {}) {
   if (view === 'knowledge') await window.knowledge?.load();
   if (view === 'data') await Promise.all([window.importHistory?.load(), window.importTransfer?.enter()]);
   if (view === 'group') await window.studyShare?.loadGroup();
+  if (view === 'selfcheck') await window.selfCheck?.load();
   if (view === 'prep') await window.learningLab?.prep(viewContext);
   if (view === 'compare') await window.learningLab?.compare();
   if (view === 'overview') await loadSummary();

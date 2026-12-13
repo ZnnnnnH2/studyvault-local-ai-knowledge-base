@@ -109,7 +109,7 @@ async def check_dropdowns(page):
     for direct in ('overview', 'library'):
         await expect(nav.locator(f':scope > .nav[data-view="{direct}"]')).to_be_visible()
     for views in (
-        {'mistakes', 'review', 'prep'}, {'knowledge', 'vocab', 'group'},
+        {'mistakes', 'review', 'selfcheck', 'prep'}, {'knowledge', 'vocab', 'group'},
         {'ask', 'compare', 'stats'}, {'data'},
     ):
         group = group_for(page, sorted(views)[0])

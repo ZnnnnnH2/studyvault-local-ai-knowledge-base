@@ -243,14 +243,14 @@
 </header>
 
 <main>
-  <h1>选择一个身份进入</h1>
-  <p class="lead">这是一个四人的数据库期末复习小组。聊天记录都留在各自电脑上，老师和助教这边只看汇总人数和勘误；进去以后点左上角就能随时换人看。</p>
+  <h1>选择演示身份</h1>
+  <p class="lead">四人数据库期末复习小组演示环境。会话原文保留在各自本机，教师与助教端只可见人数统计与勘误；进入后可在左上角随时切换身份。</p>
 
-  <div class="callout">人名和对话都是合成的，已接入 STEP 5 帮着整理重点、滤掉闲聊和写课前提醒；所有访客共用这一套演示数据，每天凌晨 4 点自动恢复。</div>
+  <div class="callout">人名与会话均为合成数据，所有访客共用同一套演示环境，每日 04:00 自动重置。</div>
 
   <div class="group-title">
-    <span>老师和助教这边</span>
-    <span>看大家卡在哪、AI 在哪讲错了，确认后发给全组</span>
+    <span>教师 / 助教端</span>
+    <span>查看共性卡点与 AI 错误，确认勘误并导出简报</span>
   </div>
   <div class="ws-list">
     <button type="button" class="ws-row" data-role="ta">
@@ -258,13 +258,13 @@
       <div>
         <div class="ws-head">
           <span class="ws-name">助教</span>
-          <span class="tag blue">主视图 · 课前提醒与学情简报</span>
+          <span class="tag blue">课前提醒 · 学情简报</span>
         </div>
-        <p class="ws-desc">看不到任何同学的聊天原文，只能看到卡住人数最多的知识点、多人遇到的 AI 错误和待确认勘误。</p>
+        <p class="ws-desc">不接触学生聊天原文，仅展示高频卡点、多人遇到的 AI 错误及待确认勘误。</p>
         <ul class="ws-steps">
-          <li>1. 看顶部 STEP 5 整理的课前提醒和讲评提要</li>
-          <li>2. 把多人遇到的 AI 错误做成勘误或点同意</li>
-          <li>3. 导出 Markdown 学情简报给老师</li>
+          <li>1. 查看课前提醒与讲评提要，支持按需用模型生成</li>
+          <li>2. 将多人遇到的 AI 错误整理为勘误，或确认成员提交</li>
+          <li>3. 导出 Markdown 学情简报</li>
         </ul>
       </div>
       <span class="enter-btn primary">进入助教端</span>
@@ -272,8 +272,8 @@
   </div>
 
   <div class="group-title">
-    <span>三位同学这边</span>
-    <span>导入聊天记录、挑出错题、闭卷自测、回扫勘误</span>
+    <span>学生端</span>
+    <span>导入会话、整理错题、闭卷自测、回扫勘误</span>
   </div>
   <div class="ws-list">
     <button type="button" class="ws-row" data-role="hu">
@@ -281,12 +281,12 @@
       <div>
         <div class="ws-head">
           <span class="ws-name">小胡</span>
-          <span class="tag red">没发现 AI 讲错</span>
+          <span class="tag red">受 AI 误导案例</span>
         </div>
-        <p class="ws-desc">AI 把 MySQL 的做法当成了 SQL 标准，他没看出来，还做成复习卡背对了五次。</p>
+        <p class="ws-desc">AI 将 MySQL InnoDB 行为说成 SQL 标准，小胡未察觉，将其制成复习卡并背对五次。</p>
         <ul class="ws-steps">
-          <li>导入页：让 STEP 5 挑重点、滤闲聊</li>
-          <li>小组库：回扫查出受影响的笔记、复习卡和专题夹，一键修订或撤销</li>
+          <li>导入页：对近期会话提取关键词、过滤噪声并筛查疑点</li>
+          <li>小组库：按确认勘误回扫本机会话，批量修订受影响的批注与复习卡</li>
         </ul>
       </div>
       <span class="enter-btn">进入</span>
@@ -297,12 +297,12 @@
       <div>
         <div class="ws-head">
           <span class="ws-name">小张</span>
-          <span class="tag">一学期 90 段对话 · 4 门课</span>
+          <span class="tag">90 段会话 · 4 门课</span>
         </div>
-        <p class="ws-desc">一学期问了很多 AI，用闭卷验证看看哪些知识点是真会了、哪些只是看着懂。</p>
+        <p class="ws-desc">一学期高频向 AI 提问，通过闭卷验证区分「真正掌握」与「看懂答案」。</p>
         <ul class="ws-steps">
-          <li>闭卷验证：找出问了好几天 AI 但还没闭卷答对过的知识点</li>
-          <li>闭卷作答：拿当初问 AI 的原话当题，写完再对照当时的回答</li>
+          <li>闭卷验证：找出多次问 AI 但尚未闭卷答对的知识点</li>
+          <li>闭卷作答：用当初提问原话作答，交卷后再对照 AI 回答</li>
         </ul>
       </div>
       <span class="enter-btn">进入</span>
@@ -313,12 +313,12 @@
       <div>
         <div class="ws-head">
           <span class="ws-name">小王</span>
-          <span class="tag">常对照课本核对</span>
+          <span class="tag">对照教材核对</span>
         </div>
-        <p class="ws-desc">翻教材发现 AI 讲得跟课本对不上，发到小组里向助教求证。</p>
+        <p class="ws-desc">查阅教材发现 AI 回答有误，在小组内提交带依据的勘误。</p>
         <ul class="ws-steps">
-          <li>错题本：看导入时挑出来的疑问和 AI 答错</li>
-          <li>小组库：写上教材出处提交勘误，只同步勾选的摘要</li>
+          <li>错题本：审核导入时检出的疑问与疑似 AI 答错</li>
+          <li>小组库：附教材出处提交勘误，自主勾选同步条目</li>
         </ul>
       </div>
       <span class="enter-btn">进入</span>

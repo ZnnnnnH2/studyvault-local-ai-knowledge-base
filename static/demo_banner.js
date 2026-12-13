@@ -34,7 +34,7 @@
     bar.className = 'notion-crumb';
     const who = info.role ? (info.portal === 'teacher' ? '助教' : info.role) : '个人库';
     bar.innerHTML = `<div class="notion-crumb-path"><span>StudyVault</span><span>/</span><span>${escapeHtml(who)}</span><span>/</span><b id="notion-crumb-page">错题本</b></div>
-      <div class="notion-crumb-right">${info.role ? '<a class="notion-crumb-btn" href="/__demo/">切换身份页</a>' : ''}</div>`;
+      <div class="notion-crumb-right">${info.role ? '<a class="notion-crumb-btn" href="/__demo/">切换身份</a>' : ''}</div>`;
     main.parentNode.insertBefore(bar, main);
   }
 
@@ -63,9 +63,9 @@
           const active = r.slug === info.slug || (!info.slug && r.label === info.role);
           return `<button type="button" class="sb-role-btn${active ? ' active' : ''}" data-switch-role="${r.slug}">${r.label}</button>`;
         }).join('');
-        const llm = info.llm?.enabled ? `<span class="sb-llm-dot">${escapeHtml(info.llm.model || 'step-5')}</span>` : '<span>离线规则</span>';
+        const llm = info.llm?.enabled ? `<span class="sb-llm-dot">${escapeHtml(info.llm.model || 'step-5')}</span>` : '<span>本机规则</span>';
         wrap.innerHTML = `<div class="sb-role-box" role="navigation" aria-label="切换身份">${buttons}</div>
-          <div class="sb-portal-meta">${llm}<a href="/__demo/">选身份页</a></div>`;
+          <div class="sb-portal-meta">${llm}<a href="/__demo/">身份列表</a></div>`;
         wrap.querySelectorAll('[data-switch-role]').forEach(btn => {
           btn.addEventListener('click', () => switchRole(btn.dataset.switchRole));
         });
@@ -95,7 +95,7 @@
     if (info.portal === 'teacher' && typeof switchView === 'function' && !initialHash) {
       await switchView('group');
       const title = document.querySelector('#page-title');
-      if (title) title.textContent = '小组学情与勘误';
+      if (title) title.textContent = '学情与勘误';
       syncCrumb();
     } else {
       window.studyPortal?.refreshWorkbench();

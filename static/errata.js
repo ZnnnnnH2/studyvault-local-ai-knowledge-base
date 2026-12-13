@@ -21,7 +21,7 @@
   function mastheadHtml(b) {
     const isTeacher = document.documentElement.dataset.portal === 'teacher' || b.role === 'owner';
     if (!isTeacher) return '';
-    return `<p><strong>${esc(b.group)}</strong> · 同学的聊天原文都留在各自电脑上，这里只看汇总人数和勘误</p>
+    return `<p><strong>${esc(b.group)}</strong> · 会话原文保存在学生本机，此处仅展示人数统计与勘误</p>
       <nav class="ta-anchor-bar" aria-label="本页导航">
         <button type="button" class="ta-anchor" data-jump="#ta-ai-alerts">课前提醒</button>
         <button type="button" class="ta-anchor" data-jump="#br-panel">学情简报</button>
@@ -31,16 +31,15 @@
   }
 
   function alertsHtml() {
-    const llm = window.studyDemo?.llm;
     const isLlm = alertsData?.source === 'llm';
     const noteText = alertsLoading
-      ? '正在让 STEP 5 整理…'
+      ? '生成中…'
       : isLlm
-        ? `STEP 5 整理${alertsData.cached ? '（已缓存）' : ''}`
-        : (llm?.enabled ? '先按规则列出来，也可以点右边让 STEP 5 帮着写' : '按汇总规则整理');
+        ? `${alertsData.model || 'AI'} 生成${alertsData.cached ? ' · 已缓存' : ''}`
+        : '规则汇总';
     let body = '';
     if (alertsLoading && !alertsData) {
-      body = '<p class="sv-loading-note">正在汇总这组同学最近的卡点和错题…</p>';
+      body = '<p class="sv-loading-note">正在汇总近期卡点与勘误…</p>';
     } else if (alertsData) {
       const a = alertsData;
       const kws = (a.focus_keywords || []).map(k => `<span class="kw-chip is-accent">${esc(k)}</span>`).join('');
@@ -54,22 +53,22 @@
           <p class="ta-alert-detail">${esc(item.detail)}</p>
           <div class="ta-alert-action">
             <span>${esc(item.suggested_action || '')}</span>
-            ${item.erratum_draft ? `<button type="button" class="text-button" data-adopt-alert="${idx}">做成勘误 →</button>` : ''}
+            ${item.erratum_draft ? `<button type="button" class="text-button" data-adopt-alert="${idx}">整理成勘误</button>` : ''}
           </div>
         </li>`).join('');
       body = `${a.lecture_brief ? `<div class="ta-brief-box">
-          <p><small>下次课前可以先讲这几句</small>${esc(a.lecture_brief)}</p>
-          <button type="button" class="small-button" id="ta-copy-brief">复制这段话</button>
+          <p><small>课前讲评提要</small>${esc(a.lecture_brief)}</p>
+          <button type="button" class="small-button" id="ta-copy-brief">复制</button>
         </div>` : ''}
-        ${kws ? `<div class="ta-kw-row"><span class="ta-kw-label">最近卡得最多的词</span>${kws}</div>` : ''}
+        ${kws ? `<div class="ta-kw-row"><span class="ta-kw-label">高频卡点</span>${kws}</div>` : ''}
         <ol class="ta-alert-grid">${cards}</ol>`;
     }
     return `<div class="ai-alerts-head">
         <div>
-          <h2 id="ta-alerts-title">给老师和助教的课前提醒 <span class="ai-source-note${isLlm ? ' is-llm' : ''}">${esc(noteText)}</span></h2>
+          <h2 id="ta-alerts-title">课前提醒 <span class="ai-source-note${isLlm ? ' is-llm' : ''}">${esc(noteText)}</span></h2>
         </div>
         <div class="gc-actions">
-          <button type="button" class="button" id="ta-run-step5" ${alertsLoading ? 'disabled' : ''}>${alertsLoading ? '整理中…' : (isLlm ? '重新整理' : '让 STEP 5 帮我整理')}</button>
+          <button type="button" class="button" id="ta-run-step5" ${alertsLoading ? 'disabled' : ''}>${alertsLoading ? '生成中…' : (isLlm ? '重新生成' : 'AI 生成')}</button>
         </div>
       </div>${body}`;
   }
@@ -84,7 +83,7 @@
       const res = await post(`${base()}/ai-alerts`, {days, force, use_llm: useLlm, membership_key: member.membership_key});
       if (mine !== alertsSeq) return;
       alertsData = res;
-      if (useLlm && res.source === 'llm') toast(`STEP 5 整理好了 ${res.alerts.length} 条课前提醒`);
+      if (useLlm && res.source === 'llm') toast(`已生成 ${res.alerts.length} 条课前提醒`);
     } catch (err) {
       if (mine === alertsSeq) showError(err);
     } finally {
@@ -119,7 +118,7 @@
         render();
         $('#er-form [name=wrong_claim]')?.focus();
         $('#er-panel')?.scrollIntoView({block: 'start'});
-        toast('已经把这条填进勘误表单了，核对一下就能发给全组');
+        toast('已填入勘误表单，核对后提交');
       };
     });
   }
@@ -224,10 +223,10 @@
     }
     $('#br-panel').innerHTML = brief ? briefHtml(brief) : '';
     $('#er-panel').innerHTML = `<div class="panel-head"><div><h2 id="er-title">AI 勘误</h2>
-        <p class="muted">组里确认过的 AI 错误说法。回扫只在同学自己电脑上进行，小组只知道人数</p></div>
+        <p class="muted">组内确认的 AI 错误说法。回扫仅在本机运行，小组只统计人数</p></div>
         <button type="button" class="button" id="er-new" ${draft ? 'hidden' : ''}>提交勘误</button></div>
       ${draft ? formHtml() : ''}
-      ${errata.length ? `<ol class="er-list">${errata.map(erratumHtml).join('')}</ol>` : '<p class="gc-empty">还没有勘误。发现 AI 讲得跟课本对不上时，可以发一条让组里确认</p>'}`;
+      ${errata.length ? `<ol class="er-list">${errata.map(erratumHtml).join('')}</ol>` : '<p class="gc-empty">暂无勘误。发现 AI 回答与教材不符时，可提交给小组确认</p>'}`;
     bind();
   }
 

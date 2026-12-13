@@ -228,6 +228,8 @@
         if (updateProgress(task)) {
           if (!task.retryable) sessionStorage.removeItem(statusKey);
           await Promise.all([loadSummary(),window.importHistory?.load(),recent()]);
+          window.studyPortal?.refreshWorkbench();
+          window.studyPortal?.renderImportLab();
           if (task.retryable && $('#transfer-all').open) await resultPage(taskId,0,'FAILED');
           return;
         }

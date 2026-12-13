@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/static/study_share.css">
   <link rel="stylesheet" href="/static/learning_lab.css">
   <link rel="stylesheet" href="/static/design.css">
+  <link rel="stylesheet" href="/static/portal.css">
   <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
 </head>
 <body>
@@ -19,9 +20,10 @@
   <div class="topbar-inner">
     <a class="wordmark" href="/"><span class="mark">S</span><span>StudyVault</span></a>
     <nav class="topnav" aria-label="主导航">
-      <button type="button" class="nav" data-view="overview">总览</button>
-      <button type="button" class="nav" data-view="library">会话库</button>
-      <details class="nav-group" name="main-navigation">
+      <button type="button" class="nav nav-student-only" data-view="data">导入处理</button>
+      <button type="button" class="nav nav-student-only" data-view="overview">总览</button>
+      <button type="button" class="nav nav-student-only" data-view="library">会话库</button>
+      <details class="nav-group nav-student-only" name="main-navigation">
         <summary class="nav-toggle active" aria-controls="nav-study">复习备考</summary>
         <div id="nav-study" class="nav-panel">
           <button type="button" class="nav active" data-view="mistakes" aria-current="page">错题本</button>
@@ -31,22 +33,22 @@
         </div>
       </details>
       <details class="nav-group" name="main-navigation">
-        <summary class="nav-toggle" aria-controls="nav-knowledge">知识管理</summary>
+        <summary class="nav-toggle" aria-controls="nav-knowledge">教研与小组</summary>
         <div id="nav-knowledge" class="nav-panel">
-          <button type="button" class="nav" data-view="knowledge">知识整理</button>
-          <button type="button" class="nav" data-view="vocab">词库</button>
-          <button type="button" class="nav" data-view="group">小组库</button>
+          <button type="button" class="nav" data-view="group">小组教研台</button>
+          <button type="button" class="nav nav-student-only" data-view="knowledge">知识整理</button>
+          <button type="button" class="nav nav-student-only" data-view="vocab">词库</button>
         </div>
       </details>
       <details class="nav-group" name="main-navigation">
         <summary class="nav-toggle" aria-controls="nav-analysis">问答与统计</summary>
         <div id="nav-analysis" class="nav-panel">
           <button type="button" class="nav" data-view="ask">问答</button>
-          <button type="button" class="nav" data-view="compare">答案对比</button>
+          <button type="button" class="nav nav-student-only" data-view="compare">答案对比</button>
           <button type="button" class="nav" data-view="stats">统计</button>
         </div>
       </details>
-      <details class="nav-group" name="main-navigation">
+      <details class="nav-group nav-student-only" name="main-navigation">
         <summary class="nav-toggle" aria-controls="nav-data">资料管理</summary>
         <div id="nav-data" class="nav-panel">
           <button type="button" class="nav" data-view="data">导入</button>
@@ -63,6 +65,7 @@
 </header>
 <main class="content" id="main-content" tabindex="-1">
   <p id="app-status" class="app-status" role="alert"></p>
+  <div id="student-workbench" class="wb-rail" hidden></div>
   <div class="view-head"><h1 id="page-title">错题本</h1></div>
 
   <section id="overview" class="view hidden">
@@ -143,6 +146,7 @@
   </section>
 
   <section id="data" class="view hidden">
+    <article class="panel" id="ai-import-lab"></article>
     <article class="panel"><h2>导入会话</h2><p class="muted">支持 ChatGPT 导出的 ZIP（设置 → 数据控制 → 导出数据），以及 Codex、Claude Code、Pi、DeepSeek、Gemini CLI 的 JSON 或 JSONL 文件。ZIP 只读取其中的会话，不读取账户资料和附件。每次最多 20 个文件，解压后合计不超过 100 MiB。</p>
       <form id="import-form" class="data-form"><label id="import-dropzone" class="dropzone">选择或拖入文件<input id="import-files" type="file" accept=".json,.jsonl,.zip" multiple required></label><label>来源平台<select id="import-platform"><option value="auto">自动识别</option><option>ChatGPT</option><option>Codex</option><option>Claude Code</option><option>Pi</option><option>DeepSeek</option><option>Gemini CLI</option></select></label><button class="button">预览</button></form>
       <div id="import-preview"></div><div id="import-progress" aria-live="polite"></div>
@@ -305,6 +309,7 @@ GROUP BY co.course_id;</pre></article>
 <script src="/static/group_issues.js"></script>
 <script src="/static/errata.js"></script>
 <script src="/static/selfcheck.js"></script>
+<script src="/static/portal.js"></script>
 <script src="/static/demo_banner.js"></script>
 <script src="/static/learning_lab.js"></script>
 <script src="/static/rehearsal.js"></script>

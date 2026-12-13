@@ -3,65 +3,441 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>选择演示身份 · StudyVault</title>
+<title>StudyVault · 双端教研与学习演示门户</title>
 <style>
-  :root { color-scheme: light dark; --ink: #1d1b16; --muted: #6b675d; --line: #e4e0d5; --surface: #fffdf8; --bg: #f6f3ec;
-          --accent: #1f6a5b; --wrong: #a7382d; --serif: "Noto Serif SC", "Songti SC", serif; }
-  @media (prefers-color-scheme: dark) { :root { --ink: #ece8de; --muted: #a39e91; --line: #3a372f; --surface: #22201b; --bg: #191813; --accent: #5fc2a9; --wrong: #ec8b7e; } }
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f2ea;
+    --surface: #fffefb;
+    --surface-soft: #eeeae0;
+    --ink: #1a1916;
+    --ink-soft: #434039;
+    --muted: #6c675d;
+    --line: #e2ddd0;
+    --line-strong: #cbc4b3;
+    --accent: #1b5e50;
+    --accent-strong: #13483d;
+    --accent-soft: #e5efe9;
+    --accent-ink: #13443a;
+    --wrong: #a63429;
+    --wrong-soft: #f8e5e0;
+    --serif: "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141310; --surface: #1c1b17; --surface-soft: #25231d;
+      --ink: #ece7db; --ink-soft: #c5bfb1; --muted: #938d7e;
+      --line: #2d2a23; --line-strong: #403b31;
+      --accent: #55b9a2; --accent-strong: #6fc8b3; --accent-soft: #15352e; --accent-ink: #bfe7dd;
+      --wrong: #ea887c; --wrong-soft: #3a201c;
+    }
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 16px/1.65 system-ui, "PingFang SC", "Noto Sans SC", sans-serif; color: var(--ink); background: var(--bg); }
-  main { max-width: 1040px; margin: 0 auto; padding: 56px 24px 40px; }
-  h1 { font-family: var(--serif); font-size: clamp(1.8rem, 1.3rem + 1.6vw, 2.5rem); margin: 0 0 8px; letter-spacing: .02em; }
-  .lead { color: var(--muted); margin: 0 0 32px; max-width: 46em; }
-  .roles { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
-  .role { display: flex; flex-direction: column; gap: 10px; padding: 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
-          text-align: left; font: inherit; color: inherit; cursor: pointer; transition: border-color .15s, transform .15s; }
-  .role:hover, .role:focus-visible { border-color: var(--accent); transform: translateY(-2px); outline: none; }
-  .role h2 { font-family: var(--serif); font-size: 1.35rem; margin: 0; }
-  .role .who { color: var(--muted); font-size: .9rem; }
-  .role ol { margin: 4px 0 0; padding-left: 1.2em; font-size: .95rem; }
-  .role .go { margin-top: auto; color: var(--accent); font-weight: 600; }
-  footer { margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--line); display: flex; gap: 16px; flex-wrap: wrap; align-items: center;
-           color: var(--muted); font-size: .9rem; }
-  footer button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
-  b.w { color: var(--wrong); font-weight: 600; }
+  body {
+    margin: 0;
+    font: 15px/1.68 var(--sans);
+    color: var(--ink);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+  .shell {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 44px clamp(18px, 3vw, 36px) 56px;
+  }
+
+  /* 顶部报头 */
+  .masthead {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 18px;
+    flex-wrap: wrap;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    margin-bottom: 10px;
+  }
+  .mark {
+    width: 30px; height: 30px;
+    border-radius: 7px;
+    background: var(--accent);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font: 700 17px/1 var(--serif);
+  }
+  .kicker {
+    font-size: .82rem;
+    color: var(--muted);
+    letter-spacing: .06em;
+  }
+  .masthead h1 {
+    font-family: var(--serif);
+    font-size: clamp(1.9rem, 1.45rem + 1.5vw, 2.55rem);
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: .01em;
+    line-height: 1.2;
+  }
+  .lead {
+    margin: 10px 0 0;
+    color: var(--ink-soft);
+    max-width: 52em;
+    font-size: .95rem;
+  }
+  .meta-pills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: .78rem;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink-soft);
+  }
+  .pill.accent {
+    background: var(--accent-soft);
+    border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+    color: var(--accent-ink);
+    font-family: var(--mono);
+    font-weight: 600;
+  }
+
+  /* 章节栏 */
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 32px 0 14px;
+  }
+  .section-head h2 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+  .section-head span {
+    font-size: .84rem;
+    color: var(--muted);
+  }
+
+  /* 主区块（60%）：教师 / 助教教研端 */
+  .teacher-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(260px, .95fr);
+    gap: 28px;
+    padding: 28px 30px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-inline-start: 4px solid var(--accent);
+    border-radius: 14px;
+    box-shadow: 0 2px 10px rgba(26, 25, 22, .04);
+  }
+  @media (max-width: 820px) {
+    .teacher-card { grid-template-columns: 1fr; padding: 22px; }
+  }
+  .teacher-eyebrow {
+    font-size: .78rem;
+    font-weight: 600;
+    letter-spacing: .08em;
+    color: var(--accent-ink);
+    margin: 0 0 6px;
+  }
+  .teacher-card h3 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 1.55rem;
+    font-weight: 600;
+  }
+  .teacher-desc {
+    margin: 10px 0 18px;
+    color: var(--ink-soft);
+    font-size: .94rem;
+  }
+  .teacher-points {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+  }
+  .teacher-points li {
+    padding-inline-start: 14px;
+    border-inline-start: 2px solid var(--line-strong);
+    font-size: .9rem;
+    color: var(--ink-soft);
+  }
+  .teacher-points b { color: var(--ink); }
+  .teacher-aside {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 20px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .teacher-aside h4 {
+    margin: 0 0 8px;
+    font-size: .84rem;
+    color: var(--muted);
+    font-weight: 600;
+    letter-spacing: .04em;
+  }
+  .teacher-aside ol {
+    margin: 0;
+    padding-left: 1.25em;
+    font-size: .88rem;
+    color: var(--ink-soft);
+    display: grid;
+    gap: 6px;
+  }
+  .primary-cta {
+    appearance: none;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #fff;
+    padding: 11px 18px;
+    border-radius: 8px;
+    font: 600 .94rem/1.2 var(--sans);
+    cursor: pointer;
+    width: 100%;
+    text-align: center;
+    transition: background .14s ease, transform .14s ease;
+  }
+  .primary-cta:hover { background: var(--accent-strong); transform: translateY(-1px); }
+
+  /* 次区块（40%）：学生操作台 */
+  .student-grid {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  @media (max-width: 860px) {
+    .student-grid { grid-template-columns: 1fr; }
+  }
+  .student-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 22px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+  }
+  .student-card:hover, .student-card:focus-visible {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(26, 25, 22, .05);
+    outline: none;
+  }
+  .student-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .student-card h3 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 1.25rem;
+  }
+  .role-tag {
+    font-size: .74rem;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: var(--surface-soft);
+    color: var(--ink-soft);
+    font-weight: 600;
+  }
+  .role-tag.warn { background: var(--wrong-soft); color: var(--wrong); }
+  .student-who {
+    font-size: .86rem;
+    color: var(--muted);
+    margin: 0;
+  }
+  .student-card ol {
+    margin: 4px 0 6px;
+    padding-left: 1.2em;
+    font-size: .88rem;
+    color: var(--ink-soft);
+    display: grid;
+    gap: 4px;
+  }
+  .student-go {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    color: var(--accent-ink);
+    font-weight: 600;
+    font-size: .88rem;
+  }
+
+  /* 流程条 + 页脚 */
+  .flow-note {
+    margin-top: 26px;
+    padding: 14px 18px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-size: .86rem;
+    color: var(--ink-soft);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .flow-note strong { color: var(--ink); }
+  footer {
+    margin-top: 26px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    color: var(--muted);
+    font-size: .85rem;
+  }
+  footer button {
+    font: inherit;
+    padding: 6px 14px;
+    border-radius: 7px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  footer button:hover { border-color: var(--accent); color: var(--accent-ink); }
 </style>
 </head>
 <body>
-<main>
-  <h1>StudyVault 演示</h1>
-  <p class="lead">一个四人的数据库复习小组。每个人的 AI 聊天记录只在自己的个人库里，小组里只看得到勘误和人数。
-    选一个身份进入。人名和对话都是合成的，所有访客共用同一份数据，每天凌晨 4 点恢复原样。</p>
-  <div class="roles">
-    <button class="role" data-role="ta">
-      <h2>助教</h2><span class="who">小组创建者，个人库为空</span>
-      <ol><li>小王提交幻读勘误后，在小组库的“AI 勘误”里点<b>同意</b></li>
-        <li>学情简报：哪些知识点卡住的人最多，AI 在哪里讲错过</li>
-        <li>点“导出简报”，得到一份可以发给老师的 Markdown</li></ol>
-      <span class="go">以助教身份进入 →</span></button>
-    <button class="role" data-role="hu">
-      <h2>小胡</h2><span class="who">AI 说可重复读不会幻读，他<b class="w">没发现</b>不对</span>
-      <ol><li>会话库里打开《事务隔离级别与幻读学习对话》，看 AI 那句话和他记的笔记</li>
-        <li>幻读勘误确认后，到小组库点<b>回扫你的会话</b>，看这句话牵连到的笔记、复习卡和专题夹</li>
-        <li>点<b>修订选中的回答</b>，再去复习页看改过的卡；可以撤销</li></ol>
-      <span class="go">以小胡身份进入 →</span></button>
-    <button class="role" data-role="zhang">
-      <h2>小张</h2><span class="who">一学期 90 段会话，4 门课</span>
-      <ol><li>复习备考 → <b>闭卷验证</b>：问了好几天 AI、还没自己答对过的知识点</li>
-        <li>点一个知识点，闭卷作答，交卷后对照 AI 当时的回答</li>
-        <li>错题本、会话库、Text2SQL 问答</li></ol>
-      <span class="go">以小张身份进入 →</span></button>
-    <button class="role" data-role="wang">
-      <h2>小王</h2><span class="who">对课本熟，常发现 AI 和课本对不上</span>
-      <ol><li>小组库 → AI 勘误 → 提交勘误：AI 说“按 SQL 标准，可重复读不会出现幻读”，写上正确说法和出处</li>
-        <li>提交后等助教或另一位同学同意</li>
-        <li>错题本里是他自己标出的 AI 答错</li></ol>
-      <span class="go">以小王身份进入 →</span></button>
+<main class="shell">
+  <header class="masthead">
+    <div>
+      <div class="brand-row">
+        <span class="mark">S</span>
+        <span class="kicker">数据库系统概论 · 双端教研与学习工作台</span>
+      </div>
+      <h1>StudyVault</h1>
+      <p class="lead">将学生私下问 AI 的学习记录留在本机处理，经由 STEP 5 完成关键词过滤与疑点抽取；在不上传任何聊天原文的前提下，向教师与助教开放匿名学情简报、口径预警与一键勘误闭环。</p>
+    </div>
+    <div class="meta-pills">
+      <span class="pill accent">STEP 5 · 抽取与教研提醒</span>
+      <span class="pill">4 人互助组 · 合成演示数据</span>
+    </div>
+  </header>
+
+  <div class="section-head">
+    <h2>教研侧 · 面向教师与助教</h2>
+    <span>打开“学生私下问 AI”的教学黑盒，确认考纲口径并反哺全班</span>
   </div>
+  <section class="teacher-card">
+    <div>
+      <p class="teacher-eyebrow">TEACHING CONSOLE · 教研与学情台</p>
+      <h3>助教 / 教师教研端</h3>
+      <p class="teacher-desc">只聚合班内共性卡点人数、多人遇到的 AI 口径偏差与已确认勘误修订率，全程不触碰任何学生的个人对话原文。</p>
+      <ul class="teacher-points">
+        <li><b>STEP 5 智能教学提醒</b>：自动汇总高优先卡点与 AI 工程口径偏差，生成课前 3 分钟讲评提要与勘误草稿。</li>
+        <li><b>匿名学情简报</b>：按近 7 / 30 天定位卡住人数最多的知识点与待整理错因，一键导出 Markdown 给主讲老师。</li>
+        <li><b>AI 口径勘误确认</b>：助教同意或采纳草稿后，立刻触发全体学生在本机沿外键血缘回扫并事务化修订。</li>
+      </ul>
+    </div>
+    <div class="teacher-aside">
+      <div>
+        <h4>推荐演示路线</h4>
+        <ol>
+          <li>查看顶部 <b>STEP 5 教研提醒</b> 与课前讲评提要</li>
+          <li>一键采纳或确认「幻读」口径勘误</li>
+          <li>在学情简报查看卡点排行并导出 Markdown</li>
+        </ol>
+      </div>
+      <button type="button" class="primary-cta" data-role="ta">进入教师 / 助教教研台 →</button>
+    </div>
+  </section>
+
+  <div class="section-head">
+    <h2>学习侧 · 面向学生的个人操作台</h2>
+    <span>从对话导入与 STEP 5 抽取过滤起手，贯通错题本、闭卷验证与本机血缘回扫</span>
+  </div>
+  <section class="student-grid">
+    <button type="button" class="student-card" data-role="hu">
+      <div class="student-head">
+        <h3>小胡</h3>
+        <span class="role-tag warn">导入处理 · 血缘回扫</span>
+      </div>
+      <p class="student-who">AI 将 InnoDB 防幻读说成了 SQL 标准，已做成笔记与复习卡</p>
+      <ol>
+        <li><b>导入处理</b>：运行 STEP 5 关键词过滤与疑点抽取</li>
+        <li><b>小组回扫</b>：沿外键查出受影响的批注、复习卡与专题夹</li>
+        <li><b>事务修订</b>：一次更正复习卡并重置进度，支持撤销</li>
+      </ol>
+      <span class="student-go">进入小胡学生操作台 →</span>
+    </button>
+
+    <button type="button" class="student-card" data-role="zhang">
+      <div class="student-head">
+        <h3>小张</h3>
+        <span class="role-tag">闭卷验证 · 90 段会话</span>
+      </div>
+      <p class="student-who">一学期 4 门课完整记录，检验“问过 AI 是否真的学会”</p>
+      <ol>
+        <li><b>导入与抽取</b>：批量处理多平台对话并筛除寒暄噪音</li>
+        <li><b>闭卷验证</b>：定位问 AI 多天但尚未闭卷答对的知识点</li>
+        <li><b>闭卷作答</b>：用当初原问自测，交卷后再对照 AI 回答</li>
+      </ol>
+      <span class="student-go">进入小张学生操作台 →</span>
+    </button>
+
+    <button type="button" class="student-card" data-role="wang">
+      <div class="student-head">
+        <h3>小王</h3>
+        <span class="role-tag">口径求证 · 错题同步</span>
+      </div>
+      <p class="student-who">对照课本发现 AI 口径与考试标准出入，发起组内求证</p>
+      <ol>
+        <li><b>错题本</b>：核对导入体检与 STEP 5 抽出的 AI 答错候选</li>
+        <li><b>提交勘误</b>：附上 SQL-92 教材依据向助教与小组求证</li>
+        <li><b>脱敏同步</b>：只同步勾选摘要，自动隐去个人隐私词</li>
+      </ol>
+      <span class="student-go">进入小王学生操作台 →</span>
+    </button>
+  </section>
+
+  <div class="flow-note">
+    <span><strong>演示链路提示：</strong>进入任一工作台后，均可在页面最顶部的一键切换条中随时往返「助教教研台」与三位「学生操作台」。</span>
+    <span>人名与会话均为合成数据 · 每日凌晨 4:00 自动重置</span>
+  </div>
+
   <footer>
     <span id="status">数据状态加载中…</span>
     <form method="post" action="/__demo/reset" onsubmit="return confirm('把所有人的数据恢复到初始状态？其他访客的改动也会丢失')">
-      <button>恢复初始演示数据</button></form>
+      <button type="submit">恢复初始演示数据</button>
+    </form>
   </footer>
 </main>
 <script>
@@ -69,8 +445,9 @@
     document.cookie = `sv_role=${b.dataset.role}; path=/; max-age=2592000; samesite=lax`;
     location.href = '/';
   }));
-  fetch('/__demo/status').then(r => r.json()).then(d => { document.querySelector('#status').textContent = `上次恢复：${d.last_reset}`; })
-    .catch(() => { document.querySelector('#status').textContent = ''; });
+  fetch('/__demo/status').then(r => r.json()).then(d => {
+    document.querySelector('#status').textContent = `演示库上次恢复：${d.last_reset}`;
+  }).catch(() => { document.querySelector('#status').textContent = ''; });
 </script>
 </body>
 </html>

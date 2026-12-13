@@ -1772,11 +1772,23 @@ app.include_router(group_issues.create_router(sys.modules[__name__]))
 import errata
 app.include_router(errata.create_router(sys.modules[__name__]))
 
+import ai_assist
+app.include_router(ai_assist.create_router(sys.modules[__name__]))
+
 
 @app.get("/api/demo")
 def demo_info() -> dict[str, Any]:
     """Set only on the public demo, where each visitor picks whose library to open."""
-    return {"role": os.getenv("STUDYVAULT_DEMO_ROLE") or None}
+    role = os.getenv("STUDYVAULT_DEMO_ROLE") or None
+    slug = os.getenv("STUDYVAULT_DEMO_SLUG") or None
+    portal = os.getenv("STUDYVAULT_DEMO_PORTAL") or ("teacher" if role == "助教" else ("student" if role else None))
+    cfg = text2sql.llm_config()
+    return {
+        "role": role,
+        "slug": slug,
+        "portal": portal,
+        "llm": {"enabled": bool(cfg["api_key"]), "model": cfg["model"] if cfg["api_key"] else None},
+    }
 
 import selfcheck
 app.include_router(selfcheck.create_router(sys.modules[__name__]))

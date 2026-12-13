@@ -241,7 +241,7 @@ async function switchView(view, {record = true, viewContext = null} = {}) {
   const openGroup = topnav.querySelector('.nav-group[open]');
   if (window.studyReady && openGroup) setNavGroup(null, openGroup.contains(document.activeElement));
   document.title = VIEWS[view] + ' · StudyVault';
-  $('#page-title').textContent = VIEWS[view];
+  $('#page-title').textContent = (view === 'group' && document.documentElement.dataset.portal === 'teacher') ? '教研与学情台' : VIEWS[view];
   if (changed) window.scrollTo(0,0);
   if (view === 'mistakes') await window.errorbook?.load();
   if (view === 'library') await loadConversations();
@@ -250,12 +250,13 @@ async function switchView(view, {record = true, viewContext = null} = {}) {
   if (view === 'vocab') await window.vocabulary?.load();
   if (view === 'ask') await Promise.all([window.askData?.load(), window.studyShare?.loadQA()]);
   if (view === 'knowledge') await window.knowledge?.load();
-  if (view === 'data') await Promise.all([window.importHistory?.load(), window.importTransfer?.enter()]);
+  if (view === 'data') { window.studyPortal?.renderImportLab(); await Promise.all([window.importHistory?.load(), window.importTransfer?.enter()]); }
   if (view === 'group') await window.studyShare?.loadGroup();
   if (view === 'selfcheck') await window.selfCheck?.load();
   if (view === 'prep') await window.learningLab?.prep(viewContext);
   if (view === 'compare') await window.learningLab?.compare();
   if (view === 'overview') await loadSummary();
+  window.studyPortal?.refreshWorkbench();
   window.usability?.savePreferences();
 }
 async function loadSummary() {

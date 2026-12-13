@@ -18,9 +18,10 @@ TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 git archive --format=tar.gz -o "$TMP/app.tar.gz" HEAD
 tar -czf "$TMP/snapshot.tar.gz" -C demo/group group.db ta.db me.db wang.db hu.db
 scp -q "$TMP/app.tar.gz" "$TMP/snapshot.tar.gz" "$HOST:/tmp/"
-# 大模型密钥只在服务器上还没有时从本机 .env.local 复制一次（Text2SQL 和“让 AI 核对”要用）。
-if [ -f .env.local ] && ! ssh "$HOST" 'grep -qs DEEPSEEK_API_KEY /opt/studyvault/env'; then
-  grep '^DEEPSEEK_API_KEY=' .env.local | ssh "$HOST" 'mkdir -p /opt/studyvault && umask 077 && cat >> /opt/studyvault/env'
+# 大模型配置从本机 .env.local 同步到服务器 /opt/studyvault/env（支持 STEP 5 / STUDYVAULT_LLM_* / DEEPSEEK）。
+if [ -f .env.local ]; then
+  grep -E '^(STUDYVAULT_LLM_|STEP_|step_|DEEPSEEK_API_KEY=)' .env.local | \
+    ssh "$HOST" 'mkdir -p /opt/studyvault && umask 077 && cat > /opt/studyvault/env'
 fi
 
 ssh "$HOST" REV="$REV" DEMO_PASSWORD="${DEMO_PASSWORD:-}" 'bash -s' <<'REMOTE'

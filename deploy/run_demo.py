@@ -31,7 +31,12 @@ ROOT = Path(__file__).resolve().parent.parent
 SNAPSHOT = Path(os.environ.get("STUDYVAULT_DEMO_SNAPSHOT", ROOT / "demo" / "group"))
 WORK = Path(os.environ.get("STUDYVAULT_DEMO_WORK", ROOT / "demo" / "work"))
 RESET_HOUR = int(os.environ.get("STUDYVAULT_DEMO_RESET_HOUR", "4"))   # every night, Asia/Shanghai
-ROLES = [("小张", "me", 9001), ("小王", "wang", 9002), ("小胡", "hu", 9003), ("助教", "ta", 9004)]
+ROLES = [
+    ("小张", "me", 9001, "zhang", "student"),
+    ("小王", "wang", 9002, "wang", "student"),
+    ("小胡", "hu", 9003, "hu", "student"),
+    ("助教", "ta", 9004, "ta", "teacher"),
+]
 GROUP_PORT = 8766
 
 lock = threading.Lock()
@@ -71,15 +76,20 @@ def start() -> None:
     WORK.mkdir(parents=True, exist_ok=True)
     for old in WORK.glob("*.db*"):
         old.unlink()
-    for name in ["group.db", *(f"{slug}.db" for _, slug, _ in ROLES)]:
+    for name in ["group.db", *(f"{slug}.db" for _, slug, *_ in ROLES)]:
         shutil.copy2(SNAPSHOT / name, WORK / name)
     group_url = f"http://127.0.0.1:{GROUP_PORT}"
     children.append(spawn("group_server:app", GROUP_PORT, {"STUDYVAULT_GROUP_DB": str(WORK / "group.db")}))
     wait_ready(GROUP_PORT)
-    for alias, slug, port in ROLES:
-        children.append(spawn("app:app", port, {"STUDYVAULT_DB": str(WORK / f"{slug}.db"), "STUDYVAULT_GROUP_URL": group_url,
-                                                 "STUDYVAULT_DEMO_ROLE": alias}))
-    for _, _, port in ROLES:
+    for alias, slug, port, cookie_slug, portal in ROLES:
+        children.append(spawn("app:app", port, {
+            "STUDYVAULT_DB": str(WORK / f"{slug}.db"),
+            "STUDYVAULT_GROUP_URL": group_url,
+            "STUDYVAULT_DEMO_ROLE": alias,
+            "STUDYVAULT_DEMO_SLUG": cookie_slug,
+            "STUDYVAULT_DEMO_PORTAL": portal,
+        }))
+    for _, _, port, *_ in ROLES:
         wait_ready(port)
     last_reset = datetime.now(ZoneInfo("Asia/Shanghai"))
     print(f"[{last_reset:%F %T}] 演示数据已就绪", flush=True)

@@ -179,12 +179,27 @@ _load_env_local()
 
 
 def llm_config() -> dict[str, Any]:
-    api_key = os.getenv("STUDYVAULT_LLM_API_KEY") or os.getenv("DEEPSEEK_API_KEY") or ""
+    explicit_key = os.getenv("STUDYVAULT_LLM_API_KEY")
+    step_key = os.getenv("STEP_API_KEY") or os.getenv("step_key")
+    deepseek_key = os.getenv("DEEPSEEK_API_KEY")
+    if explicit_key:
+        api_key = explicit_key
+        base_url = os.getenv("STUDYVAULT_LLM_BASE_URL", "https://api.deepseek.com")
+        model = os.getenv("STUDYVAULT_LLM_MODEL", "deepseek-chat")
+    elif step_key:
+        api_key = step_key
+        base_url = os.getenv("STUDYVAULT_LLM_BASE_URL") or os.getenv("STEP_BASE_URL") or os.getenv("step_url") or "https://co.air-outer.com/v1"
+        model = os.getenv("STUDYVAULT_LLM_MODEL") or os.getenv("STEP_MODEL") or os.getenv("step_model") or "step-5"
+    else:
+        api_key = deepseek_key or ""
+        base_url = os.getenv("STUDYVAULT_LLM_BASE_URL", "https://api.deepseek.com")
+        model = os.getenv("STUDYVAULT_LLM_MODEL", "deepseek-chat")
     return {
         "api_key": api_key,
-        "base_url": os.getenv("STUDYVAULT_LLM_BASE_URL", "https://api.deepseek.com").rstrip("/"),
-        "model": os.getenv("STUDYVAULT_LLM_MODEL", "deepseek-chat"),
+        "base_url": base_url.rstrip("/"),
+        "model": model,
         "samples": int(os.getenv("STUDYVAULT_T2S_SAMPLES", "5")),
+        "timeout": int(os.getenv("STUDYVAULT_LLM_TIMEOUT", "90")),
     }
 
 
@@ -300,12 +315,18 @@ def _chat(messages: list[dict[str, str]], config: dict[str, Any], temperature: f
     request = urllib.request.Request(
         f"{config['base_url']}/chat/completions",
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Authorization": f"Bearer {config['api_key']}", "Content-Type": "application/json"},
+        headers={
+            "Authorization": f"Bearer {config['api_key']}",
+            "Content-Type": "application/json",
+            "User-Agent": "StudyVault/1.0",
+        },
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=40) as response:
+    timeout = int(config.get("timeout", 90))
+    with urllib.request.urlopen(request, timeout=timeout) as response:
         body = json.loads(response.read().decode("utf-8"))
-    return body["choices"][0]["message"]["content"].strip()
+    message = body["choices"][0]["message"]
+    return (message.get("content") or "").strip()
 
 
 def _extract_json(text: str) -> Any:

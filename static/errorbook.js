@@ -8,6 +8,8 @@
     ends_confused: '会话结束时仍有疑问',
     repeated_confusion: '多次表示不理解',
     group_recheck: '其他成员发现过相同错误',
+    ai_extracted: 'STEP 5 导入抽取',
+    rule_extracted: '导入规则抽取',
   };
   const INBOX_SHOWN = 3;
   let sequence = 0, inboxSequence = 0;

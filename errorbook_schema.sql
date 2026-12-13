@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS mistake_candidate (
     owner_id INTEGER NOT NULL REFERENCES app_user(user_id),
     message_id INTEGER NOT NULL REFERENCES message(message_id) ON DELETE CASCADE,
     annotation_type TEXT NOT NULL CHECK(annotation_type IN ('QUESTION','CORRECTION')),
-    rule TEXT NOT NULL CHECK(rule IN ('pushback_admitted','self_corrected','ends_confused','repeated_confusion','group_recheck')),
+    rule TEXT NOT NULL CHECK(rule IN ('pushback_admitted','self_corrected','ends_confused','repeated_confusion','group_recheck','ai_extracted','rule_extracted')),
     evidence TEXT NOT NULL CHECK(length(evidence) BETWEEN 1 AND 400),
     suggestion TEXT NOT NULL CHECK(length(suggestion) BETWEEN 1 AND 600),
     status TEXT NOT NULL DEFAULT 'PROPOSED' CHECK(status IN ('PROPOSED','CONFIRMED','REJECTED')),

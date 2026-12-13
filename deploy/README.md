@@ -33,7 +33,7 @@ deploy/deploy.sh aliyun-bj                                         # 之后更�
 
 `deploy.sh` 用 `git archive` 打包当前提交，所以只会上传 git 里跟踪的文件。本机的 `studyvault.db`、`.env.local` 和私有备份都不会上传。
 
-DeepSeek 密钥只在服务器上还没有的时候复制一次，写进 `/opt/studyvault/env`，权限 600。
+DeepSeek / STEP 5 大模型配置会从本机 `.env.local` 同步到服务器的 `/opt/studyvault/env`（权限 600，支持 `STUDYVAULT_LLM_*`、`STEP_*`、`DEEPSEEK_API_KEY`）。
 
 服务器上的布局：
 

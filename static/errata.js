@@ -6,6 +6,7 @@
   const esc = escapeHtml;
   const STATUS = {confirmed: '已确认', pending: '待确认', disputed: '有异议'};
   let member = null, errata = [], brief = null, days = 7, scans = {}, sequence = 0, draft = null;
+  let alertsData = null, alertsLoading = false, alertsSeq = 0;
 
   const base = () => `/api/study/groups/${member.membership_id}/errata`;
   const keyed = (path = '', params = {}) => `${base()}${path}?${new URLSearchParams({...params, membership_key: member.membership_key})}`;
@@ -14,6 +15,118 @@
     if (!value) return '';
     const date = new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z');
     return Number.isNaN(date.getTime()) ? '' : `${date.getMonth() + 1} 月 ${date.getDate()} 日`;
+  }
+
+  /* ———— 教师 / 助教教研页头 + STEP 5 智能教学提醒 ———— */
+  function mastheadHtml(b) {
+    const isTeacher = document.documentElement.dataset.portal === 'teacher' || b.role === 'owner';
+    if (!isTeacher) return '';
+    return `<div>
+        <span class="ta-privacy-pill">隐私边界：学生聊天原文留在本机 · 教研端仅聚合统计与口径勘误</span>
+        <h2>${esc(b.group)} · 教研与学情台</h2>
+        <p>面向主讲教师与助教：自动汇总班内高频卡点、AI 口径偏差提醒，确认勘误后同步反哺学生本机回扫修订。</p>
+      </div>
+      <div class="ta-anchor-bar">
+        <button type="button" class="ta-anchor" data-jump="#ta-ai-alerts">STEP 5 提醒</button>
+        <button type="button" class="ta-anchor" data-jump="#br-panel">学情简报</button>
+        <button type="button" class="ta-anchor" data-jump="#er-panel">AI 勘误 (${errata.length})</button>
+        <button type="button" class="ta-anchor" data-jump="#gc-panel">共性分布</button>
+      </div>`;
+  }
+
+  function alertsHtml() {
+    const llm = window.studyDemo?.llm;
+    const isLlm = alertsData?.source === 'llm';
+    const tagText = alertsLoading
+      ? 'STEP 5 分析中…'
+      : isLlm
+        ? `${alertsData.model || 'step-5'} 实时生成${alertsData.cached ? ' · 已缓存' : ''}`
+        : (llm?.enabled ? '规则摘要 · 可点击 STEP 5 深化' : '本机规则聚合');
+    let body = '';
+    if (alertsLoading && !alertsData) {
+      body = '<p class="sv-loading-note">正在汇总匿名学情并生成教研提醒…</p>';
+    } else if (alertsData) {
+      const a = alertsData;
+      const kws = (a.focus_keywords || []).map(k => `<span class="kw-chip">${esc(k)}</span>`).join('');
+      const cards = (a.alerts || []).map((item, idx) => `
+        <li class="ta-alert-card prio-${esc(item.priority || 'medium')}">
+          <div class="ta-alert-meta">
+            <span class="ta-alert-cat">${esc(item.category || '教学提醒')}</span>
+            <span class="ta-alert-affected">${esc(item.affected || '')}</span>
+          </div>
+          <h3>${esc(item.title)}</h3>
+          <p class="ta-alert-detail">${esc(item.detail)}</p>
+          <div class="ta-alert-action">
+            <span>建议：${esc(item.suggested_action || '')}</span>
+            ${item.erratum_draft ? `<button type="button" class="small-button" data-adopt-alert="${idx}">采纳为勘误草稿</button>` : ''}
+          </div>
+        </li>`).join('');
+      body = `${a.lecture_brief ? `<div class="ta-brief-box">
+          <p><small>课前 3 分钟讲评提要</small>${esc(a.lecture_brief)}</p>
+          <button type="button" class="small-button" id="ta-copy-brief">复制提要</button>
+        </div>` : ''}
+        ${kws ? `<div class="ta-kw-row"><span class="ta-kw-label">本期聚焦关键词</span>${kws}</div>` : ''}
+        <ol class="ta-alert-grid">${cards}</ol>`;
+    }
+    return `<div class="ai-alerts-head">
+        <div>
+          <p class="eyebrow">面向教师与助教 · 仅基于匿名聚合学情</p>
+          <h2 id="ta-alerts-title">AI 教研提醒与口径预警 <span class="ai-source-tag${isLlm ? ' is-llm' : ''}">${esc(tagText)}</span></h2>
+        </div>
+        <div class="gc-actions">
+          <button type="button" class="button" id="ta-run-step5" ${alertsLoading ? 'disabled' : ''}>${alertsLoading ? 'STEP 5 分析中…' : (isLlm ? 'STEP 5 重新分析' : '用 STEP 5 生成教研提醒')}</button>
+        </div>
+      </div>${body}`;
+  }
+
+  async function loadAlerts({useLlm = false, force = false} = {}) {
+    if (!member) return;
+    const mine = ++alertsSeq;
+    alertsLoading = true;
+    const box = $('#ta-ai-alerts');
+    if (box) { box.hidden = false; box.innerHTML = alertsHtml(); bindAlerts(); }
+    try {
+      const res = await post(`${base()}/ai-alerts`, {days, force, use_llm: useLlm, membership_key: member.membership_key});
+      if (mine !== alertsSeq) return;
+      alertsData = res;
+      if (useLlm && res.source === 'llm') toast(`STEP 5 已生成 ${res.alerts.length} 条教研提醒`);
+    } catch (err) {
+      if (mine === alertsSeq) showError(err);
+    } finally {
+      if (mine === alertsSeq) {
+        alertsLoading = false;
+        if (box) { box.innerHTML = alertsHtml(); bindAlerts(); }
+      }
+    }
+  }
+
+  function bindAlerts() {
+    const box = $('#ta-ai-alerts');
+    if (!box) return;
+    $('#ta-run-step5')?.addEventListener('click', run(() => loadAlerts({useLlm: true, force: true})));
+    $('#ta-copy-brief')?.addEventListener('click', run(async () => {
+      if (!alertsData?.lecture_brief) return;
+      await navigator.clipboard?.writeText(alertsData.lecture_brief);
+      toast('已复制课前讲评提要');
+    }));
+    box.querySelectorAll('[data-adopt-alert]').forEach(btn => {
+      btn.onclick = () => {
+        const item = alertsData?.alerts?.[Number(btn.dataset.adoptAlert)];
+        if (!item?.erratum_draft) return;
+        const d = item.erratum_draft;
+        draft = {
+          course: d.course || '数据库系统概论',
+          point: d.point || '',
+          wrong_claim: d.wrong_claim || '',
+          correct_claim: d.correct_claim || '',
+          basis: d.basis || '',
+        };
+        render();
+        $('#er-form [name=wrong_claim]')?.focus();
+        $('#er-panel')?.scrollIntoView({block: 'start'});
+        toast('已按教研提醒预填勘误草稿，核对后提交即可生效');
+      };
+    });
   }
 
   /* ———— 学情简报 ———— */
@@ -96,12 +209,30 @@
   }
 
   function render() {
+    const head = $('#ta-masthead');
+    if (head) {
+      const html = brief ? mastheadHtml(brief) : '';
+      head.hidden = !html;
+      head.innerHTML = html;
+      head.querySelectorAll('[data-jump]').forEach(b => {
+        b.onclick = () => document.querySelector(b.dataset.jump)?.scrollIntoView({behavior: 'smooth', block: 'start'});
+      });
+    }
+    const alertsBox = $('#ta-ai-alerts');
+    if (alertsBox) {
+      const showAlerts = Boolean(brief) && (document.documentElement.dataset.portal === 'teacher' || brief.role === 'owner');
+      alertsBox.hidden = !showAlerts;
+      if (showAlerts) {
+        alertsBox.innerHTML = alertsHtml();
+        bindAlerts();
+      }
+    }
     $('#br-panel').innerHTML = brief ? briefHtml(brief) : '';
     $('#er-panel').innerHTML = `<div class="panel-head"><div><h2 id="er-title">AI 勘误</h2>
-        <p class="muted">组里确认过的 AI 错误说法。回扫只在你的电脑上进行，小组只收到数量</p></div>
+        <p class="muted">组里确认过的 AI 口径偏差与错误说法。回扫只在学生本机进行，小组只收到统计数量</p></div>
         <button type="button" class="button" id="er-new" ${draft ? 'hidden' : ''}>提交勘误</button></div>
       ${draft ? formHtml() : ''}
-      ${errata.length ? `<ol class="er-list">${errata.map(erratumHtml).join('')}</ol>` : '<p class="gc-empty">还没有勘误。发现 AI 说错时，提交一条让组里确认</p>'}`;
+      ${errata.length ? `<ol class="er-list">${errata.map(erratumHtml).join('')}</ol>` : '<p class="gc-empty">还没有勘误。发现 AI 口径与教材不一致时，可提交一条供助教与组内确认</p>'}`;
     bind();
   }
 
@@ -190,14 +321,19 @@
     if (mine !== sequence) return;
     errata = list.items; brief = b;
     render();
+    if (document.documentElement.dataset.portal === 'teacher' || b.role === 'owner') {
+      if (!alertsData) loadAlerts({useLlm: false, force: false});
+    }
   }
 
   async function setGroup(next) {
     const panels = [$('#br-panel'), $('#er-panel')];
     if (!panels[0]) return;
-    if (member?.membership_key !== next?.membership_key) { scans = {}; draft = null; }
+    if (member?.membership_key !== next?.membership_key) { scans = {}; draft = null; alertsData = null; }
     member = next;
     panels.forEach(p => { p.hidden = !member; });
+    const head = $('#ta-masthead'), alertsBox = $('#ta-ai-alerts');
+    if (!member) { if (head) head.hidden = true; if (alertsBox) alertsBox.hidden = true; }
     if (member) await load(false);
   }
   window.groupErrata = {setGroup, load};

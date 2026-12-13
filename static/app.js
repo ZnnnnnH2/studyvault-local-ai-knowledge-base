@@ -241,7 +241,7 @@ async function switchView(view, {record = true, viewContext = null} = {}) {
   const openGroup = topnav.querySelector('.nav-group[open]');
   if (window.studyReady && openGroup) setNavGroup(null, openGroup.contains(document.activeElement));
   document.title = VIEWS[view] + ' · StudyVault';
-  $('#page-title').textContent = (view === 'group' && document.documentElement.dataset.portal === 'teacher') ? '教研与学情台' : VIEWS[view];
+  $('#page-title').textContent = (view === 'group' && document.documentElement.dataset.portal === 'teacher') ? '小组学情与勘误' : VIEWS[view];
   if (changed) window.scrollTo(0,0);
   if (view === 'mistakes') await window.errorbook?.load();
   if (view === 'library') await loadConversations();

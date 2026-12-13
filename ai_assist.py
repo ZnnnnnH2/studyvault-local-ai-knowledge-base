@@ -44,19 +44,20 @@ DOMAIN_HINTS = [
     "检查点", "查询优化", "执行计划", "选择率", "连接顺序", "哈希连接", "归并连接",
 ]
 
-IMPORT_ANALYZE_PROMPT = """你在为高校数据库课程学习系统 StudyVault 做“导入后 AI 辅助处理”。
-下面有若干段学生刚导入的 AI 学习对话摘录（已脱敏）。请完成三项任务：
-1. 关键词过滤：提取 3-6 个高价值学科关键词（kept_keywords），并列出应过滤掉的寒暄/水话/无效口语词（filtered_noise），给出学习信号分 signal_score（0-100 整数）。
-2. 知识点抽取：从可选课程与知识点里挑选最匹配的 course 和 point（优先原样复用已有知识点名），并用一句话总结这段对话（ai_summary，35 字以内）。
-3. 疑点与口径偏差抽取：判断对话中是否存在“AI 回答与教材/课程考纲口径偏差或错误”（type="CORRECTION"）或“学生到最后仍未完全消化的问题”（type="QUESTION"）。没有就返回空数组。每条必须标注对应消息编号 seq_no、简短原因 reason、以及给学生的建议笔记 suggestion。
+IMPORT_ANALYZE_PROMPT = """你在帮一个大学生整理刚导入的 AI 复习聊天记录（已经隐去个人信息）。
+请像正常同学记笔记一样说大白话，不要用公文腔或生硬套话，帮他完成三件事：
+1. 关键词过滤：挑出 3-6 个真正的课程关键词（kept_keywords），顺便把对话里的客套话、口水话列出来（filtered_noise），再给这段对话的干货占比打个分 signal_score（0-100 整数）。
+2. 归类和一句话总结：从下面的课程和知识点里选最贴合的 course 和 point（优先用已有的名字），用一句自然的大白话总结聊了什么（ai_summary，35 字以内）。
+3. 挑出可疑的地方：看看里面有没有“AI 讲得跟课本/考试对不上或直接讲错了”（type="CORRECTION"），或者“同学聊到最后好像还是没完全听明白”（type="QUESTION"）。没有就返回空数组。每条写清消息编号 seq_no、原因 reason 和一句像人话的笔记 suggestion。
+如果某个问题大家容易一起踩坑，用一句话写到 teaching_signal 里提醒助教，没有就留空字符串。
 
 可选课程与已有知识点：
 {catalog}
 
-待处理对话：
+待整理对话：
 {conversations}
 
-只输出合法 JSON，不要输出多余说明：
+只输出合法 JSON，不要写别的说明：
 {{
   "items": [
     {{
@@ -66,42 +67,41 @@ IMPORT_ANALYZE_PROMPT = """你在为高校数据库课程学习系统 StudyVault
       "signal_score": 88,
       "kept_keywords": ["可重复读", "幻读", "SQL-92"],
       "filtered_noise": ["请问一下", "谢谢"],
-      "ai_summary": "讨论可重复读隔离级别在 SQL 标准与 MySQL 中的幻读差异。",
-      "teaching_signal": "学生在 SQL-92 标准与 InnoDB 工程实现口径上容易混淆",
+      "ai_summary": "聊了可重复读在 SQL 标准和 MySQL 里到底会不会出幻读。",
+      "teaching_signal": "好几位同学容易把 MySQL 的做法当成 SQL 标准来背",
       "findings": [
         {{
           "type": "CORRECTION",
           "seq_no": 2,
-          "reason": "AI 将 MySQL InnoDB 行为说成了 SQL 标准定义",
-          "suggestion": "AI 把 InnoDB 防止幻读说成了 SQL 标准，课本 SQL-92 中可重复读允许幻读。"
+          "reason": "AI 把 MySQL InnoDB 不会幻读说成了 SQL 标准",
+          "suggestion": "注意：SQL 标准里可重复读其实是允许幻读的，不会幻读是 MySQL 的实现。"
         }}
       ]
     }}
   ]
 }}"""
 
-TEACHER_ALERTS_PROMPT = """你是高校课程助教与主讲教师的智能教研助手（模型：STEP 5）。
-下面是一个学习小组的匿名学情聚合数据（仅包含人数、共性知识点、已确认勘误和待整理的 AI 答错，不包含任何学生原始对话或姓名）。
-请为教师/助教生成结构化的【教学提醒】与【课前讲评提要】，帮助老师在下次课用 3-5 分钟精准讲清高频卡点和 AI 口径偏差。
+TEACHER_ALERTS_PROMPT = """你是数据库课的助教，正在帮主讲老师看这周学习小组的匿名汇总数据（里面只有人数、大家卡住的知识点和 AI 讲错的地方，没有聊天原文，也没有学生名字）。
+请用平时助教跟老师聊天的自然大白话来写，不要用公文腔、不要写电报体，严禁使用“须守”“非等价”“未掌握者”“反哺”“闭环”“赋能”“口径预警”这类生硬词。
 
-小组学情数据：
+小组汇总数据：
 {payload}
 
 要求：
-1. 生成 3-4 条高价值提醒（alerts），按优先级排序（high / medium / watch）。
-2. category 仅从 ["口径偏差", "共性卡点", "待核实勘误", "课堂讲评"] 中选择。
-3. 每条提醒给出简洁、专业、克制的 title（20字内）、detail（60字内）、affected（如 "3 人未掌握"）、suggested_action（具体可执行的教学或勘误动作）。
-4. 如果某条提醒对应“多人遇到但尚未整理成勘误的 AI 答错”或明显的 AI 口径偏差，请附上可直接发布给全组回扫的 erratum_draft（包含 course, point, wrong_claim, correct_claim, basis）；否则 erratum_draft 设为 null。
-5. 提取 4-8 个本期最需要教师关注的 focus_keywords，以及一段 60-90 字的 lecture_brief（可直接放进课前讲评）。
+1. 整理 3-4 条课前提醒（alerts），按紧急程度排（high / medium / watch）。
+2. category 只从 ["AI 讲错了", "卡住的人多", "待确认勘误", "课前提醒"] 里选。
+3. 每条提醒写清：自然易懂的标题 title（18 字内，像正常人说话）、具体情况 detail（55 字内，句子完整顺口）、影响人数 affected（如 "3 个人卡在这里"）、以及下一步可以怎么做 suggested_action（一句实在的话）。
+4. 如果某条提醒里，好几个人都遇到了同一个 AI 错误但还没发勘误，就顺手填好 erratum_draft（包含 course, point, wrong_claim, correct_claim, basis）；不然 erratum_draft 设为 null。
+5. 挑出 4-7 个最近大家问得最多、卡得最多的词放到 focus_keywords 里，再写一段 60-90 字的 lecture_brief，让老师下次上课前花两三分钟照着口头提一嘴就行。
 
 只输出合法 JSON：
 {{
   "lecture_brief": "...",
-  "focus_keywords": ["可重复读与幻读", "NOT IN 与 NULL"],
+  "focus_keywords": ["可重复读和幻读", "NOT IN 遇到 NULL"],
   "alerts": [
     {{
       "priority": "high",
-      "category": "口径偏差",
+      "category": "AI 讲错了",
       "title": "...",
       "detail": "...",
       "affected": "...",
@@ -158,17 +158,17 @@ def _fallback_teacher_alerts(brief_data: dict[str, Any], summary_data: dict[str,
         wrong = raw_text.replace("AI 说「", "").split("」")[0][:120]
         alerts.append({
             "priority": "high",
-            "category": "口径偏差",
-            "title": f"「{point}」出现多人 AI 答错待整理",
-            "detail": f"已有 {c['members']} 名同学在不同对话中标记该处 AI 说法有误，建议尽快确认考纲口径并发布勘误。",
-            "affected": f"{c['members']} 人遇到 · 未发勘误",
-            "suggested_action": "一键整理成全组勘误，通知成员在本机回扫受影响的笔记与复习卡。",
+            "category": "AI 讲错了",
+            "title": f"「{point}」有好几位同学遇到 AI 讲错",
+            "detail": f"已经有 {c['members']} 个人在自己的对话里标出这里 AI 讲得不对，但组里还没发勘误。",
+            "affected": f"{c['members']} 个人遇到 · 还没发勘误",
+            "suggested_action": "点右边直接做成勘误，发出去让大家查一下自己有没有记错。",
             "erratum_draft": {
                 "course": c.get("course") or "数据库系统概论",
                 "point": point,
-                "wrong_claim": wrong if len(wrong) >= 4 else f"{point}相关表述与教材口径不一致",
+                "wrong_claim": wrong if len(wrong) >= 4 else f"{point}这里 AI 讲得跟课本不一样",
                 "correct_claim": "",
-                "basis": "课程教材对应章节",
+                "basis": "课本对应章节",
             },
         })
 
@@ -178,11 +178,11 @@ def _fallback_teacher_alerts(brief_data: dict[str, Any], summary_data: dict[str,
             focus_keywords.append(point)
         alerts.append({
             "priority": "high",
-            "category": "待核实勘误",
-            "title": f"待确认勘误：{point}",
-            "detail": f"同学提交了关于「{e['wrong_claim'][:36]}」的口径核对请求，正等待助教确认。",
-            "affected": f"{e['agree']} 票同意 · 待助教确认",
-            "suggested_action": "核对教材与考试口径后点击同意，触发全组本机血缘回扫。",
+            "category": "待确认勘误",
+            "title": f"有同学在问「{point}」该按哪个算",
+            "detail": f"组里有人提交了「{e['wrong_claim'][:32]}」的勘误，正等着助教确认。",
+            "affected": f"{e['agree']} 人同意 · 等助教确认",
+            "suggested_action": "对照课本看一眼没问题就点同意，大家就能回扫自己笔记了。",
             "erratum_draft": None,
         })
 
@@ -192,11 +192,11 @@ def _fallback_teacher_alerts(brief_data: dict[str, Any], summary_data: dict[str,
             focus_keywords.append(point)
         alerts.append({
             "priority": "medium" if t.get("stuck", 0) >= 2 else "watch",
-            "category": "共性卡点",
-            "title": f"高频卡点：{point}",
-            "detail": f"本组有 {t['stuck']} 人尚未掌握（疑问 {t['question']}、AI 答错 {t['correction']}、常错卡 {t['card']}）。",
-            "affected": f"{t['stuck']} 人未掌握 · {t['cleared']} 人已掌握",
-            "suggested_action": "建议在下一次习题课用 3 分钟结合反例拆解，并布置 1 道闭卷手写题。",
+            "category": "卡住的人多",
+            "title": f"「{point}」卡住的人最多",
+            "detail": f"组里有 {t['stuck']} 个人还没弄懂这里（疑问 {t['question']} 条、AI 答错 {t['correction']} 条、常错卡 {t['card']} 张）。",
+            "affected": f"{t['stuck']} 人没弄懂 · {t['cleared']} 人已弄懂",
+            "suggested_action": "下次课前可以花两三分钟拿个具体例子顺一遍。",
             "erratum_draft": None,
         })
 
@@ -208,29 +208,29 @@ def _fallback_teacher_alerts(brief_data: dict[str, Any], summary_data: dict[str,
         if unfixed > 0:
             alerts.append({
                 "priority": "watch",
-                "category": "课堂讲评",
-                "title": f"「{point}」仍有成员未完成修订",
-                "detail": f"已确认勘误命中 {e['hit_members']} 人的 AI 记录，目前 {e['fixed_members']} 人已完成本机修订。",
-                "affected": f"{e['hit_members']} 人受影响 · {unfixed} 人待修订",
-                "suggested_action": "课前提醒同学在学生操作台执行回扫修订，避免继续背诵旧复习卡。",
+                "category": "课前提醒",
+                "title": f"「{point}」还有同学没把旧笔记改过来",
+                "detail": f"之前确认的勘误查出 {e['hit_members']} 个人的对话里有这句错话，目前 {e['fixed_members']} 个人改完了。",
+                "affected": f"{e['hit_members']} 人中招 · {unfixed} 人还没改",
+                "suggested_action": "课上顺嘴提醒一下大家点回扫改掉，别继续按错卡背了。",
                 "erratum_draft": None,
             })
 
     if not alerts:
         alerts.append({
             "priority": "watch",
-            "category": "课堂讲评",
-            "title": "当前学情平稳，等待更多同步数据",
-            "detail": "随着成员导入对话并同步错题摘要，系统将自动聚合高频卡点与 AI 口径冲突。",
+            "category": "课前提醒",
+            "title": "这几天大家问得比较平稳",
+            "detail": "等更多同学同步完错题本，这里会自动把大家卡住的地方和 AI 讲偏的点汇总出来。",
             "affected": f"{brief_data.get('synced_members', 0)}/{brief_data.get('members', 0)} 人已同步",
-            "suggested_action": "可引导同学完成导入与闭卷验证后同步错题本。",
+            "suggested_action": "可以提醒大家复习完顺手同步一下错题本。",
             "erratum_draft": None,
         })
 
-    top_names = "、".join(t["point"] for t in brief_data.get("top_stuck", [])[:3] if t.get("point")) or "核心章节"
+    top_names = "、".join(t["point"] for t in brief_data.get("top_stuck", [])[:3] if t.get("point")) or "前面几章"
     brief_line = (
-        f"近 {brief_data.get('days', 7)} 天共 {brief_data.get('synced_members', 0)}/{brief_data.get('members', 0)} 名成员同步了错题摘要。"
-        f"高频卡点集中在「{top_names}」，建议课前优先澄清 AI 工程习惯与教材考纲口径差异，并督促受影响成员完成本机回扫修订。"
+        f"最近 {brief_data.get('days', 7)} 天，组里 {brief_data.get('members', 0)} 个人里有 {brief_data.get('synced_members', 0)} 个同步了错题本。"
+        f"大家卡得最多的是「{top_names}」，上课前可以顺嘴把课本说法和 AI 容易混掉的地方拎出来讲清，顺便提醒中招的同学把复习卡改一下。"
     )
     return {
         "source": "rule",

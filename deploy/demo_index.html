@@ -3,322 +3,266 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>StudyVault · 双端教研与学习演示门户</title>
+<meta name="color-scheme" content="light">
+<title>StudyVault · 选择演示身份</title>
 <style>
   :root {
-    color-scheme: light dark;
-    --bg: #f5f2ea;
-    --surface: #fffefb;
-    --surface-soft: #eeeae0;
-    --ink: #1a1916;
-    --ink-soft: #434039;
-    --muted: #6c675d;
-    --line: #e2ddd0;
-    --line-strong: #cbc4b3;
+    color-scheme: light only;
+    accent-color: #1b5e50;
+    --bg: #faf9f5;
+    --surface: #ffffff;
+    --surface-soft: #f2f0ea;
+    --ink: #181816;
+    --ink-soft: #48453e;
+    --muted: #666158;
+    --line: #e7e3da;
+    --line-strong: #cfc9bc;
     --accent: #1b5e50;
     --accent-strong: #13483d;
-    --accent-soft: #e5efe9;
+    --accent-soft: #eaf3ef;
     --accent-ink: #13443a;
-    --wrong: #a63429;
-    --wrong-soft: #f8e5e0;
+    --wrong: #a63228;
     --serif: "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", Georgia, serif;
     --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
     --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #141310; --surface: #1c1b17; --surface-soft: #25231d;
-      --ink: #ece7db; --ink-soft: #c5bfb1; --muted: #938d7e;
-      --line: #2d2a23; --line-strong: #403b31;
-      --accent: #55b9a2; --accent-strong: #6fc8b3; --accent-soft: #15352e; --accent-ink: #bfe7dd;
-      --wrong: #ea887c; --wrong-soft: #3a201c;
-    }
-  }
   * { box-sizing: border-box; }
+  ::selection { background: rgb(27 94 80 / .16); color: var(--ink); }
   body {
     margin: 0;
-    font: 15px/1.68 var(--sans);
+    font: 15px/1.7 var(--sans);
     color: var(--ink);
     background: var(--bg);
     -webkit-font-smoothing: antialiased;
   }
+  h1, h2, h3 { text-wrap: balance; margin: 0; font-weight: 600; }
+  p, li { text-wrap: pretty; }
   .shell {
-    max-width: 1120px;
+    max-width: 1080px;
     margin: 0 auto;
-    padding: 44px clamp(18px, 3vw, 36px) 56px;
+    padding: 52px clamp(20px, 4vw, 40px) 64px;
   }
 
-  /* 顶部报头 */
   .masthead {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 18px;
-    flex-wrap: wrap;
-    padding-bottom: 24px;
+    padding-bottom: 28px;
     border-bottom: 1px solid var(--line-strong);
   }
-  .brand-row {
+  .brand-line {
     display: flex;
     align-items: center;
-    gap: 11px;
-    margin-bottom: 10px;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: .88rem;
+    color: var(--muted);
   }
   .mark {
-    width: 30px; height: 30px;
-    border-radius: 7px;
+    width: 26px; height: 26px;
+    border-radius: 6px;
     background: var(--accent);
     color: #fff;
     display: grid;
     place-items: center;
-    font: 700 17px/1 var(--serif);
+    font: 700 15px/1 var(--serif);
   }
-  .kicker {
+  .meta-line {
     font-size: .82rem;
     color: var(--muted);
-    letter-spacing: .06em;
+    font-variant-numeric: tabular-nums;
   }
   .masthead h1 {
     font-family: var(--serif);
-    font-size: clamp(1.9rem, 1.45rem + 1.5vw, 2.55rem);
-    font-weight: 600;
-    margin: 0;
-    letter-spacing: .01em;
-    line-height: 1.2;
+    font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem);
+    letter-spacing: -.01em;
+    line-height: 1.18;
   }
   .lead {
-    margin: 10px 0 0;
+    margin: 12px 0 0;
     color: var(--ink-soft);
-    max-width: 52em;
-    font-size: .95rem;
-  }
-  .meta-pills {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 11px;
-    border-radius: 999px;
-    font-size: .78rem;
-    border: 1px solid var(--line-strong);
-    background: var(--surface);
-    color: var(--ink-soft);
-  }
-  .pill.accent {
-    background: var(--accent-soft);
-    border-color: color-mix(in srgb, var(--accent) 30%, transparent);
-    color: var(--accent-ink);
-    font-family: var(--mono);
-    font-weight: 600;
+    max-width: 48em;
+    font-size: .98rem;
   }
 
-  /* 章节栏 */
-  .section-head {
+  .section-bar {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
     gap: 12px;
     flex-wrap: wrap;
-    margin: 32px 0 14px;
+    margin: 40px 0 18px;
   }
-  .section-head h2 {
-    margin: 0;
+  .section-bar h2 {
     font-family: var(--serif);
-    font-size: 1.25rem;
-    font-weight: 600;
+    font-size: 1.3rem;
   }
-  .section-head span {
-    font-size: .84rem;
+  .section-bar span {
+    font-size: .85rem;
     color: var(--muted);
   }
 
-  /* 主区块（60%）：教师 / 助教教研端 */
-  .teacher-card {
+  .teacher-panel {
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(260px, .95fr);
-    gap: 28px;
-    padding: 28px 30px;
+    grid-template-columns: minmax(0, 1.35fr) minmax(260px, .9fr);
+    gap: 0;
     background: var(--surface);
-    border: 1px solid var(--line-strong);
-    border-inline-start: 4px solid var(--accent);
-    border-radius: 14px;
-    box-shadow: 0 2px 10px rgba(26, 25, 22, .04);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent);
+    border-radius: 10px;
+    overflow: hidden;
   }
   @media (max-width: 820px) {
-    .teacher-card { grid-template-columns: 1fr; padding: 22px; }
+    .teacher-panel { grid-template-columns: 1fr; }
   }
-  .teacher-eyebrow {
-    font-size: .78rem;
-    font-weight: 600;
-    letter-spacing: .08em;
-    color: var(--accent-ink);
-    margin: 0 0 6px;
+  .teacher-main {
+    padding: 28px 32px;
   }
-  .teacher-card h3 {
-    margin: 0;
+  .teacher-main h3 {
     font-family: var(--serif);
-    font-size: 1.55rem;
-    font-weight: 600;
+    font-size: 1.5rem;
   }
-  .teacher-desc {
-    margin: 10px 0 18px;
+  .teacher-sub {
+    margin: 8px 0 20px;
     color: var(--ink-soft);
     font-size: .94rem;
   }
-  .teacher-points {
+  .teacher-list {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 10px;
+    gap: 12px;
   }
-  .teacher-points li {
+  .teacher-list li {
+    font-size: .92rem;
+    color: var(--ink-soft);
     padding-inline-start: 14px;
     border-inline-start: 2px solid var(--line-strong);
-    font-size: .9rem;
-    color: var(--ink-soft);
   }
-  .teacher-points b { color: var(--ink); }
-  .teacher-aside {
+  .teacher-list b { color: var(--ink); font-weight: 600; }
+  .teacher-side {
+    padding: 28px 30px;
+    border-inline-start: 1px solid var(--line);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 16px;
-    padding: 18px 20px;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: 10px;
+    gap: 20px;
+    background: #fcfbf8;
   }
-  .teacher-aside h4 {
-    margin: 0 0 8px;
+  @media (max-width: 820px) {
+    .teacher-side { border-inline-start: 0; border-top: 1px solid var(--line); }
+  }
+  .teacher-side h4 {
+    margin: 0 0 10px;
     font-size: .84rem;
     color: var(--muted);
     font-weight: 600;
-    letter-spacing: .04em;
   }
-  .teacher-aside ol {
+  .teacher-side ol {
     margin: 0;
-    padding-left: 1.25em;
-    font-size: .88rem;
+    padding-left: 1.2em;
+    font-size: .9rem;
     color: var(--ink-soft);
     display: grid;
-    gap: 6px;
+    gap: 8px;
   }
-  .primary-cta {
+  .cta {
     appearance: none;
     border: 1px solid var(--accent);
     background: var(--accent);
     color: #fff;
     padding: 11px 18px;
-    border-radius: 8px;
-    font: 600 .94rem/1.2 var(--sans);
+    border-radius: 7px;
+    font: 600 .94rem/1.25 var(--sans);
     cursor: pointer;
     width: 100%;
-    text-align: center;
-    transition: background .14s ease, transform .14s ease;
+    transition: background .14s ease;
   }
-  .primary-cta:hover { background: var(--accent-strong); transform: translateY(-1px); }
+  .cta:hover { background: var(--accent-strong); }
+  .cta:focus-visible, .student-col:focus-visible, footer button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 
-  /* 次区块（40%）：学生操作台 */
   .student-grid {
     display: grid;
-    gap: 16px;
+    gap: 18px;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   @media (max-width: 860px) {
     .student-grid { grid-template-columns: 1fr; }
   }
-  .student-card {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 22px;
+  .student-col {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 4;
+    row-gap: 10px;
+    padding: 22px 24px;
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: 10px;
     text-align: left;
     font: inherit;
     color: inherit;
     cursor: pointer;
-    transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+    transition: border-color .14s ease;
   }
-  .student-card:hover, .student-card:focus-visible {
+  .student-col:hover {
     border-color: var(--accent);
-    transform: translateY(-2px);
-    box-shadow: 0 6px 18px rgba(26, 25, 22, .05);
-    outline: none;
   }
-  .student-head {
+  .student-top {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
     gap: 8px;
   }
-  .student-card h3 {
-    margin: 0;
+  .student-col h3 {
     font-family: var(--serif);
     font-size: 1.25rem;
   }
-  .role-tag {
-    font-size: .74rem;
-    padding: 2px 8px;
-    border-radius: 4px;
-    background: var(--surface-soft);
-    color: var(--ink-soft);
-    font-weight: 600;
-  }
-  .role-tag.warn { background: var(--wrong-soft); color: var(--wrong); }
-  .student-who {
-    font-size: .86rem;
+  .student-role {
+    font-size: .78rem;
     color: var(--muted);
-    margin: 0;
+    font-weight: 500;
   }
-  .student-card ol {
-    margin: 4px 0 6px;
+  .student-role.is-warn { color: var(--wrong); }
+  .student-desc {
+    margin: 0;
+    font-size: .88rem;
+    color: var(--muted);
+  }
+  .student-col ol {
+    margin: 2px 0 4px;
     padding-left: 1.2em;
     font-size: .88rem;
     color: var(--ink-soft);
     display: grid;
-    gap: 4px;
+    gap: 5px;
+    align-content: start;
   }
   .student-go {
-    margin-top: auto;
-    padding-top: 10px;
+    padding-top: 12px;
     border-top: 1px solid var(--line);
     color: var(--accent-ink);
     font-weight: 600;
     font-size: .88rem;
+    text-underline-offset: .22em;
   }
+  .student-col:hover .student-go { text-decoration: underline; }
 
-  /* 流程条 + 页脚 */
-  .flow-note {
-    margin-top: 26px;
-    padding: 14px 18px;
-    border-radius: 10px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    font-size: .86rem;
-    color: var(--ink-soft);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .flow-note strong { color: var(--ink); }
   footer {
-    margin-top: 26px;
+    margin-top: 40px;
     padding-top: 18px;
     border-top: 1px solid var(--line);
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 16px;
+    gap: 14px;
     flex-wrap: wrap;
     color: var(--muted);
     font-size: .85rem;
@@ -329,112 +273,103 @@
     border-radius: 7px;
     border: 1px solid var(--line-strong);
     background: var(--surface);
-    color: var(--ink);
+    color: var(--ink-soft);
     cursor: pointer;
   }
   footer button:hover { border-color: var(--accent); color: var(--accent-ink); }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition-duration: .01ms !important; }
+  }
 </style>
 </head>
 <body>
 <main class="shell">
   <header class="masthead">
-    <div>
-      <div class="brand-row">
-        <span class="mark">S</span>
-        <span class="kicker">数据库系统概论 · 双端教研与学习工作台</span>
-      </div>
-      <h1>StudyVault</h1>
-      <p class="lead">将学生私下问 AI 的学习记录留在本机处理，经由 STEP 5 完成关键词过滤与疑点抽取；在不上传任何聊天原文的前提下，向教师与助教开放匿名学情简报、口径预警与一键勘误闭环。</p>
+    <div class="brand-line">
+      <span class="brand"><span class="mark">S</span>数据库系统概论 · 期末复习小组演示</span>
+      <span class="meta-line">人名和对话都是合成的 · 每天凌晨 4 点重置</span>
     </div>
-    <div class="meta-pills">
-      <span class="pill accent">STEP 5 · 抽取与教研提醒</span>
-      <span class="pill">4 人互助组 · 合成演示数据</span>
-    </div>
+    <h1>StudyVault</h1>
+    <p class="lead">大家问 AI 的聊天记录都留在自己电脑上，用 STEP 5 帮忙筛出重点和错题；老师和助教这边看不到聊天原文，但能看到哪些知识点卡住的人多、AI 在哪讲偏了，确认以后全组都能一键把自己记错的笔记和复习卡改过来。</p>
   </header>
 
-  <div class="section-head">
-    <h2>教研侧 · 面向教师与助教</h2>
-    <span>打开“学生私下问 AI”的教学黑盒，确认考纲口径并反哺全班</span>
+  <div class="section-bar">
+    <h2>老师和助教这边</h2>
+    <span>看看大家卡在哪、AI 在哪讲错了，确认后发给全组</span>
   </div>
-  <section class="teacher-card">
-    <div>
-      <p class="teacher-eyebrow">TEACHING CONSOLE · 教研与学情台</p>
-      <h3>助教 / 教师教研端</h3>
-      <p class="teacher-desc">只聚合班内共性卡点人数、多人遇到的 AI 口径偏差与已确认勘误修订率，全程不触碰任何学生的个人对话原文。</p>
-      <ul class="teacher-points">
-        <li><b>STEP 5 智能教学提醒</b>：自动汇总高优先卡点与 AI 工程口径偏差，生成课前 3 分钟讲评提要与勘误草稿。</li>
-        <li><b>匿名学情简报</b>：按近 7 / 30 天定位卡住人数最多的知识点与待整理错因，一键导出 Markdown 给主讲老师。</li>
-        <li><b>AI 口径勘误确认</b>：助教同意或采纳草稿后，立刻触发全体学生在本机沿外键血缘回扫并事务化修订。</li>
+  <section class="teacher-panel">
+    <div class="teacher-main">
+      <h3>助教</h3>
+      <p class="teacher-sub">只看汇总人数和勘误，看不到任何同学的聊天记录。</p>
+      <ul class="teacher-list">
+        <li><b>课前提醒</b>：STEP 5 帮助教把近期最容易卡住的点和 AI 讲偏的地方理出来，写一段课前两三分钟就能讲完的提要。</li>
+        <li><b>学情简报</b>：按最近 7 天或 30 天看大家没弄懂的知识点排行，点一下就能导出 Markdown 发给老师。</li>
+        <li><b>确认勘误</b>：同学发现 AI 跟课本对不上发过来求证，助教点同意后，大家就能在自己电脑上搜出受影响的笔记和复习卡。</li>
       </ul>
     </div>
-    <div class="teacher-aside">
+    <div class="teacher-side">
       <div>
-        <h4>推荐演示路线</h4>
+        <h4>可以这样看</h4>
         <ol>
-          <li>查看顶部 <b>STEP 5 教研提醒</b> 与课前讲评提要</li>
-          <li>一键采纳或确认「幻读」口径勘误</li>
-          <li>在学情简报查看卡点排行并导出 Markdown</li>
+          <li>先看顶部的<b>课前提醒</b>和讲评提要</li>
+          <li>把多人遇到的 AI 答错做成勘误，或点同意确认</li>
+          <li>看下面的学情简报，点“导出简报”</li>
         </ol>
       </div>
-      <button type="button" class="primary-cta" data-role="ta">进入教师 / 助教教研台 →</button>
+      <button type="button" class="cta" data-role="ta">以助教身份进入 →</button>
     </div>
   </section>
 
-  <div class="section-head">
-    <h2>学习侧 · 面向学生的个人操作台</h2>
-    <span>从对话导入与 STEP 5 抽取过滤起手，贯通错题本、闭卷验证与本机血缘回扫</span>
+  <div class="section-bar">
+    <h2>三位同学这边</h2>
+    <span>导入聊天记录、整理错题、闭卷自测，再把确认的勘误改到自己笔记里</span>
   </div>
   <section class="student-grid">
-    <button type="button" class="student-card" data-role="hu">
-      <div class="student-head">
+    <button type="button" class="student-col" data-role="hu">
+      <div class="student-top">
         <h3>小胡</h3>
-        <span class="role-tag warn">导入处理 · 血缘回扫</span>
+        <span class="student-role is-warn">没发现 AI 讲错</span>
       </div>
-      <p class="student-who">AI 将 InnoDB 防幻读说成了 SQL 标准，已做成笔记与复习卡</p>
+      <p class="student-desc">AI 把 MySQL 的做法当成了 SQL 标准，他已经做成复习卡背了五次。</p>
       <ol>
-        <li><b>导入处理</b>：运行 STEP 5 关键词过滤与疑点抽取</li>
-        <li><b>小组回扫</b>：沿外键查出受影响的批注、复习卡与专题夹</li>
-        <li><b>事务修订</b>：一次更正复习卡并重置进度，支持撤销</li>
+        <li><b>导入处理</b>：让 STEP 5 滤掉闲聊，抽出重点和可疑的地方</li>
+        <li><b>回扫自己的会话</b>：找出那句错话牵连的笔记、复习卡和专题夹</li>
+        <li><b>一键修订</b>：把几处一起改过来、重新开始复习，也能撤销</li>
       </ol>
-      <span class="student-go">进入小胡学生操作台 →</span>
+      <span class="student-go">以小胡身份进入 →</span>
     </button>
 
-    <button type="button" class="student-card" data-role="zhang">
-      <div class="student-head">
+    <button type="button" class="student-col" data-role="zhang">
+      <div class="student-top">
         <h3>小张</h3>
-        <span class="role-tag">闭卷验证 · 90 段会话</span>
+        <span class="student-role">一学期 90 段对话</span>
       </div>
-      <p class="student-who">一学期 4 门课完整记录，检验“问过 AI 是否真的学会”</p>
+      <p class="student-desc">问了四门课一整个学期，想看看哪些知识点是真会了、哪些只是看着懂。</p>
       <ol>
-        <li><b>导入与抽取</b>：批量处理多平台对话并筛除寒暄噪音</li>
-        <li><b>闭卷验证</b>：定位问 AI 多天但尚未闭卷答对的知识点</li>
-        <li><b>闭卷作答</b>：用当初原问自测，交卷后再对照 AI 回答</li>
+        <li><b>导入整理</b>：批量导入多平台对话，自动筛掉客套话和废话</li>
+        <li><b>闭卷验证</b>：挑出问了好几天 AI、还没自己答对过的知识点</li>
+        <li><b>闭卷作答</b>：拿当初问 AI 的原话当题，写完再对照当时的回答</li>
       </ol>
-      <span class="student-go">进入小张学生操作台 →</span>
+      <span class="student-go">以小张身份进入 →</span>
     </button>
 
-    <button type="button" class="student-card" data-role="wang">
-      <div class="student-head">
+    <button type="button" class="student-col" data-role="wang">
+      <div class="student-top">
         <h3>小王</h3>
-        <span class="role-tag">口径求证 · 错题同步</span>
+        <span class="student-role">常对照课本核对</span>
       </div>
-      <p class="student-who">对照课本发现 AI 口径与考试标准出入，发起组内求证</p>
+      <p class="student-desc">翻书发现 AI 讲得跟教材对不上，发到小组里向助教求证。</p>
       <ol>
-        <li><b>错题本</b>：核对导入体检与 STEP 5 抽出的 AI 答错候选</li>
-        <li><b>提交勘误</b>：附上 SQL-92 教材依据向助教与小组求证</li>
-        <li><b>脱敏同步</b>：只同步勾选摘要，自动隐去个人隐私词</li>
+        <li><b>错题本</b>：看导入时挑出来的疑问和 AI 答错</li>
+        <li><b>提交勘误</b>：写上教材出处，发给助教和组里确认</li>
+        <li><b>同步给小组</b>：只发自己勾中的摘要，个人信息在本机隐去</li>
       </ol>
-      <span class="student-go">进入小王学生操作台 →</span>
+      <span class="student-go">以小王身份进入 →</span>
     </button>
   </section>
 
-  <div class="flow-note">
-    <span><strong>演示链路提示：</strong>进入任一工作台后，均可在页面最顶部的一键切换条中随时往返「助教教研台」与三位「学生操作台」。</span>
-    <span>人名与会话均为合成数据 · 每日凌晨 4:00 自动重置</span>
-  </div>
-
   <footer>
-    <span id="status">数据状态加载中…</span>
+    <span>进去之后点页面最上面一行就能随时切换身份 · <span id="status">正在查看数据状态…</span></span>
     <form method="post" action="/__demo/reset" onsubmit="return confirm('把所有人的数据恢复到初始状态？其他访客的改动也会丢失')">
       <button type="submit">恢复初始演示数据</button>
     </form>
@@ -446,8 +381,8 @@
     location.href = '/';
   }));
   fetch('/__demo/status').then(r => r.json()).then(d => {
-    document.querySelector('#status').textContent = `演示库上次恢复：${d.last_reset}`;
-  }).catch(() => { document.querySelector('#status').textContent = ''; });
+    document.querySelector('#status').textContent = `上次重置：${d.last_reset}`;
+  }).catch(() => { document.querySelector('#status').textContent = '演示数据已就绪'; });
 </script>
 </body>
 </html>

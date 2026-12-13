@@ -160,7 +160,7 @@ def lineage(db, owner: int, message_id: int) -> dict[str, Any]:
                          LEFT JOIN conversation_state cs ON cs.conversation_id = c.conversation_id AND cs.owner_id = c.owner_id
                          WHERE m.message_id = ? AND c.owner_id = ?""", (message_id, owner)).fetchone()
     if not head:
-        raise HTTPException(404, "这条 AI 回答不在你的库里")
+        raise HTTPException(404, "未找到该 AI 回答")
     batch = db.execute("""SELECT b.batch_id, b.label, b.created_at, i.file_name FROM message_origin o
                           JOIN import_item i USING(item_id) JOIN import_batch b USING(batch_id)
                           WHERE o.message_id = ? AND b.owner_id = ? ORDER BY b.created_at LIMIT 1""",
@@ -199,11 +199,11 @@ def apply_fix(db, sv, owner: int, erratum: dict[str, Any], message_id: int) -> d
     """One transaction: mark the answer, rewrite and reschedule its cards, flag notes and folders; keep the old values."""
     graph = lineage(db, owner, message_id)
     if graph["fix"] and graph["fix"]["erratum_key"] == erratum["erratum_key"]:
-        raise HTTPException(409, "这条回答已按这条勘误修订过")
+        raise HTTPException(409, "该回答已按此勘误修订过")
     fix_id = db.execute("""INSERT INTO erratum_fix(owner_id, erratum_key, message_id, wrong_claim, correct_claim)
                            VALUES(?,?,?,?,?) RETURNING fix_id""",
                         (owner, erratum["erratum_key"], message_id, erratum["wrong_claim"], erratum["correct_claim"])).fetchone()[0]
-    note = f"{FIX_PREFIX}AI 说「{erratum['wrong_claim']}」，不对。正确：{erratum['correct_claim']}"
+    note = f"{FIX_PREFIX}错误：{erratum['wrong_claim']}；正确：{erratum['correct_claim']}"
     if erratum.get("basis"):
         note += f"（依据：{erratum['basis']}）"
     annotation_id = db.execute("""INSERT INTO annotation(message_id, author_id, annotation_type, content) VALUES(?,?,'CORRECTION',?)
@@ -215,7 +215,7 @@ def apply_fix(db, sv, owner: int, erratum: dict[str, Any], message_id: int) -> d
         before = {k: card[k] for k in ("answer", "status", "due_at", "review_count")}
         before["interval_days"], before["ease_factor"] = db.execute(
             "SELECT interval_days, ease_factor FROM review_card WHERE review_card_id = ?", (card["review_card_id"],)).fetchone()
-        answer = card["answer"].rstrip() + f"\n\n〔{FIX_PREFIX.rstrip('：')}〕不是「{erratum['wrong_claim']}」。正确：{erratum['correct_claim']}"
+        answer = card["answer"].rstrip() + f"\n\n〔{FIX_PREFIX.rstrip('：')}〕更正：{erratum['correct_claim']}"
         # Remembered the wrong version: learn it again from the start.
         db.execute("""UPDATE review_card SET answer = ?, status = 'ACTIVE', due_at = datetime('now'), interval_days = 1, review_count = 0
                       WHERE review_card_id = ? AND owner_id = ?""", (answer, card["review_card_id"], owner))
@@ -238,7 +238,7 @@ def undo_fix(db, owner: int, fix_id: int) -> dict[str, Any]:
     if not fix:
         raise HTTPException(404, "修订记录不存在")
     if fix["undone_at"]:
-        raise HTTPException(409, "这次修订已撤销")
+        raise HTTPException(409, "该修订已撤销")
     restored = 0
     for change in db.execute("SELECT * FROM erratum_fix_change WHERE fix_id = ?", (fix_id,)).fetchall():
         if change["object_type"] == "annotation" and change["action"] == "added":
@@ -286,9 +286,9 @@ def create_router(sv: Any) -> APIRouter:
             row = db.execute("SELECT * FROM local_group_membership WHERE membership_id=? AND owner_id=? AND server=?",
                              (mid, owner, study_share.group_url())).fetchone()
         if not row:
-            raise HTTPException(404, "你不是这个小组的成员")
+            raise HTTPException(404, "非该小组成员")
         if expected and study_share.membership_identity(row) != expected:
-            raise HTTPException(409, {"code": "GROUP_CHANGED", "message": "小组成员身份已变化，请刷新后重试"})
+            raise HTTPException(409, {"code": "GROUP_CHANGED", "message": "小组成员身份已变更，请刷新重试"})
         return dict(row)
 
     def group_path(group: dict[str, Any], suffix: str = "") -> str:
@@ -298,7 +298,7 @@ def create_router(sv: Any) -> APIRouter:
         items = study_share.group_request(group_path(group), token=group["member_token"])["items"]
         item = next((e for e in items if e["erratum_key"] == key), None)
         if not item:
-            raise HTTPException(404, "勘误已撤回或不在这个小组")
+            raise HTTPException(404, "勘误不存在或已撤回")
         return item
 
     def local_state(items: list[dict[str, Any]]) -> None:
@@ -350,7 +350,7 @@ def create_router(sv: Any) -> APIRouter:
             import text2sql
             config = text2sql.llm_config()
             if not config["api_key"]:
-                raise HTTPException(503, "没有配置大模型密钥，无法核对；可以先按规则结果逐条查看")
+                raise HTTPException(503, "未配置大模型密钥，请先按规则结果核对")
             try:
                 confirm(hits, erratum, config)
             except (OSError, ValueError, KeyError) as exc:
@@ -376,13 +376,13 @@ def create_router(sv: Any) -> APIRouter:
         group = membership(mid, payload.membership_key)
         erratum = find(group, key)
         if erratum["status"] != "confirmed":
-            raise HTTPException(409, "勘误还没有确认，确认后才能修订")
+            raise HTTPException(409, "勘误尚未确认，确认后方可修订")
         with sv.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             hits = {h["message_id"] for h in scan(db, owner, erratum, limit=200)}
             stray = [m for m in payload.message_ids if m not in hits]
             if stray:
-                raise HTTPException(409, "所选回答和勘误对不上，请重新回扫")
+                raise HTTPException(409, "所选回答与勘误不匹配，请重新回扫")
             done = [apply_fix(db, sv, owner, erratum, m) for m in payload.message_ids]
             fixed = [r[0] for r in db.execute("SELECT message_id FROM erratum_fix WHERE owner_id=? AND erratum_key=? AND undone_at IS NULL",
                                               (owner, key))]

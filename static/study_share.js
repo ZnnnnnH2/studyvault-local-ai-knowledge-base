@@ -235,9 +235,9 @@
       <button class="button ghost">保存到个人库</button><small class="field-hint" data-material-status role="status"></small></form></details>
       <div class="ss-qa-grid"><div><h3>选择内容</h3><div id="qa-picker"></div></div>
       <div><h3>你的问题</h3><form id="qa-question-form" class="ss-form">
-      <textarea id="qa-question" aria-label="你的问题" maxlength="1500" rows="4" required placeholder="例如：外键如何维护参照完整性？"></textarea>
+      <textarea id="qa-question" aria-label="你的问题" maxlength="1500" rows="4" required placeholder="输入基于所选内容的问题"></textarea>
       <label>回答方式<select id="qa-model"><option value="">摘录原文</option></select></label>
-      <small class="muted" id="qa-model-note">只搜索所选内容</small>
+      <small class="muted" id="qa-model-note">仅检索所选范围</small>
       <button class="button" id="qa-submit">提问</button></form><div id="qa-response" aria-live="polite"></div></div></div>
       <dialog class="ss-dialog" id="qa-original" aria-labelledby="qa-source-title"><div class="panel-head"><h2 id="qa-source-title">引用原文</h2><button class="button ghost" type="button" data-close>关闭</button></div><h3></h3>
       <p class="field-hint" data-status aria-live="polite"></p><blockquote class="ss-quote"></blockquote><div data-candidates hidden></div><div class="ss-full" tabindex="0" aria-label="引用和上下文"></div>
@@ -300,7 +300,7 @@
     $('#qa-question').oninput = clearAnswer;
     $('#qa-model').onchange = () => {
       clearAnswer();
-      $('#qa-model-note').textContent = $('#qa-model').value ? '问题和匹配的片段会发送给本机 Ollama' : '只搜索所选内容';
+      $('#qa-model-note').textContent = $('#qa-model').value ? '仅发送问题与匹配片段至本机 Ollama' : '仅检索所选范围';
     };
     $('#qa-question-form').onsubmit = run(async e => {
       e.preventDefault();
@@ -447,18 +447,18 @@
       <section class="panel" id="ss-membership-card"><div class="panel-head"><h2>小组连接</h2><button type="button" class="text-button" id="ss-refresh">刷新</button></div>
       <div id="ss-groups"></div><details id="ss-membership-form" class="ss-material"><summary>创建或加入小组</summary>
       <form id="ss-join" class="ss-form"><label>操作<select id="ss-action"><option value="create">创建小组</option><option value="join">用邀请码加入</option></select></label>
-      <label><span id="ss-group-label">小组名称</span><input id="ss-name" required maxlength="60" placeholder="例如：数据库期末互助组"></label>
-      <label>组内昵称<input id="ss-alias" required maxlength="60" placeholder="其他成员会看到这个昵称"></label>
+      <label><span id="ss-group-label">小组名称</span><input id="ss-name" required maxlength="60" placeholder="如：数据库期末互助组"></label>
+      <label>组内昵称<input id="ss-alias" required maxlength="60" placeholder="组内展示昵称"></label>
       <button id="ss-join-btn" class="button">创建小组</button><small class="field-hint">小组服务启动命令：<code>uv run uvicorn group_server:app --host 127.0.0.1 --port 8766</code></small></form></details></section>
       <section class="panel ss-share-student" id="ss-feed-panel"><div class="panel-head"><h2>小组分享</h2><div class="ss-sync"><small class="muted" data-sync role="status"></small><button type="button" class="text-button" data-updates hidden>查看最新</button></div></div><div class="ss-search"><input id="ss-feed-query" type="search" aria-label="搜索小组分享" placeholder="搜索内容或成员昵称"><button id="ss-feed-search" class="button ghost">搜索</button></div><div id="ss-feed" aria-live="polite"></div></section>
-      <section class="panel ss-share-student"><div class="panel-head"><div><h2>从个人库分享</h2><p class="muted">小组只会收到分享预览中的正文和你的组内昵称</p></div></div>
+      <section class="panel ss-share-student"><div class="panel-head"><div><h2>从个人库分享</h2><p class="muted">仅发送预览正文与组内昵称</p></div></div>
       <div id="ss-edit-target" hidden></div><div id="ss-picker"></div><div class="ss-tools"><button id="ss-review" class="button ghost" disabled>核对分享内容</button></div><div id="ss-preview"></div>
       <p id="ss-review-status" class="field-hint" role="status"></p><button id="ss-publish" class="button" disabled>分享到小组</button></section></div>`;
     groupPicker = picker($('#ss-picker'), 'ss', ['message','annotation','point_note','card','material'], pickedGroup, invalidateDraft, 12);
     $('#ss-action').onchange = () => {
       const joining = $('#ss-action').value === 'join';
       $('#ss-group-label').textContent = joining ? '邀请码' : '小组名称';
-      $('#ss-name').value = ''; $('#ss-name').placeholder = joining ? '粘贴成员发给你的邀请码' : '例如：数据库期末互助组';
+      $('#ss-name').value = ''; $('#ss-name').placeholder = joining ? '输入邀请码' : '如：数据库期末互助组';
       $('#ss-name').maxLength = joining ? 100 : 60; $('#ss-join-btn').textContent = joining ? '加入小组' : '创建小组';
     };
     $('#ss-join').onsubmit = run(async e => {
@@ -523,7 +523,7 @@
     activeMember = members.find(m => m.membership_id === preferred) || members[0] || null;
     if (activeMember?.membership_key !== previous) {setReplacement(null); invalidateDraft();}
     $('#ss-membership-form').open = !members.length;
-    $('#ss-groups').innerHTML = activeMember ? `<div class="ss-search"><label>小组 <select id="ss-active">${members.map(m => `<option value="${m.membership_id}" ${m.membership_id === activeMember.membership_id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label><span class="muted">组内昵称 · ${esc(activeMember.alias)}</span></div><details class="ss-invite"><summary>邀请成员</summary><label>邀请码 <input readonly value="${esc(activeMember.invite)}" aria-label="小组邀请码"></label></details>` : '<p class="muted">你还没有加入小组。可以创建小组，或用成员的邀请码加入。</p>';
+    $('#ss-groups').innerHTML = activeMember ? `<div class="ss-search"><label>小组 <select id="ss-active">${members.map(m => `<option value="${m.membership_id}" ${m.membership_id === activeMember.membership_id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label><span class="muted">组内昵称 · ${esc(activeMember.alias)}</span></div><details class="ss-invite"><summary>邀请成员</summary><label>邀请码 <input readonly value="${esc(activeMember.invite)}" aria-label="小组邀请码"></label></details>` : '<p class="muted">暂未加入小组，可新建或凭邀请码加入</p>';
     if ($('#ss-active')) {
       $('#ss-active').onchange = run(async e => {
         ++memberVersion;
@@ -535,7 +535,7 @@
       leave.type = 'button'; leave.className = 'text-button'; leave.textContent = '退出小组';
       leave.onclick = run(async () => {
         const group = activeMember;
-        if (!confirm(`退出「${group.name}」？你分享的内容会保留在小组中，之后可以用邀请码重新加入。`)) return;
+        if (!confirm(`确定退出「${group.name}」？已分享内容将保留，可凭邀请码重新加入`)) return;
         leave.disabled = true;
         try {await post(`${apiPath}/groups/${group.membership_id}/leave?membership_key=${group.membership_key}`,{}); await loadMembers(); toast('已退出小组');}
         finally {leave.disabled = false;}

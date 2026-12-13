@@ -167,9 +167,9 @@ def brief_markdown(name: str, b: dict[str, Any]) -> str:
     stamp = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d")
     scope = f"{b['course']} · " if b["course"] else ""
     lines = [f"# {name} · 学情简报（{stamp}）", "",
-             f"{scope}{b['members']} 名成员中 {b['synced_members']} 人同步了错题本；"
-             f"近 {b['days']} 天有 {b['recent']['members']} 人更新，共 {b['recent']['items']} 条。只统计人数，不列出成员。", "",
-             "## 卡住人数最多的知识点", ""]
+             f"{scope}已同步 {b['synced_members']}/{b['members']} 人 · "
+             f"近 {b['days']} 天 {b['recent']['members']} 人更新（{b['recent']['items']} 条）· 匿名统计", "",
+             "## 高频卡点知识点", ""]
     if b["top_stuck"]:
         for i, t in enumerate(b["top_stuck"], 1):
             lines.append(f"{i}. **{t['point'] or '未归类'}**（{t['course']}）：{t['stuck']} 人未掌握，{t['cleared']} 人已掌握")
@@ -177,20 +177,20 @@ def brief_markdown(name: str, b: dict[str, Any]) -> str:
                 lines.append(f"   - 典型问题：{group_insights.TEMPLATE.sub('', t['example']).strip()}")
     else:
         lines.append("暂无。")
-    lines += ["", "## AI 最常说错的地方（已确认的勘误）", ""]
+    lines += ["", "## AI 最常说错的地方（已确认勘误）", ""]
     if b["top_errata"]:
         for i, e in enumerate(b["top_errata"], 1):
-            hit = f"{e['hit_members']} 人的 AI 回答里有这句" if e["hit_members"] else "回扫中"
-            lines += [f"{i}. **{e['point'] or e['course']}**：{hit}，{e['hit_cards']} 张复习卡受影响，{e['fixed_members']} 人已修订",
+            hit = f"命中 {e['hit_members']} 人" if e["hit_members"] else "待回扫"
+            lines += [f"{i}. **{e['point'] or e['course']}**：{hit} · 影响 {e['hit_cards']} 张复习卡 · {e['fixed_members']} 人已修订",
                       f"   - 错误：{e['wrong_claim']}", f"   - 正确：{e['correct_claim']}"]
             if e["basis"]:
                 lines.append(f"   - 依据：{e['basis']}")
     else:
-        lines.append("暂无已确认的勘误。")
+        lines.append("暂无已确认勘误。")
     if b["untriaged"]:
-        lines += ["", "## 多人遇到、还没整理成勘误的 AI 答错", ""]
+        lines += ["", "## 待整理的多人误答", ""]
         lines += [f"- {c['members']} 人 · {c['point'] or '未归类'}：{c['text']}" for c in b["untriaged"]]
-    lines += ["", "> 勘误由成员提交、组内确认；回扫在每个成员自己的电脑上进行，只上报数量。"]
+    lines += ["", "> 勘误经组内确认后生效；回扫仅在成员本机运行，小组仅统计人数。"]
     return "\n".join(lines) + "\n"
 
 
@@ -209,7 +209,7 @@ def register(app, database, member, mark_changed) -> None:
             author = member(db, group_id, authorization)
             topic, key = group_insights.topic_key(payload.course, payload.point), claim_key(payload.wrong_claim)
             if len(key) < 4:
-                raise HTTPException(422, "错误说法太短，请写出完整的一句话")
+                raise HTTPException(422, "错误说法过短，请填写完整句子")
             existing = db.execute("""SELECT erratum_id, erratum_key FROM erratum
                                      WHERE group_id=? AND topic_key=? AND claim_key=? AND withdrawn_at IS NULL""",
                                   (group_id, topic, key)).fetchone()
@@ -232,7 +232,7 @@ def register(app, database, member, mark_changed) -> None:
         row = db.execute("SELECT erratum_id, author_id FROM erratum WHERE group_id=? AND erratum_key=? AND withdrawn_at IS NULL",
                          (group_id, key)).fetchone()
         if not row:
-            raise HTTPException(404, "勘误已撤回或不在这个小组")
+            raise HTTPException(404, "勘误不存在或已撤回")
         return row
 
     @app.post("/groups/{group_id}/errata/{key}/vote")
@@ -255,7 +255,7 @@ def register(app, database, member, mark_changed) -> None:
             row = own_erratum(db, group_id, key)
             role = db.execute("SELECT role FROM group_member WHERE member_id=?", (actor,)).fetchone()["role"]
             if row["author_id"] != actor and role != "owner":
-                raise HTTPException(403, "只有提交人或小组创建者可以撤回勘误")
+                raise HTTPException(403, "仅提交人或小组创建者可撤回")
             db.execute("UPDATE erratum SET withdrawn_at=CURRENT_TIMESTAMP WHERE erratum_id=?", (row["erratum_id"],))
             mark_changed(db, group_id)
             return {"withdrawn": True}

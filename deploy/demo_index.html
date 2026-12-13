@@ -236,7 +236,7 @@
   <span class="brand"><span class="mark">S</span>StudyVault</span>
   <div class="nav-right">
     <span id="status">演示数据已就绪</span>
-    <form method="post" action="/__demo/reset" onsubmit="return confirm('把所有人的数据恢复到初始状态？其他访客的改动也会丢失')">
+    <form method="post" action="/__demo/reset" onsubmit="return confirm('重置所有演示数据为初始状态？')">
       <button type="submit" class="reset-btn">恢复初始数据</button>
     </form>
   </div>
@@ -244,13 +244,13 @@
 
 <main>
   <h1>选择演示身份</h1>
-  <p class="lead">四人数据库期末复习小组演示环境。会话原文保留在各自本机，教师与助教端只可见人数统计与勘误；进入后可在左上角随时切换身份。</p>
+  <p class="lead">数据库复习小组演示环境。会话原文保留在各成员本机，助教端仅见匿名统计与勘误；进入后可在侧栏随时切换身份。</p>
 
-  <div class="callout">人名与会话均为合成数据，所有访客共用同一套演示环境，每日 04:00 自动重置。</div>
+  <div class="callout">演示数据均为合成内容，所有访客共用同一环境，每日 04:00 自动重置。</div>
 
   <div class="group-title">
     <span>教师 / 助教端</span>
-    <span>查看共性卡点与 AI 错误，确认勘误并导出简报</span>
+    <span>学情简报 · 勘误审核 · 课前提醒</span>
   </div>
   <div class="ws-list">
     <button type="button" class="ws-row" data-role="ta">
@@ -260,11 +260,11 @@
           <span class="ws-name">助教</span>
           <span class="tag blue">课前提醒 · 学情简报</span>
         </div>
-        <p class="ws-desc">不接触学生聊天原文，仅展示高频卡点、多人遇到的 AI 错误及待确认勘误。</p>
+        <p class="ws-desc">仅见匿名统计与勘误，汇总高频卡点与共性 AI 误答。</p>
         <ul class="ws-steps">
-          <li>1. 查看课前提醒与讲评提要，支持按需用模型生成</li>
-          <li>2. 将多人遇到的 AI 错误整理为勘误，或确认成员提交</li>
-          <li>3. 导出 Markdown 学情简报</li>
+          <li>课前提醒与讲评提要（支持 AI 生成）</li>
+          <li>整理多人误答为勘误，审核成员提交</li>
+          <li>导出 Markdown 学情简报</li>
         </ul>
       </div>
       <span class="enter-btn primary">进入助教端</span>
@@ -273,7 +273,7 @@
 
   <div class="group-title">
     <span>学生端</span>
-    <span>导入会话、整理错题、闭卷自测、回扫勘误</span>
+    <span>导入分析 · 错题整理 · 闭卷验证 · 勘误回扫</span>
   </div>
   <div class="ws-list">
     <button type="button" class="ws-row" data-role="hu">
@@ -283,10 +283,10 @@
           <span class="ws-name">小胡</span>
           <span class="tag red">受 AI 误导案例</span>
         </div>
-        <p class="ws-desc">AI 将 MySQL InnoDB 行为说成 SQL 标准，小胡未察觉，将其制成复习卡并背对五次。</p>
+        <p class="ws-desc">曾采信 AI 关于可重复读与幻读的错误回答，并制成复习卡答对 5 次。</p>
         <ul class="ws-steps">
-          <li>导入页：对近期会话提取关键词、过滤噪声并筛查疑点</li>
-          <li>小组库：按确认勘误回扫本机会话，批量修订受影响的批注与复习卡</li>
+          <li>导入页：提取课程关键词、过滤噪声并筛查疑点</li>
+          <li>小组库：按勘误回扫本机会话，批量修订批注与复习卡</li>
         </ul>
       </div>
       <span class="enter-btn">进入</span>
@@ -299,10 +299,10 @@
           <span class="ws-name">小张</span>
           <span class="tag">90 段会话 · 4 门课</span>
         </div>
-        <p class="ws-desc">一学期高频向 AI 提问，通过闭卷验证区分「真正掌握」与「看懂答案」。</p>
+        <p class="ws-desc">高频提问记录完整，通过闭卷验证区分看懂与真正掌握。</p>
         <ul class="ws-steps">
-          <li>闭卷验证：找出多次问 AI 但尚未闭卷答对的知识点</li>
-          <li>闭卷作答：用当初提问原话作答，交卷后再对照 AI 回答</li>
+          <li>闭卷验证：定位多次提问但未闭卷通过的知识点</li>
+          <li>闭卷作答：凭历史提问原话作答，交卷后对照参考回答</li>
         </ul>
       </div>
       <span class="enter-btn">进入</span>
@@ -315,10 +315,10 @@
           <span class="ws-name">小王</span>
           <span class="tag">对照教材核对</span>
         </div>
-        <p class="ws-desc">查阅教材发现 AI 回答有误，在小组内提交带依据的勘误。</p>
+        <p class="ws-desc">对照教材核查 AI 误答，附出处提交小组勘误。</p>
         <ul class="ws-steps">
-          <li>错题本：审核导入时检出的疑问与疑似 AI 答错</li>
-          <li>小组库：附教材出处提交勘误，自主勾选同步条目</li>
+          <li>错题本：审核自动筛查出的疑问与疑似 AI 误答</li>
+          <li>小组库：提交带依据勘误，按需勾选同步条目</li>
         </ul>
       </div>
       <span class="enter-btn">进入</span>

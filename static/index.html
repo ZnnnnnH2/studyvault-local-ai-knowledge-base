@@ -57,7 +57,7 @@
       </details>
     </nav>
     <div class="topbar-actions">
-      <button id="present-toggle" class="small-button" type="button" aria-pressed="false" title="投影时放大字号">演示</button>
+      <button id="present-toggle" class="small-button" type="button" aria-pressed="false" title="放大界面字号">演示</button>
       <button id="nav-finder" class="small-button" aria-haspopup="dialog" aria-controls="feature-finder">快速查找 <kbd>Ctrl K</kbd></button>
     </div>
   </div>
@@ -146,16 +146,16 @@
 
   <section id="data" class="view hidden">
     <article class="panel" id="ai-import-lab"></article>
-    <article class="panel"><h2>导入会话</h2><p class="muted">支持 ChatGPT 导出的 ZIP（设置 → 数据控制 → 导出数据），以及 Codex、Claude Code、Pi、DeepSeek、Gemini CLI 的 JSON 或 JSONL 文件。ZIP 只读取其中的会话，不读取账户资料和附件。每次最多 20 个文件，解压后合计不超过 100 MiB。</p>
+    <article class="panel"><h2>导入会话</h2><p class="muted">支持 ChatGPT 导出 ZIP，及 Codex、Claude Code、Pi、DeepSeek、Gemini CLI 的 JSON / JSONL（仅读取会话，单次最多 20 个文件、解压上限 100 MiB）</p>
       <form id="import-form" class="data-form"><label id="import-dropzone" class="dropzone">选择或拖入文件<input id="import-files" type="file" accept=".json,.jsonl,.zip" multiple required></label><label>来源平台<select id="import-platform"><option value="auto">自动识别</option><option>ChatGPT</option><option>Codex</option><option>Claude Code</option><option>Pi</option><option>DeepSeek</option><option>Gemini CLI</option></select></label><button class="button">预览</button></form>
       <div id="import-preview"></div><div id="import-progress" aria-live="polite"></div>
     </article>
     <article class="panel" id="import-history"></article>
-    <article class="panel lab-panel"><h2>课堂示例</h2><p>一个合成会话，包含同一问题的两个回答、一条 AI 答错批注和一张复习卡</p><button type="button" id="load-classroom" class="small-button">载入课堂示例</button> <a class="text-button" href="/static/examples/classroom-comparison.json" download>下载示例文件</a></article>
-    <article class="panel backup-panel"><h2>备份与恢复</h2><p class="muted">备份包含会话、批注、复习卡、复习计划、学习记录和小组凭据，请妥善保管</p><a class="button ghost" href="/api/backup" id="download-backup">下载备份</a>
+    <article class="panel lab-panel"><h2>课堂示例</h2><p>包含同题双答、一条纠错批注与一张复习卡的示例会话</p><button type="button" id="load-classroom" class="small-button">载入课堂示例</button> <a class="text-button" href="/static/examples/classroom-comparison.json" download>下载示例文件</a></article>
+    <article class="panel backup-panel"><h2>备份与恢复</h2><p class="muted">包含全部本地数据与小组凭据，请妥善保管</p><a class="button ghost" href="/api/backup" id="download-backup">下载备份</a>
       <form id="restore-form" class="data-form"><label>选择备份文件（SQLite，最大 200 MB）<input id="restore-file" type="file" accept=".sqlite3,.sqlite,.db" required></label><button class="small-button">预览恢复</button></form><div id="restore-preview"></div><div id="restore-result" aria-live="polite"></div>
     </article>
-    <article class="panel"><h2>演示数据快照</h2><p class="muted">项目附带的演示数据，不包含之后添加的批注和复习卡</p>
+    <article class="panel"><h2>演示数据快照</h2><p class="muted">内置初始演示数据，不含后续新增记录</p>
       <div class="snapshot-links"><a href="/api/export/structured.jsonl">下载会话快照（JSONL）</a><a href="/api/export/manual-annotations.jsonl">下载标注快照（JSONL）</a></div>
     </article>
   </section>
@@ -174,11 +174,11 @@
         <div class="panel-head">
           <div>
             <h2 id="vocab-title">标签词库</h2>
-            <p id="vocab-description" class="muted">新建时会提示名称相近的词条，比如“外键”和“外键约束”</p>
+            <p id="vocab-description" class="muted">新建时自动检测相近词条，避免重复</p>
           </div>
           <span class="pill" id="vocab-count">0 个</span>
         </div>
-        <p class="vocab-note muted">附带标注里的主题不在词库中，在会话里点“加入标签”后才会加入</p>
+        <p class="vocab-note muted">导入附带的主题不会自动入库，需在会话中手动添加</p>
         <form id="vocab-create-form" class="vocab-create-form">
           <input id="vocab-create-name" maxlength="50" required aria-label="新词条名称" placeholder="新标签名称">
           <button class="button" type="submit">新建标签</button>
@@ -200,7 +200,7 @@
           <button class="small-button" id="point-notes-back" type="button">返回词库</button>
         </div>
         <form id="point-note-form" class="point-note-form">
-          <label>添加笔记<textarea id="point-note-content" maxlength="4000" required placeholder="写下你对这个知识点的理解、例子或疑问"></textarea></label>
+          <label>添加笔记<textarea id="point-note-content" maxlength="4000" required placeholder="记录要点、例题或疑问"></textarea></label>
           <button class="button" type="submit">保存笔记</button>
         </form>
         <div id="point-note-list" class="point-note-list"></div>
@@ -244,15 +244,15 @@ GROUP BY co.course_id;</pre></article>
     <section id="grounded-qa" role="tabpanel" aria-labelledby="ask-material-tab"></section>
     <section id="ask-sql-panel" role="tabpanel" aria-labelledby="ask-sql-tab" hidden>
     <div class="ask-head">
-      <p class="t2s-intro">用中文提问，自动生成 SQL 并查询。只执行 SELECT 语句，不会修改数据。<span class="t2s-mode-line">模式：<span id="t2s-mode">检测中…</span></span></p>
+      <p class="t2s-intro">自然语言转 SQL 查询，仅执行只读 SELECT。<span class="t2s-mode-line">模式：<span id="t2s-mode">检测中…</span></span></p>
       <form id="t2s-form" class="t2s-form">
-        <input id="t2s-question" maxlength="500" aria-label="问题" placeholder="例如：每门课程各有多少会话和消息？" required>
+        <input id="t2s-question" maxlength="500" aria-label="问题" placeholder="如：每门课程各有多少会话和消息？" required>
         <button class="button" type="submit">查询</button>
       </form>
       <div class="t2s-method" role="radiogroup" aria-label="生成方法">
         <label><input type="radio" name="t2s-method" value="c3" checked><span>C3</span></label>
         <label><input type="radio" name="t2s-method" value="baseline"><span>基线</span></label>
-        <small id="t2s-method-hint" class="t2s-method-hint">只提供相关表 + 校准提示 + 采样投票</small>
+        <small id="t2s-method-hint" class="t2s-method-hint">相关表过滤 · 校准提示 · 采样投票</small>
       </div>
       <div id="t2s-examples" class="t2s-examples"></div>
     </div>
@@ -271,7 +271,7 @@ GROUP BY co.course_id;</pre></article>
   <div class="finder-head"><h2 id="finder-title">快速查找</h2><button type="button" id="finder-close" class="text-button">关闭</button></div>
   <div id="finder-search">
   <div class="finder-modes" role="group" aria-label="查找范围"><button type="button" id="finder-commands" class="small-button" aria-pressed="true">功能</button><button type="button" id="finder-records" class="small-button" aria-pressed="false">学习记录</button></div>
-  <input type="search" id="finder-query" aria-label="搜索功能" placeholder="输入功能或操作，例如「周报」「追溯」" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="finder-results" autocomplete="off">
+  <input type="search" id="finder-query" aria-label="搜索功能" placeholder="搜索功能或操作，如「周报」「追溯」" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="finder-results" autocomplete="off">
   <div id="finder-filters" class="finder-filters hidden"><select id="finder-kind" aria-label="记录类型"><option value="all">全部记录</option><option value="conversation">会话标题与摘要</option><option value="message">消息正文</option><option value="annotation">批注</option><option value="card">复习卡</option><option value="material">资料</option><option value="point_note">知识点笔记</option></select><label><input type="checkbox" id="finder-archived"> 包含已归档会话</label></div>
   <div id="finder-results" role="listbox" aria-label="搜索结果"></div>
   <p id="finder-count" class="muted" role="status"></p>
@@ -285,7 +285,7 @@ GROUP BY co.course_id;</pre></article>
 <script src="/static/vendor/dompurify/purify.min.js"></script>
 <script src="/static/vendor/katex/katex.min.js"></script>
 <script src="/static/render.js"></script>
-<script src="/static/app.js?v=5a2aa7240320"></script>
+<script src="/static/app.js?v=20261213"></script>
 <script src="/static/navigation.js"></script>
 <script src="/static/library_tag_filter.js"></script>
 <script src="/static/saved_searches.js"></script>
@@ -295,7 +295,7 @@ GROUP BY co.course_id;</pre></article>
 <script src="/static/usability.js"></script>
 <script src="/static/vocabulary.js"></script>
 <script src="/static/text2sql.js"></script>
-<script src="/static/errorbook.js"></script>
+<script src="/static/errorbook.js?v=20261213"></script>
 <script src="/static/chapter_review.js"></script>
 <script src="/static/dependency_review.js"></script>
 <script src="/static/folder_lookup.js"></script>
@@ -304,12 +304,12 @@ GROUP BY co.course_id;</pre></article>
 <script src="/static/qa_branch.js"></script>
 <script src="/static/share_review.js"></script>
 <script src="/static/share_feed.js"></script>
-<script src="/static/study_share.js"></script>
-<script src="/static/group_issues.js"></script>
-<script src="/static/errata.js"></script>
-<script src="/static/selfcheck.js"></script>
-<script src="/static/portal.js"></script>
-<script src="/static/demo_banner.js"></script>
+<script src="/static/study_share.js?v=20261213"></script>
+<script src="/static/group_issues.js?v=20261213"></script>
+<script src="/static/errata.js?v=20261213"></script>
+<script src="/static/selfcheck.js?v=20261213"></script>
+<script src="/static/portal.js?v=20261213"></script>
+<script src="/static/demo_banner.js?v=20261213"></script>
 <script src="/static/learning_lab.js"></script>
 <script src="/static/rehearsal.js"></script>
 <script src="/static/review_grades.js"></script>

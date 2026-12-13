@@ -5,9 +5,9 @@
   const RULE = {
     pushback_admitted: 'AI 承认答错',
     self_corrected: 'AI 自行更正',
-    ends_confused: '会话结束时仍有疑问',
-    repeated_confusion: '多次表示不理解',
-    group_recheck: '其他成员发现过相同错误',
+    ends_confused: '结尾仍有疑问',
+    repeated_confusion: '多次追问未解',
+    group_recheck: '小组回查命中',
     ai_extracted: 'AI 导入检出',
     rule_extracted: '规则导入检出',
   };
@@ -51,16 +51,16 @@
         <div><h2>${escapeHtml(group.point_name)}</h2><p class="muted">${escapeHtml(group.course_name)} · ${counts}</p></div>
         ${group.priority ? `<div class="eb-priority"><span>优先级 ${group.priority}</span><i style="--w:${width}%"></i></div>` : ''}
       </header>
-      ${group.priority && group.priority === top ? '<details class="eb-why"><summary>排序规则</summary>优先级 = 未掌握的疑问 ×3 + 未掌握的 AI 答错 ×2 + 未掌握的常错卡 ×2 + 逾期的复习卡 ×1</details>' : ''}
-      ${group.point_id === null ? '<p class="eb-unclassified">这些会话还没有归入知识点 <button class="text-button eb-classify" type="button">用 AI 建议知识点</button></p>' : ''}
+      ${group.priority && group.priority === top ? '<details class="eb-why"><summary>排序规则</summary>权重：未掌握疑问 ×3 · AI 答错 ×2 · 常错卡 ×2 · 逾期卡 ×1</details>' : ''}
+      ${group.point_id === null ? '<p class="eb-unclassified">未归类知识点 <button class="text-button eb-classify" type="button">AI 归类</button></p>' : ''}
       <ol class="eb-items">${group.items.map(itemHtml).join('')}</ol>
     </section>`;
   }
   function summaryHtml(s) {
     const cell = (value, label, extra = '') => `<div class="eb-stat${extra}"><strong>${value}</strong><span>${label}</span></div>`;
-    return cell(s.question, '未掌握的疑问', ' q') + cell(s.correction, '未掌握的 AI 答错', s.correction ? ' warn' : '') + cell(s.card, '未掌握的常错卡', ' c')
-      + cell(s.points, '涉及的知识点')
-      + `<p class="eb-week">近 7 天新增 ${s.week.new} 条，掌握 ${s.week.mastered} 条，累计掌握 ${s.mastered} 条</p>`;
+    return cell(s.question, '待解疑问', ' q') + cell(s.correction, 'AI 答错', s.correction ? ' warn' : '') + cell(s.card, '常错卡', ' c')
+      + cell(s.points, '涉及知识点')
+      + `<p class="eb-week">近 7 天新增 ${s.week.new} · 掌握 ${s.week.mastered} · 累计掌握 ${s.mastered}</p>`;
   }
   async function load() {
     const current = ++sequence;
@@ -77,7 +77,7 @@
     if (select.options.length <= 1) select.innerHTML = '<option value="">全部课程</option>' + courses.filter(c => c.course_code !== 'GEN').map(c => `<option value="${c.course_id}">${escapeHtml(c.course_name)}</option>`).join('');
     $('#eb-summary').innerHTML = summaryHtml(data.summary);
     const top = Math.max(0, ...data.groups.map(g => g.priority));
-    const empty = filters.status === 'mastered' ? '还没有已掌握的错题' : '没有未掌握的错题<br><span class="muted">阅读会话时，可以在消息下方记录疑问或标记 AI 答错</span><br><button class="text-button eb-go-library" type="button">去会话库</button>';
+    const empty = filters.status === 'mastered' ? '暂无已掌握错题' : '暂无未掌握错题<br><span class="muted">可在会话阅读页添加疑问或 AI 答错批注</span><br><button class="text-button eb-go-library" type="button">前往会话库</button>';
     $('#eb-groups').innerHTML = data.groups.length ? data.groups.map(g => groupHtml(g, top)).join('') : `<div class="empty-state">${empty}</div>`;
     $('#eb-groups').setAttribute('aria-busy', 'false');
     $$('#eb-groups .eb-source').forEach(button => button.onclick = run(() => openLibraryMessage(button.dataset.cid, button.dataset.mid)));
@@ -96,7 +96,7 @@
       button.disabled = true; button.textContent = '分析中…';
       try {
         const result = await post('/api/classify/unclassified');
-        toast(`已为 ${result.conversations} 个会话生成 ${result.proposed} 条知识点建议${result.course_suggestions ? `和 ${result.course_suggestions} 条课程建议` : ''}，请在会话中确认`);
+        toast(`已生成 ${result.proposed} 条知识点建议（${result.conversations} 段会话）${result.course_suggestions ? `、${result.course_suggestions} 条课程建议` : ''}`);
         await load();
       } finally { button.disabled = false; }
     }));
@@ -143,14 +143,14 @@
     const history = decided ? `已加入 ${data.confirmed} 条，忽略 ${data.rejected} 条` : '';
     if (!data.total) {
       return `<header class="eb-inbox-head"><div>
-        <h2 id="eb-inbox-title" tabindex="-1">${scanned ? '没有待确认的错题' : '导入体检'}</h2>
-        <p>${scanned ? history : '检测会话中 AI 承认答错、以及到会话结束仍有疑问的地方'}</p></div>
-        <div class="eb-inbox-tools"><button class="small-button" type="button" data-scan>${scanned ? '重新检测' : '开始检测'}</button>${scanned ? '<button class="text-button" type="button" data-close>收起</button>' : ''}</div></header>`;
+        <h2 id="eb-inbox-title" tabindex="-1">${scanned ? '暂无待确认错题' : '自动筛查'}</h2>
+        <p>${scanned ? history : '筛查会话中的 AI 误答与未解疑问'}</p></div>
+        <div class="eb-inbox-tools"><button class="small-button" type="button" data-scan>${scanned ? '重新筛查' : '开始筛查'}</button>${scanned ? '<button class="text-button" type="button" data-close>收起</button>' : ''}</div></header>`;
     }
     return `<header class="eb-inbox-head"><div>
-      <h2 id="eb-inbox-title" tabindex="-1">待确认的错题 <span id="eb-inbox-count" class="pill">${data.total}</span></h2>
-      <p>导入时自动检测，加入后才计入错题本</p></div>
-      <div class="eb-inbox-tools"><button class="small-button" type="button" data-scan>重新检测</button></div></header>`;
+      <h2 id="eb-inbox-title" tabindex="-1">待确认错题 <span id="eb-inbox-count" class="pill">${data.total}</span></h2>
+      <p>自动筛查候选项，确认后加入错题本</p></div>
+      <div class="eb-inbox-tools"><button class="small-button" type="button" data-scan>重新筛查</button></div></header>`;
   }
   let inboxClosed = false;
   async function loadInbox(scanned = false) {
@@ -170,11 +170,11 @@
   function wireInbox(box) {
     box.querySelector('[data-scan]').onclick = run(async event => {
       const button = event.currentTarget;
-      button.disabled = true; button.textContent = '检测中…';
+      button.disabled = true; button.textContent = '筛查中…';
       let result;
       try { result = await post('/api/mistakes/scan', {}); } finally { button.disabled = false; }
       inboxClosed = false;
-      toast(result.added ? `新增 ${result.added} 条待确认` : '没有新的待确认项');
+      toast(result.added ? `新增 ${result.added} 条待确认` : '无新增候选项');
       await loadInbox(true);
       $('#eb-inbox-title')?.focus({preventScroll: true});
     });

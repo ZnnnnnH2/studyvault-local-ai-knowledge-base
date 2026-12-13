@@ -47,9 +47,9 @@
     if (!host) return;
     const llm = window.studyDemo?.llm;
     const note = llm?.enabled ? `本机脱敏 · ${llm.model}` : '本机规则';
-    let body = `<p class="muted">从近期会话中提取课程关键词、过滤寒暄噪声，并筛查疑似 AI 答错与未解疑问。检出条目将进入错题本待确认。</p>`;
+    let body = `<p class="muted">提取课程关键词、过滤寒暄噪声，筛查疑似 AI 误答与未解疑问，检出项进入错题本待确认。</p>`;
     if (analyzing) {
-      body = `<p class="sv-loading-note">正在脱敏并分析会话（约 5–12 秒）…</p>`;
+      body = `<p class="sv-loading-note">脱敏并分析中…</p>`;
     } else if (lastAnalysis) {
       const a = lastAnalysis;
       const s = a.summary;
@@ -61,7 +61,7 @@
         : '<span class="muted">暂无</span>';
       const noiseHtml = a.global_noise.length
         ? a.global_noise.map(n => `<span class="kw-chip is-noise">${esc(n)}</span>`).join('')
-        : '<span class="muted">未检出闲聊噪声</span>';
+        : '<span class="muted">无</span>';
       const itemsHtml = a.items.map(item => `
         <li class="imp-card">
           <div class="imp-card-head">
@@ -74,7 +74,7 @@
             ${item.kept_keywords.map(k => `<span class="kw-chip is-accent">${esc(k)}</span>`).join('')}
             ${item.filtered_noise.map(n => `<span class="kw-chip is-noise">${esc(n)}</span>`).join('')}
           </div>
-          ${item.teaching_signal ? `<p class="imp-signal">教学提示：${esc(item.teaching_signal)}</p>` : ''}
+          ${item.teaching_signal ? `<p class="imp-signal">要点提示：${esc(item.teaching_signal)}</p>` : ''}
           ${item.findings.length ? `<ul class="imp-findings">${item.findings.map(f => `
             <li class="imp-finding">
               <div class="imp-finding-main">
@@ -144,8 +144,8 @@
         use_llm: true,
       });
       toast(lastAnalysis.source === 'llm'
-        ? `分析完成：提取 ${lastAnalysis.summary.kept_keywords} 个关键词，检出 ${lastAnalysis.summary.extracted_findings} 处疑点`
-        : `分析完成：提取 ${lastAnalysis.summary.kept_keywords} 个关键词`);
+        ? `完成：${lastAnalysis.summary.kept_keywords} 个关键词 · ${lastAnalysis.summary.extracted_findings} 处疑点`
+        : `完成：${lastAnalysis.summary.kept_keywords} 个关键词`);
       await refreshWorkbench();
     } finally {
       analyzing = false;

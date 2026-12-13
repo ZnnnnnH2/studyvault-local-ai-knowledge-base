@@ -21,7 +21,7 @@
   function mastheadHtml(b) {
     const isTeacher = document.documentElement.dataset.portal === 'teacher' || b.role === 'owner';
     if (!isTeacher) return '';
-    return `<p><strong>${esc(b.group)}</strong> · 会话原文保存在学生本机，此处仅展示人数统计与勘误</p>
+    return `<p><strong>${esc(b.group)}</strong> · 仅展示匿名人数统计与勘误，会话原文保留在本机</p>
       <nav class="ta-anchor-bar" aria-label="本页导航">
         <button type="button" class="ta-anchor" data-jump="#ta-ai-alerts">课前提醒</button>
         <button type="button" class="ta-anchor" data-jump="#br-panel">学情简报</button>
@@ -39,7 +39,7 @@
         : '规则汇总';
     let body = '';
     if (alertsLoading && !alertsData) {
-      body = '<p class="sv-loading-note">正在汇总近期卡点与勘误…</p>';
+      body = '<p class="sv-loading-note">汇总中…</p>';
     } else if (alertsData) {
       const a = alertsData;
       const kws = (a.focus_keywords || []).map(k => `<span class="kw-chip is-accent">${esc(k)}</span>`).join('');
@@ -118,7 +118,7 @@
         render();
         $('#er-form [name=wrong_claim]')?.focus();
         $('#er-panel')?.scrollIntoView({block: 'start'});
-        toast('已填入勘误表单，核对后提交');
+        toast('已填入勘误表单');
       };
     });
   }
@@ -127,18 +127,18 @@
   function briefHtml(b) {
     const stuck = b.top_stuck.length ? `<ol class="br-list">${b.top_stuck.map(t => `<li><b>${esc(t.point || '未归类')}</b>
         <span class="br-num stuck">${t.stuck} 人未掌握</span>${t.example ? `<small>${esc(tidy(t.example))}</small>` : ''}</li>`).join('')}</ol>`
-      : '<p class="gc-empty">还没有成员同步错题本</p>';
+      : '<p class="gc-empty">暂无同步数据</p>';
     const wrong = b.top_errata.length ? `<ol class="br-list">${b.top_errata.map(e => `<li><b>${esc(e.wrong_claim)}</b>
-        <span class="br-num wrong">${e.hit_members} 人的 AI 回答里有</span><small>正确：${esc(e.correct_claim)} · ${e.hit_cards} 张复习卡受影响 · ${e.fixed_members} 人已修订</small></li>`).join('')}</ol>`
-      : '<p class="gc-empty">还没有已确认的勘误</p>';
+        <span class="br-num wrong">命中 ${e.hit_members} 人</span><small>正确：${esc(e.correct_claim)} · 影响 ${e.hit_cards} 张卡 · ${e.fixed_members} 人已修订</small></li>`).join('')}</ol>`
+      : '<p class="gc-empty">暂无已确认勘误</p>';
     const todo = b.untriaged.length ? `<ul class="br-todo">${b.untriaged.map((c, i) => `<li><span>${c.members} 人 · ${esc(c.point || '未归类')}：${esc(tidy(c.text).slice(0, 80))}</span>
         <button type="button" class="text-button" data-triage="${i}">整理成勘误</button></li>`).join('')}</ul>` : '';
     return `<div class="panel-head"><div><p class="eyebrow">${esc(b.group)} · 成员 ${b.members} · 已同步 ${b.synced_members}</p><h2 id="br-title">学情简报</h2>
-        <p class="muted">只统计人数，不显示成员昵称 · 近 ${b.days} 天有 ${b.recent.members} 人更新错题本</p></div>
+        <p class="muted">匿名统计 · 近 ${b.days} 天 ${b.recent.members} 人更新</p></div>
       <div class="gc-actions"><div class="seg" role="radiogroup" aria-label="统计范围">${[7, 30].map(d => `<label><input type="radio" name="br-days" value="${d}" ${d === days ? 'checked' : ''}><span>近 ${d} 天</span></label>`).join('')}</div>
         <button type="button" class="small-button" id="br-export">导出简报</button></div></div>
-      <div class="br-grid"><section><h3>卡住人数最多的知识点</h3>${stuck}</section><section><h3>AI 最常说错的地方</h3>${wrong}</section></div>
-      ${todo ? `<section class="br-pending"><h3>多人遇到、还没整理成勘误的 AI 答错</h3>${todo}</section>` : ''}`;
+      <div class="br-grid"><section><h3>高频卡点知识点</h3>${stuck}</section><section><h3>高频 AI 误答</h3>${wrong}</section></div>
+      ${todo ? `<section class="br-pending"><h3>待整理的多人误答</h3>${todo}</section>` : ''}`;
   }
 
   /* ———— 勘误列表 ———— */
@@ -148,37 +148,37 @@
     if (g.batch) nodes.push(`<li class="ln-node"><span class="ln-kind">导入</span>${esc(g.batch.label)}<small>${day(g.batch.created_at)}</small></li>`);
     nodes.push(`<li class="ln-node"><span class="ln-kind">会话</span>《${esc(m.title)}》${m.favorite ? '<span class="ln-tag">已收藏</span>' : ''}<small>${day(m.started_at)}</small></li>`);
     nodes.push(`<li class="ln-node ln-root"><span class="ln-kind">AI 回答 #${m.seq_no}</span><q>${esc(hit.excerpt)}</q>
-      ${hit.confirmed === true ? '<span class="ln-tag wrong">AI 核对：说了这句</span>' : hit.confirmed === false ? '<span class="ln-tag">AI 核对：没有这样说</span>' : ''}</li>`);
+      ${hit.confirmed === true ? '<span class="ln-tag wrong">AI 核对：命中</span>' : hit.confirmed === false ? '<span class="ln-tag">AI 核对：未命中</span>' : ''}</li>`);
     const kids = [
-      ...g.notes.map(n => `<li class="ln-node"><span class="ln-kind">你的批注</span>${esc(tidy(n.content).slice(0, 80))}<small>${day(n.created_at)}</small></li>`),
+      ...g.notes.map(n => `<li class="ln-node"><span class="ln-kind">批注</span>${esc(tidy(n.content).slice(0, 80))}<small>${day(n.created_at)}</small></li>`),
       ...g.cards.map(k => `<li class="ln-node ${k.correct ? 'ln-hot' : ''}"><span class="ln-kind">复习卡</span>${esc(k.question.slice(0, 60))}
-          <small>${k.correct ? `按这个答案答对过 <b>${k.correct}</b> 次` : '还没复习过'}${k.first_reviewed_at ? `，从 ${day(k.first_reviewed_at)}开始` : ''}</small></li>`),
+          <small>${k.correct ? `按这个答案答对过 <b>${k.correct}</b> 次` : '未复习'}${k.first_reviewed_at ? `，始于 ${day(k.first_reviewed_at)}` : ''}</small></li>`),
       ...g.folders.map(f => `<li class="ln-node"><span class="ln-kind">专题夹</span>${esc(f.name)}</li>`)];
     return `<ol class="ln-chain">${nodes.join('')}${kids.length ? `<li class="ln-branch"><ul>${kids.join('')}</ul></li>` : ''}</ol>
-      <p class="ln-sum">由它派生：批注 ${c.notes} · 复习卡 ${c.cards} · 专题夹 ${c.folders}${c.correct_reviews ? ` · 按错误答案答对过 ${c.correct_reviews} 次` : ''}</p>`;
+      <p class="ln-sum">派生影响：批注 ${c.notes} · 复习卡 ${c.cards} · 专题夹 ${c.folders}${c.correct_reviews ? ` · 误答累计答对 ${c.correct_reviews} 次` : ''}</p>`;
   }
 
   function scanHtml(e) {
     const s = scans[e.erratum_key];
     if (!s) return '';
-    if (!s.items.length) return '<p class="gc-empty">你的会话里没有找到这种说法</p>';
+    if (!s.items.length) return '<p class="gc-empty">未在本机会话中找到相关说法</p>';
     const open = s.items.filter(h => !h.lineage.fix && h.confirmed !== false);
-    return `<div class="er-scan"><p class="er-scan-head">你的会话里有 <b>${s.counts.answers}</b> 处这样说${s.counts.cards ? `，牵连 <b>${s.counts.cards}</b> 张复习卡` : ''}${s.counts.correct_reviews ? `，你已按错误答案答对 <b>${s.counts.correct_reviews}</b> 次` : ''}</p>
+    return `<div class="er-scan"><p class="er-scan-head">命中 <b>${s.counts.answers}</b> 处回答${s.counts.cards ? ` · 关联 <b>${s.counts.cards}</b> 张复习卡` : ''}${s.counts.correct_reviews ? ` · 曾按误答答对 <b>${s.counts.correct_reviews}</b> 次` : ''}</p>
       <ol class="er-hits">${s.items.map(h => `<li class="er-hit${h.lineage.fix ? ' fixed' : ''}${h.confirmed === false ? ' dismissed' : ''}">
         <div class="er-hit-head">${!h.lineage.fix && h.confirmed !== false ? `<label><input type="checkbox" data-pick="${h.message_id}" checked> 修订这一处</label>` : h.lineage.fix ? `<span class="ln-tag ok">已修订 · ${day(h.lineage.fix.applied_at)}</span>` : ''}
           <button type="button" class="text-button" data-open="${h.conversation_id}:${h.message_id}">查看原文</button>
           ${h.lineage.fix ? `<button type="button" class="text-button" data-undo="${h.lineage.fix.fix_id}">撤销修订</button>` : ''}</div>
         ${lineageHtml(h)}</li>`).join('')}</ol>
       <div class="er-scan-actions">${open.length ? `<button type="button" class="button" data-fix="${e.erratum_key}">修订选中的回答</button>` : ''}
-        ${s.verified ? '' : `<button type="button" class="small-button" data-verify="${e.erratum_key}">让 AI 核对</button>`}
-        <small class="field-hint">修订：给回答加 AI 答错批注，受影响的复习卡写上正确说法并重新开始复习，可撤销</small></div></div>`;
+        ${s.verified ? '' : `<button type="button" class="small-button" data-verify="${e.erratum_key}">AI 复核</button>`}
+        <small class="field-hint">修订将添加纠错批注、更新受影响的复习卡并重置进度，随时可撤销</small></div></div>`;
   }
 
   function erratumHtml(e) {
     const voted = e.my_vote ? `<span class="muted">你已${e.my_vote === 'agree' ? '同意' : '提出异议'}</span>` : '';
-    const reach = e.status === 'confirmed' ? ` · ${e.hit_members} 人的 AI 回答里有 · ${e.fixed_members} 人已修订` : '';
+    const reach = e.status === 'confirmed' ? ` · 命中 ${e.hit_members} 人 · ${e.fixed_members} 人已修订` : '';
     return `<li class="er-item ${e.status}" data-key="${e.erratum_key}">
-      <div class="er-head"><span class="er-status">${STATUS[e.status]}</span><span class="muted">${esc(e.point || e.course)} · ${day(e.created_at)}提交${e.mine ? ' · 你提交的' : ''}</span></div>
+      <div class="er-head"><span class="er-status">${STATUS[e.status]}</span><span class="muted">${esc(e.point || e.course)} · ${day(e.created_at)}${e.mine ? ' · 你提交' : ''}</span></div>
       <p class="er-claim wrong"><span>错误</span>${esc(e.wrong_claim)}</p>
       <p class="er-claim right"><span>正确</span>${esc(e.correct_claim)}</p>
       ${e.basis ? `<p class="er-basis">依据：${esc(e.basis)}</p>` : ''}
@@ -194,12 +194,12 @@
   function formHtml() {
     const d = draft || {};
     return `<form id="er-form" class="er-form"><div class="er-form-row"><label>课程<input name="course" required maxlength="60" value="${esc(d.course || '数据库系统概论')}"></label>
-        <label>知识点<input name="point" maxlength="60" value="${esc(d.point || '')}" placeholder="可不填"></label></div>
-      <label>AI 的错误说法<textarea name="wrong_claim" required minlength="4" maxlength="200" rows="2" placeholder="照抄 AI 的原话最好，回扫时更容易找到">${esc(d.wrong_claim || '')}</textarea></label>
-      <label>正确说法<textarea name="correct_claim" required minlength="4" maxlength="400" rows="2">${esc(d.correct_claim || '')}</textarea></label>
-      <label>依据<input name="basis" maxlength="200" placeholder="例如：教材第 11 章 11.4 节" value="${esc(d.basis || '')}"></label>
+        <label>知识点<input name="point" maxlength="60" value="${esc(d.point || '')}" placeholder="选填"></label></div>
+      <label>错误说法<textarea name="wrong_claim" required minlength="4" maxlength="200" rows="2" placeholder="粘贴 AI 错误原话，便于本机回扫匹配">${esc(d.wrong_claim || '')}</textarea></label>
+      <label>正确说法<textarea name="correct_claim" required minlength="4" maxlength="400" rows="2" placeholder="填写正确结论">${esc(d.correct_claim || '')}</textarea></label>
+      <label>依据<input name="basis" maxlength="200" placeholder="如：教材第 11 章 11.4 节（选填）" value="${esc(d.basis || '')}"></label>
       <div class="er-actions"><button class="button">提交勘误</button><button type="button" class="text-button" id="er-cancel">取消</button>
-        <small class="field-hint">提交后再有一名成员同意，或小组创建者同意，即为已确认</small></div></form>`;
+        <small class="field-hint">另有一名成员或创建者同意后生效</small></div></form>`;
   }
 
   function render() {
@@ -223,10 +223,10 @@
     }
     $('#br-panel').innerHTML = brief ? briefHtml(brief) : '';
     $('#er-panel').innerHTML = `<div class="panel-head"><div><h2 id="er-title">AI 勘误</h2>
-        <p class="muted">组内确认的 AI 错误说法。回扫仅在本机运行，小组只统计人数</p></div>
+        <p class="muted">已确认的 AI 错误说法，本机回扫并仅上报计数</p></div>
         <button type="button" class="button" id="er-new" ${draft ? 'hidden' : ''}>提交勘误</button></div>
       ${draft ? formHtml() : ''}
-      ${errata.length ? `<ol class="er-list">${errata.map(erratumHtml).join('')}</ol>` : '<p class="gc-empty">暂无勘误。发现 AI 回答与教材不符时，可提交给小组确认</p>'}`;
+      ${errata.length ? `<ol class="er-list">${errata.map(erratumHtml).join('')}</ol>` : '<p class="gc-empty">暂无勘误</p>'}`;
     bind();
   }
 
@@ -241,7 +241,7 @@
     $('#br-export')?.addEventListener('click', run(exportBrief));
     br.querySelectorAll('[data-triage]').forEach(b => b.onclick = () => {
       const c = brief.untriaged[Number(b.dataset.triage)];
-      draft = {course: c.course, point: c.point, wrong_claim: tidy(c.text).replace(/^AI 说「?/, '').split(/」|，不对|\n/)[0].slice(0, 200), correct_claim: ''};
+      draft = {course: c.course, point: c.point, wrong_claim: tidy(c.text).replace(/^AI (?:说|误答)「?/, '').split(/」|，不对|；正确|\n/)[0].slice(0, 200), correct_claim: ''};
       render();
       $('#er-form [name=wrong_claim]').focus();
       $('#er-panel').scrollIntoView({block: 'start'});
@@ -253,7 +253,7 @@
       const form = new FormData(ev.target), body = Object.fromEntries(form);
       const made = await post(base(), {...body, membership_key: member.membership_key});
       draft = null;
-      toast(made.created ? (made.status === 'confirmed' ? '已提交并确认' : '已提交，等待其他成员确认') : '组里已有这条勘误，已记为同意');
+      toast(made.created ? (made.status === 'confirmed' ? '已提交并确认' : '已提交，待确认') : '已有相同勘误，已记为同意');
       await load(false);
     }));
     er.querySelectorAll('.er-item').forEach(li => {
@@ -261,7 +261,7 @@
       li.querySelectorAll('[data-vote]').forEach(b => b.onclick = run(() => act(key, () =>
         post(`${base()}/${key}/vote`, {verdict: b.dataset.vote, membership_key: member.membership_key}))));
       li.querySelector('[data-withdraw]')?.addEventListener('click', run(() => {
-        if (!confirm('撤回这条勘误？其他成员将不再看到它')) return;
+        if (!confirm('确定撤回这条勘误？')) return;
         return act(key, () => post(keyed(`/${key}/withdraw`), {}));
       }));
       li.querySelector('[data-scan]')?.addEventListener('click', run(() => scan(e)));
@@ -269,7 +269,7 @@
       li.querySelectorAll('[data-open]').forEach(b => b.onclick = run(() => { const [cid, mid] = b.dataset.open.split(':'); return openLibraryMessage(cid, mid); }));
       li.querySelector('[data-fix]')?.addEventListener('click', run(() => fix(e, li)));
       li.querySelectorAll('[data-undo]').forEach(b => b.onclick = run(async () => {
-        if (!confirm('撤销这次修订？复习卡会恢复成修订前的答案和进度，添加的批注会删除')) return;
+        if (!confirm('确定撤销修订？关联的复习卡与批注将恢复原状')) return;
         await post(keyed(`/fixes/${b.dataset.undo}/undo`), {});
         toast('已撤销修订');
         await scan(e);
@@ -291,7 +291,7 @@
     const ids = [...li.querySelectorAll('[data-pick]:checked')].map(b => Number(b.dataset.pick));
     if (!ids.length) { toast('请选择要修订的回答', {error: true}); return; }
     const s = scans[e.erratum_key], cards = s.items.filter(h => ids.includes(h.message_id)).reduce((n, h) => n + h.lineage.counts.cards, 0);
-    if (!confirm(`修订 ${ids.length} 处回答？${cards ? `${cards} 张复习卡会写上正确说法并重新开始复习。` : ''}可以撤销`)) return;
+    if (!confirm(`修订 ${ids.length} 处回答？${cards ? `将更新 ${cards} 张复习卡并重置进度，` : ''}随时可撤销`)) return;
     const result = await post(`${base()}/${e.erratum_key}/fix`, {message_ids: ids, membership_key: member.membership_key});
     toast(`已修订 ${result.items.length} 处，复习卡 ${result.items.reduce((n, i) => n + i.cards, 0)} 张`);
     await scan(e);

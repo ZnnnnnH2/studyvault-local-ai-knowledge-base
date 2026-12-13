@@ -167,36 +167,35 @@ def markdown(group_name: str, data: dict[str, Any]) -> str:
     t = data["totals"]
     stamp = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M")
     lines = [f"# {group_name} · 共性问题汇总", "",
-             f"生成于 {stamp}。{data['members']} 名成员中 {data['synced_members']} 人同步了错题本，"
-             f"共 {t['items']} 条错题（仍未解决 {t['open']} 条），涉及 {t['topics']} 个知识点。"
-             + (f"范围：{data['course']}。" if data["course"] else ""),
-             "", "以下按知识点汇总，只统计人数，不列出成员。“卡住”指该成员在这个知识点下还有没弄懂的条目。", ""]
+             f"生成时间：{stamp} · 已同步 {data['synced_members']}/{data['members']} 人 · "
+             f"错题 {t['items']} 条（未掌握 {t['open']} 条）· 涉及 {t['topics']} 个知识点"
+             + (f" · 课程：{data['course']}" if data["course"] else ""),
+             "", "说明：本汇总仅统计匿名人数，不含成员昵称；「未掌握」指该成员在此知识点下仍有未解决条目。", ""]
     shared = [x for x in data["topics"] if x["stuck"] >= 2]
-    lines += ["## 多人卡住的知识点", ""]
+    lines += ["## 高频卡点知识点", ""]
     if shared:
-        lines += ["| 知识点 | 课程 | 卡住 | 已弄懂 | 疑问 | AI 答错 | 常错卡 |", "| --- | --- | ---: | ---: | ---: | ---: | ---: |"]
+        lines += ["| 知识点 | 课程 | 未掌握 | 已掌握 | 疑问 | AI 答错 | 常错卡 |", "| --- | --- | ---: | ---: | ---: | ---: | ---: |"]
         lines += [f"| {x['point'] or '未归类'} | {x['course']} | {x['stuck']} 人 | {x['cleared']} 人 | {x['question']} | "
                   f"{x['correction']} | {x['card']} |" for x in shared]
     else:
-        lines.append("目前没有两人以上同时卡住的知识点。")
-    lines += ["", "## 大家问得最多的问题", ""]
+        lines.append("暂无多人共同卡点。")
+    lines += ["", "## 高频共性疑问", ""]
     asked = [(x, c) for x in data["topics"] for c in x["clusters"] if c["family"] == "question" and c["members"] >= 2]
     asked.sort(key=lambda p: (-p[1]["members"], -p[1]["open_members"]))
     if asked:
         for topic, c in asked[:15]:
-            lines.append(f"- **{c['members']} 人**（{c['open_members']} 人仍没懂）· {topic['point'] or '未归类'}：{c['text']}")
-            lines += [f"  - 另一种问法：{v}" for v in c["variants"]]
+            lines.append(f"- **{c['members']} 人**（{c['open_members']} 人未掌握）· {topic['point'] or '未归类'}：{c['text']}")
+            lines += [f"  - 其他表述：{v}" for v in c["variants"]]
     else:
-        lines.append("目前没有两人以上问过的相近问题。")
-    lines += ["", "## AI 在多人那里说错的地方", ""]
+        lines.append("暂无多人相近疑问。")
+    lines += ["", "## 高频 AI 误答", ""]
     if data["shared_errors"]:
         for c in data["shared_errors"]:
-            lines.append(f"- **{c['members']} 人**遇到 · {c['point'] or '未归类'}（{c['course']}）：{c['text']}")
+            lines.append(f"- **{c['members']} 人** · {c['point'] or '未归类'}（{c['course']}）：{c['text']}")
     else:
-        lines.append("目前没有两人以上遇到的同一处 AI 错误。")
-    lines += ["", "## 全部知识点", "", "| 知识点 | 课程 | 涉及 | 卡住 | 未解决条目 |", "| --- | --- | ---: | ---: | ---: |"]
+        lines.append("暂无多人遇到的同源 AI 误答。")
+    lines += ["", "## 全部知识点", "", "| 知识点 | 课程 | 涉及人数 | 未掌握 | 未解决条目 |", "| --- | --- | ---: | ---: | ---: |"]
     lines += [f"| {x['point'] or '未归类'} | {x['course']} | {x['members']} 人 | {x['stuck']} 人 | {x['open_items']} |"
               for x in data["topics"]]
-    lines += ["", "> 数据来自成员各自确认后同步的错题本。同步前，个人库会自动隐去姓名、学号、邮箱、手机号等，"
-              "成员也可以只同步数量、不带文字。"]
+    lines += ["", "> 数据来自成员同步的脱敏错题摘要，不含原始会话与成员身份。"]
     return "\n".join(lines) + "\n"

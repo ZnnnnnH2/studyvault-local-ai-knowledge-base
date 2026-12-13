@@ -154,14 +154,14 @@ def _fallback_teacher_alerts(brief_data: dict[str, Any], summary_data: dict[str,
         if point not in focus_keywords:
             focus_keywords.append(point)
         raw_text = group_insights.TEMPLATE.sub("", c.get("text") or "").strip()
-        wrong = raw_text.replace("AI 说「", "").split("」")[0][:120]
+        wrong = re.sub(r"^AI (?:说|误答)「?", "", raw_text).split("」")[0][:120]
         alerts.append({
             "priority": "high",
             "category": "AI 答错",
-            "title": f"{point}：多人遇到相似 AI 错误",
-            "detail": f"已有 {c['members']} 名成员标记此处 AI 答错，尚未整理为小组勘误。",
-            "affected": f"{c['members']} 人遇到 · 未立勘误",
-            "suggested_action": "核对教材后整理为勘误，供全组回扫排查。",
+            "title": f"{point}：多人遇到相似误答",
+            "detail": f"{c['members']} 人标记此处 AI 误答，尚未建立小组勘误。",
+            "affected": f"{c['members']} 人 · 待立勘误",
+            "suggested_action": "核对教材后整理为勘误，供全组回扫。",
             "erratum_draft": {
                 "course": c.get("course") or "数据库系统概论",
                 "point": point,
@@ -178,10 +178,10 @@ def _fallback_teacher_alerts(brief_data: dict[str, Any], summary_data: dict[str,
         alerts.append({
             "priority": "high",
             "category": "待确认勘误",
-            "title": f"{point}：有待确认勘误",
-            "detail": f"成员提交了关于「{e['wrong_claim'][:32]}」的勘误，等待核对确认。",
+            "title": f"{point}：待确认勘误",
+            "detail": f"成员提交「{e['wrong_claim'][:32]}」，等待核对确认。",
             "affected": f"{e['agree']} 人同意 · 待确认",
-            "suggested_action": "对照教材确认后，成员即可回扫本机会话。",
+            "suggested_action": "对照教材审核确认，确认后成员可回扫本机会话。",
             "erratum_draft": None,
         })
 
@@ -192,8 +192,8 @@ def _fallback_teacher_alerts(brief_data: dict[str, Any], summary_data: dict[str,
         alerts.append({
             "priority": "medium" if t.get("stuck", 0) >= 2 else "watch",
             "category": "高频卡点",
-            "title": f"{point}：未掌握人数最多",
-            "detail": f"{t['stuck']} 人未掌握（疑问 {t['question']} 条、AI 答错 {t['correction']} 条、常错卡 {t['card']} 张）。",
+            "title": f"{point}：高频未掌握",
+            "detail": f"{t['stuck']} 人未掌握（疑问 {t['question']} · AI 答错 {t['correction']} · 常错卡 {t['card']}）。",
             "affected": f"{t['stuck']} 人未掌握 · {t['cleared']} 人已掌握",
             "suggested_action": "课前结合典型例题集中讲评。",
             "erratum_draft": None,
@@ -208,28 +208,28 @@ def _fallback_teacher_alerts(brief_data: dict[str, Any], summary_data: dict[str,
             alerts.append({
                 "priority": "watch",
                 "category": "修订跟进",
-                "title": f"{point}：部分成员尚未修订",
-                "detail": f"已确认勘误命中 {e['hit_members']} 名成员的历史回答，目前 {e['fixed_members']} 人已完成修订。",
-                "affected": f"{e['hit_members']} 人受影响 · {unfixed} 人未修订",
-                "suggested_action": "提醒受影响成员执行回扫并更新对应复习卡。",
+                "title": f"{point}：仍有成员未修订",
+                "detail": f"已确认勘误命中 {e['hit_members']} 人历史回答，其中 {e['fixed_members']} 人已修订。",
+                "affected": f"命中 {e['hit_members']} 人 · {unfixed} 人未修订",
+                "suggested_action": "提醒受影响成员回扫并更新对应复习卡。",
                 "erratum_draft": None,
             })
 
     if not alerts:
         alerts.append({
             "priority": "watch",
-            "category": "学情平稳",
-            "title": "近期暂无异常集中卡点",
-            "detail": "待更多成员同步错题本后，系统将自动汇总高频卡点与共性 AI 错误。",
+            "category": "学情概览",
+            "title": "近期暂无集中卡点",
+            "detail": "待更多成员同步错题本后，将自动汇总高频卡点与共性 AI 误答。",
             "affected": f"已同步 {brief_data.get('synced_members', 0)}/{brief_data.get('members', 0)} 人",
-            "suggested_action": "可提醒成员定期同步错题本。",
+            "suggested_action": "提醒成员定期同步错题本。",
             "erratum_draft": None,
         })
 
     top_names = "、".join(t["point"] for t in brief_data.get("top_stuck", [])[:3] if t.get("point")) or "近期章节"
     brief_line = (
-        f"近 {brief_data.get('days', 7)} 天，小组 {brief_data.get('members', 0)} 人中已有 {brief_data.get('synced_members', 0)} 人同步错题本。"
-        f"当前卡点集中在「{top_names}」，建议课前针对教材定义与常见 AI 混淆点做简短辨析，并提醒受影响同学回扫修订复习卡。"
+        f"近 {brief_data.get('days', 7)} 天，{brief_data.get('synced_members', 0)}/{brief_data.get('members', 0)} 名成员已同步错题本。"
+        f"高频卡点集中在「{top_names}」，建议课前辨析教材定义与常见 AI 混淆点，并提醒受影响同学回扫修订复习卡。"
     )
     return {
         "source": "rule",
@@ -440,7 +440,7 @@ def create_router(sv: Any) -> APIRouter:
                 else:
                     kept_kw, filtered_noise, signal_score = local_kw, local_noise, local_score
                     point_name = b["point_name"]
-                    ai_summary = (b["summary"] or f"包含 {len(b['messages'])} 条消息的学习对话")[:140]
+                    ai_summary = (b["summary"] or f"共 {len(b['messages'])} 条消息")[:140]
                     teaching_signal = ""
                     raw_findings = [
                         {"type": rc["annotation_type"], "message_id": rc["message_id"],
@@ -559,10 +559,10 @@ def create_router(sv: Any) -> APIRouter:
                 (mid, owner, study_share.group_url()),
             ).fetchone()
         if not row:
-            raise HTTPException(404, "你不是这个小组的成员")
+            raise HTTPException(404, "非该小组成员")
         group = dict(row)
         if req.membership_key and study_share.membership_identity(row) != req.membership_key:
-            raise HTTPException(409, {"code": "GROUP_CHANGED", "message": "小组成员身份已变化，请刷新后重试"})
+            raise HTTPException(409, {"code": "GROUP_CHANGED", "message": "小组成员身份已变更，请刷新重试"})
 
         query = study_share.parse.urlencode({"days": req.days, "course": req.course})
         brief_data = study_share.group_request(f"/groups/{group['group_id']}/brief?{query}", token=group["member_token"])

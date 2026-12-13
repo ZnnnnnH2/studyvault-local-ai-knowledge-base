@@ -1,7 +1,7 @@
 [
   {
     "id": "studyvault-classroom-where-having-v1",
-    "title": "课堂合成示例 · WHERE 与 HAVING 同题对比",
+    "title": "课堂示例 · WHERE 与 HAVING 对比",
     "create_time": 1795824000,
     "current_node": "a",
     "mapping": {
@@ -29,7 +29,7 @@
           "content": {
             "content_type": "text",
             "parts": [
-              "WHERE 与 HAVING 如何筛选数据？统计每个部门的工资总额并筛出总额大于十万元的部门，应把条件写在哪里？"
+              "WHERE 与 HAVING 如何筛选数据？统计每个部门的工资总额并筛出总额大于 10 万元的部门，条件应写在哪里？"
             ]
           },
           "metadata": {}
@@ -48,11 +48,11 @@
           "content": {
             "content_type": "text",
             "parts": [
-              "HAVING 在分组之后判断聚合结果，WHERE 在分组之前过滤行。此题应使用 GROUP BY dept_id HAVING SUM(salary) > 100000。"
+              "HAVING 在分组后过滤聚合结果，WHERE 在分组前过滤行。本题应写为 GROUP BY dept_id HAVING SUM(salary) > 100000。"
             ]
           },
           "metadata": {
-            "model_slug": "教学模型甲"
+            "model_slug": "模型 A"
           }
         }
       },
@@ -69,11 +69,11 @@
           "content": {
             "content_type": "text",
             "parts": [
-              "总额条件应当放在 WHERE SUM(salary) > 100000 中，然后再按部门执行 GROUP BY。"
+              "可以把总额条件写在 WHERE SUM(salary) > 100000 里，再按部门执行 GROUP BY。"
             ]
           },
           "metadata": {
-            "model_slug": "教学模型乙"
+            "model_slug": "模型 B"
           }
         }
       }

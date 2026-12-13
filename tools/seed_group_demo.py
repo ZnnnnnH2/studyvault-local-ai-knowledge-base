@@ -153,7 +153,7 @@ def triage(client: TestClient, alias: str | None, rows_by_source: dict[str, tupl
         row, spec = rows_by_source.get(source, (None, None))
         if cand["annotation_type"] == "CORRECTION":
             keep = spec["kind"] == "error" and cand["seq_no"] == row.get("wrong_seq")
-            content = f"AI 说「{spec['error']}」，不对。{row['correction'].strip()}" if keep and alias in OWN_WORDS else None
+            content = f"AI 误答「{spec['error']}」；正确：{row['correction'].strip()}" if keep and alias in OWN_WORDS else None
         else:
             keep, content = spec["kind"] == "confused", None
         if keep:
@@ -179,22 +179,39 @@ def sync(client: TestClient, membership_id: int) -> dict:
 ERRATA = {
     # 小王 submits this one on camera (the recorder types it); the seed leaves it out.
     "幻读": {"course": "数据库系统概论", "point": "事务与并发", "wrong_claim": "按 SQL 标准，可重复读隔离级别下不会出现幻读",
-             "correct_claim": "SQL 标准里可重复读允许幻读，只有可串行化才禁止；不出现幻读是 MySQL InnoDB 的实现",
-             "basis": "教材第 11 章；SQL-92 隔离级别定义"},
+             "correct_claim": "SQL 标准下可重复读允许幻读，仅可串行化禁止；MySQL InnoDB 的无幻读属于具体实现。",
+             "basis": "教材第 11 章 · SQL-92 隔离级别"},
     "NOT IN": {"course": "数据库系统概论", "point": "SQL 与查询", "wrong_claim": "NOT IN 子查询结果里含有 NULL 时，结果和 NOT EXISTS 完全一样",
-               "correct_claim": "子查询结果里有 NULL 时，NOT IN 的条件都是 UNKNOWN，查不出任何行；NOT EXISTS 不受影响",
-               "basis": "教材第 3 章 空值的处理"},
+               "correct_claim": "子查询含 NULL 时，NOT IN 比较结果为 UNKNOWN 导致查不出任何行；NOT EXISTS 不受 NULL 影响。",
+               "basis": "教材第 3 章 · 空值处理"},
     "最左前缀": {"course": "数据库系统概论", "point": "索引与查询优化", "wrong_claim": "建了复合索引 (a, b) 之后，只写 WHERE b = ? 也能利用最左前缀走这个索引",
-                "correct_claim": "最左前缀要从 a 开始，只有 WHERE b = ? 时一般用不上 (a, b) 的索引查找",
-                "basis": "教材第 7 章 索引"},
+                "correct_claim": "最左前缀须从索引首列 a 开始，仅写 WHERE b = ? 通常无法利用 (a, b) 索引查找。",
+                "basis": "教材第 7 章 · 索引"},
 }
 # What 小胡 built on top of the answers he never questioned: (topic, note, card question, card answer, correct reviews).
 DERIVED = [
-    ("隔离级别和幻读", "可重复读 = 不脏读 + 不重复读 + 不幻读，背下来", "可重复读隔离级别能防止哪些读异常？",
-     "脏读、不可重复读、幻读都能防止", 5),
-    ("两阶段锁协议和死锁", "口诀：先加后放两段锁，死锁不会找上我", "两阶段锁协议能不能避免死锁？为什么？",
-     "能。事务释放锁之后不能再申请新锁，不会形成循环等待，所以 2PL 保证不会发生死锁", 3),
+    ("隔离级别和幻读", "重点：可重复读（RR）可同时避免脏读、不可重复读和幻读。", "可重复读隔离级别能防止哪些读异常？",
+     "脏读、不可重复读、幻读都能防止。", 5),
+    ("两阶段锁协议和死锁", "结论：2PL 释放锁后不能再加锁，不会出现循环等待，因此无死锁。", "两阶段锁协议能不能避免死锁？为什么？",
+     "能。事务释放锁之后不能再申请新锁，不会形成循环等待，所以 2PL 保证不会发生死锁。", 3),
 ]
+
+SELFCHECK_ANSWERS = {
+    ("关系模型与关系代数", "pass"): "关系是集合，投影 π 会自动去重；除运算 R÷S 可拆成 π(R) 减去不满足全称条件的元组，常用于查询“选修了全部课程”的学生。",
+    ("关系模型与关系代数", "fail"): "投影和 SQL SELECT 一样，除运算只记得要做笛卡尔积，具体怎么相减写不完整。",
+    ("SQL 与查询", "pass"): "WHERE 在 GROUP BY 之前过滤行，HAVING 在分组后过滤聚合结果；子查询含 NULL 时 NOT IN 会返回 UNKNOWN 导致结果为空，应改用 NOT EXISTS。",
+    ("SQL 与查询", "fail"): "HAVING 可以放聚合条件，但 NOT IN 遇到 NULL 的行为记混了，以为和 NOT EXISTS 一样。",
+    ("数据库完整性", "pass"): "实体完整性要求主键非空且唯一；参照完整性要求外键取值要么为空，要么等于被参照表的主键或唯一键，删除父表记录时可设 RESTRICT 或 CASCADE。",
+    ("数据库完整性", "fail"): "记得外键关联父表主键，但不确定能不能引用唯一键，也不确定外键本身是否允许 NULL。",
+    ("规范化与模式设计", "pass"): "3NF 消除了非主属性对码的传递依赖，但允许主属性对非超码的依赖；BCNF 要求所有非平凡函数依赖的决定因素都是超码。分解时 3NF 总能同时保证无损连接和保持函数依赖。",
+    ("规范化与模式设计", "fail"): "3NF 是消除传递依赖，BCNF 更严格，但判断什么时候不能保持函数依赖没答上来。",
+    ("索引与查询优化", "pass"): "B+ 树数据集中在叶子节点且链表相连，适合范围查询；复合索引 (a, b) 遵循最左前缀原则，仅按 b 过滤通常无法走索引查找，且等值列与范围列的顺序会影响索引利用率。",
+    ("索引与查询优化", "fail"): "知道 B+ 树矮胖能减少磁盘 I/O，但复合索引里范围条件后面的列还能不能走索引记不清了。",
+    ("事务与并发", "pass"): "SQL 标准下可重复读允许幻读，只有可串行化才禁止；两阶段锁（2PL）保证冲突可串行化但不避免死锁，解决死锁需借助超时或等待图检测。",
+    ("事务与并发", "fail"): "记得隔离级别有四种，但可重复读能不能防幻读以及 2PL 能不能防死锁答混了。",
+    ("故障恢复", "pass"): "遵循 WAL（先写日志）；系统崩溃后扫描日志，对已提交事务执行 REDO，对未提交事务执行 UNDO，检查点可缩短恢复时回溯日志的长度。",
+    ("故障恢复", "fail"): "知道需要 REDO 和 UNDO，但检查点之前已提交的事务要不要重做没分清。",
+}
 
 
 def as_member(slug: str):
@@ -280,9 +297,15 @@ def seed_selfcheck() -> dict:
             last = datetime.fromisoformat(point["last_ai_at"].replace("Z", "+00:00"))
             for gap, outcome in attempts:
                 at = app.sql_time(last + timedelta(days=gap, hours=3))
+                answer = SELFCHECK_ANSWERS.get(
+                    (point["point_name"], outcome),
+                    f"按教材要点整理了{point['point_name']}的核心定义与边界条件。"
+                    if outcome == "pass"
+                    else f"{point['point_name']}的边界条件记混，需要对照原文复盘。",
+                )
                 db.execute("""INSERT INTO closed_book_attempt(owner_id,point_id,prompt_message_id,answer,outcome,started_at,graded_at)
                               VALUES(?,?,?,?,?,?,?)""", (app.DEMO_USER_ID, point["point_id"], prompt["message_id"],
-                                                         "（演示数据：模拟的闭卷作答）", outcome, at, at))
+                                                         answer, outcome, at, at))
             picked[state] = point["point_id"]
         return {s: next(p["point_name"] for p in points if p["point_id"] == pid) for s, pid in picked.items()}
 

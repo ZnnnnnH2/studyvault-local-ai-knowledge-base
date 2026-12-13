@@ -22,8 +22,8 @@
   function stats(d) {
     const t = d.totals;
     const cell = (n, label, cls = '') => `<div class="${cls}"><strong>${n}</strong><span>${label}</span></div>`;
-    return `<div class="gc-stats">${cell(t.shared_topics, '多人未掌握的知识点', 'stuck')}${cell(t.shared_errors, '多人遇到的 AI 答错', 'wrong')}`
-      + `${cell(t.open, '未掌握的错题')}${cell(t.topics, '涉及的知识点')}</div>`;
+    return `<div class="gc-stats">${cell(t.shared_topics, '高频卡点', 'stuck')}${cell(t.shared_errors, '多人误答', 'wrong')}`
+      + `${cell(t.open, '未掌握错题')}${cell(t.topics, '涉及知识点')}</div>`;
   }
   function topicRow(t) {
     const label = t.me === 'stuck' ? '，你未掌握' : t.me === 'cleared' ? '，你已掌握' : '';
@@ -35,20 +35,20 @@
     </tr>`;
   }
   function clusterCard(c, withTopic = false) {
-    const who = c.members > 1 ? `<b>${c.members} 人</b>遇到` : '1 人遇到';
-    const open = c.open_members ? `，${c.open_members} 人未掌握` : '，都已掌握';
+    const who = c.members > 1 ? `<b>${c.members} 人</b>` : '1 人';
+    const open = c.open_members ? ` · ${c.open_members} 人未掌握` : ' · 均已掌握';
     const where = withTopic ? ` · ${esc(c.point || '未归类')}` : '';
     const variants = c.variants.length ? `<details><summary>其他说法（${c.variants.length}）</summary><ul>${c.variants.map(v => `<li>${esc(tidy(v))}</li>`).join('')}</ul></details>` : '';
     return `<li class="gc-card ${c.family}"><p class="gc-text" style="white-space:pre-line">${esc(tidy(c.text))}</p>
       <p class="gc-meta">${who}${open}${where}${c.mine ? '<span class="gc-mine">· 包括你</span>' : ''}</p>${variants}</li>`;
   }
   function detail(topic) {
-    if (!topic) return '<p class="gc-empty">选择左侧的知识点查看详情</p>';
+    if (!topic) return '<p class="gc-empty">选择左侧知识点查看详情</p>';
     const questions = topic.clusters.filter(c => c.family === 'question');
     const wrong = topic.clusters.filter(c => c.family === 'correction');
-    const more = topic.more_clusters ? `<p class="gc-empty">另有 ${topic.more_clusters} 个只出现一次的问题</p>` : '';
-    return `<h3>${esc(topic.point || '未归类')}：常见疑问</h3>
-      ${questions.length ? `<ol class="gc-list">${questions.map(c => clusterCard(c)).join('')}</ol>` : '<p class="gc-empty">这个知识点没有疑问，只有常错卡或数量统计</p>'}
+    const more = topic.more_clusters ? `<p class="gc-empty">另有 ${topic.more_clusters} 条单人记录</p>` : '';
+    return `<h3>${esc(topic.point || '未归类')} · 常见疑问</h3>
+      ${questions.length ? `<ol class="gc-list">${questions.map(c => clusterCard(c)).join('')}</ol>` : '<p class="gc-empty">暂无文字疑问记录</p>'}
       ${wrong.length ? `<h3>AI 答错</h3><ol class="gc-list">${wrong.map(c => clusterCard(c)).join('')}</ol>` : ''}${more}`;
   }
   function render() {
@@ -57,27 +57,27 @@
     selected = topic?.topic_key ?? null;
     const multi = d.topics.filter(t => t.members >= 2);
     const shared = multi.length ? multi : d.topics, lone = multi.length ? d.topics.filter(t => t.members < 2) : [];
-    const sync = d.my_sync ? `你上次同步：${when(d.my_sync.synced_at)}，${d.my_sync.item_count} 条` : '你还没有同步错题本';
+    const sync = d.my_sync ? `上次同步 ${when(d.my_sync.synced_at)} · ${d.my_sync.item_count} 条` : '尚未同步';
     const courses = d.courses.length > 1 || course
       ? `<label class="gc-filter">课程 <select id="gc-course"><option value="">全部</option>${d.courses.map(c => `<option ${c.course === course ? 'selected' : ''}>${esc(c.course)}</option>`).join('')}</select></label>` : '';
     host().innerHTML = `<div class="panel-head"><div><p class="eyebrow">${esc(member.name)} · 成员 ${d.members} · 已同步 ${d.synced_members}${d.last_synced_at ? ` · 最近同步 ${when(d.last_synced_at)}` : ''}</p>
-        <h2 id="gc-title">共性问题汇总</h2><p class="muted">汇总中不显示成员昵称 · ${sync}</p></div>
+        <h2 id="gc-title">共性问题汇总</h2><p class="muted">匿名汇总 · ${sync}</p></div>
         <div class="gc-actions">${courses}<button type="button" class="button" id="gc-sync-open" aria-haspopup="dialog">同步错题本…</button>
           <button type="button" class="small-button" id="gc-export">导出 Markdown</button></div></div>
       ${d.totals.topics ? stats(d) + `<div class="gc-grid">
-        <div><h3>按知识点统计</h3><table class="gc-points"><caption class="sr-only">各知识点未掌握和已掌握的人数，选择一行查看详情</caption>
+        <div><h3>知识点分布</h3><table class="gc-points"><caption class="sr-only">各知识点未掌握与已掌握人数</caption>
           <thead><tr><th scope="col">知识点</th><th scope="col">未掌握</th><th scope="col">已掌握</th><th scope="col"><span class="sr-only">分布</span></th></tr></thead>
           <tbody>${shared.map(topicRow).join('')}</tbody></table>
-          ${lone.length ? `<details class="gc-more"><summary>另有 ${lone.length} 个知识点只有 1 人记录</summary><table class="gc-points"><caption class="sr-only">只有 1 人记录的知识点</caption><tbody>${lone.map(topicRow).join('')}</tbody></table></details>` : ''}</div>
+          ${lone.length ? `<details class="gc-more"><summary>另有 ${lone.length} 个单人记录知识点</summary><table class="gc-points"><caption class="sr-only">单人记录知识点</caption><tbody>${lone.map(topicRow).join('')}</tbody></table></details>` : ''}</div>
         <div id="gc-detail" aria-live="polite">${detail(topic)}</div></div>
-        ${d.shared_errors.length ? `<section class="gc-recheck" aria-labelledby="gc-recheck-title"><h3 id="gc-recheck-title">多人遇到的 AI 答错</h3>
-          <p class="muted">在你的会话中搜索与成员发现的 AI 答错相似的回答</p>
+        ${d.shared_errors.length ? `<section class="gc-recheck" aria-labelledby="gc-recheck-title"><h3 id="gc-recheck-title">高频 AI 误答</h3>
+          <p class="muted">在本机会话中匹配组内标记的 AI 误答</p>
           <ol class="gc-list">${d.shared_errors.slice(0, 3).map(c => clusterCard(c, true)).join('')}</ol>
           ${d.shared_errors.length > 3 ? `<details class="gc-more"><summary>另有 ${d.shared_errors.length - 3} 条</summary><ol class="gc-list">${d.shared_errors.slice(3).map(c => clusterCard(c, true)).join('')}</ol></details>` : ''}
-          <button type="button" class="small-button" id="gc-recheck">回查你的会话</button><div id="gc-recheck-result" aria-live="polite"></div></section>`
-          : `<section class="gc-recheck"><h3>回查你的会话</h3><p class="muted">在你的会话中搜索与成员发现的 AI 答错相似的回答</p>
-          <button type="button" class="small-button" id="gc-recheck">回查你的会话</button><div id="gc-recheck-result" aria-live="polite"></div></section>`}`
-      : `<p class="gc-empty">还没有成员同步错题本。你同步后，请其他成员在各自的 StudyVault 中同步。</p>`}`;
+          <button type="button" class="small-button" id="gc-recheck">回查本机会话</button><div id="gc-recheck-result" aria-live="polite"></div></section>`
+          : `<section class="gc-recheck"><h3>回查本机会话</h3><p class="muted">在本机会话中匹配组内标记的 AI 误答</p>
+          <button type="button" class="small-button" id="gc-recheck">回查本机会话</button><div id="gc-recheck-result" aria-live="polite"></div></section>`}`
+      : `<p class="gc-empty">暂无同步数据，点击右上角同步错题本</p>`}`;
     wire();
   }
   function wire() {
@@ -112,7 +112,7 @@
       render();
     } catch (error) {
       if (current !== sequence) return;
-      panel.innerHTML = `<div class="panel-head"><h2 id="gc-title">共性问题汇总</h2></div><p class="gc-empty">${esc(error.message || '无法加载汇总')}。请确认小组服务已启动，然后刷新页面。</p>`;
+      panel.innerHTML = `<div class="panel-head"><h2 id="gc-title">共性问题汇总</h2></div><p class="gc-empty">${esc(error.message || '加载失败')}，请确认小组服务已启动后重试</p>`;
     } finally { if (current === sequence) panel.setAttribute('aria-busy', 'false'); }
   }
 
@@ -133,12 +133,12 @@
       <span>${i.content ? esc(i.content) : '<i class="muted">（只同步数量）</i>'}<small>${esc(i.course)}${i.point ? ' · ' + esc(i.point) : ''}${i.resolved ? ' · 已掌握' : ''}</small>
       ${i.hidden.length ? `<span class="gc-hidden">已隐去：${i.hidden.map(esc).join('、')}</span>` : ''}</span></label></li>`).join('');
     return `<h2 id="gc-sync-title">同步错题本到「${esc(p.group)}」</h2>
-      <p class="muted">只同步勾选的条目，不含会话标题和原文。汇总中不显示你的昵称「${esc(p.alias)}」。</p>
+      <p class="muted">仅同步勾选项（不含会话原文），汇总中隐藏昵称「${esc(p.alias)}」</p>
       <fieldset class="seg" style="margin-top:12px"><legend class="sr-only">同步方式</legend>
         <label><input type="radio" name="gc-mode" value="text" ${p.mode === 'text' ? 'checked' : ''}><span>同步内容</span></label>
         <label><input type="radio" name="gc-mode" value="count" ${p.mode === 'count' ? 'checked' : ''}><span>只同步数量</span></label></fieldset>
-      <p class="gc-diff"><span>共 <b>${c.total}</b> 条</span><span>疑问 <b>${c.question}</b></span><span>AI 答错 <b>${c.correction}</b></span><span>常错卡 <b>${c.card}</b></span><span>未掌握 <b>${c.open}</b></span>${c.hidden ? `<span>已隐去个人信息 <b>${c.hidden}</b></span>` : ''}</p>
-      ${p.items.length ? `<ol>${items}</ol>` : '<p class="gc-empty">错题本中没有错题。同步后，汇总会把你计为 0 条。</p>'}
+      <p class="gc-diff"><span>共 <b>${c.total}</b> 条</span><span>疑问 <b>${c.question}</b></span><span>AI 答错 <b>${c.correction}</b></span><span>常错卡 <b>${c.card}</b></span><span>未掌握 <b>${c.open}</b></span>${c.hidden ? `<span>已脱敏 <b>${c.hidden}</b></span>` : ''}</p>
+      ${p.items.length ? `<ol>${items}</ol>` : '<p class="gc-empty">当前无错题可同步，同步后将清空你在组内的记录</p>'}
       <form method="dialog" class="dialog-actions"><span class="muted" id="gc-sync-count" role="status"></span>
         <button value="" class="small-button" type="submit">取消</button><button value="sync" class="button" type="submit" id="gc-sync-go">同步</button></form>`;
   }
@@ -165,9 +165,9 @@
       try {
         const result = await post(`${base()}/sync`, {mode: preview.mode, receipt: preview.receipt, exclude, membership_key: member.membership_key});
         const changes = [result.added && `新增 ${result.added}`, result.updated && `更新 ${result.updated}`, result.removed && `撤回 ${result.removed}`].filter(Boolean).join('、');
-        toast(`已同步 ${result.sent} 条${changes ? `（${changes}）` : '，没有变化'}`);
+        toast(`已同步 ${result.sent} 条${changes ? `（${changes}）` : '，无变化'}`);
       } catch (error) {
-        if (error.detail?.code === 'ISSUES_CHANGED') toast('错题本已更改，请重新同步', {error: true});
+        if (error.detail?.code === 'ISSUES_CHANGED') toast('错题本已变更，请重新预览同步', {error: true});
         else throw error;
       }
       await load();
@@ -191,10 +191,10 @@
     let result;
     try { result = await api(keyed('/recheck')); } finally { button.disabled = false; button.textContent = '重新回查'; }
     if (!result.items.length) {
-      out.innerHTML = `<p class="gc-empty">没有找到相似的回答。已比对成员发现的 AI 答错 ${result.findings} 条、你的 AI 回答 ${result.checked_answers} 条。</p>`;
+      out.innerHTML = `<p class="gc-empty">未匹配到相似回答（已比对 ${result.findings} 条误答、${result.checked_answers} 条本机回答）</p>`;
       return;
     }
-    out.innerHTML = `<p class="muted" style="margin-top:12px">在你的会话中找到 ${result.items.length} 处相似的回答（共比对 ${result.findings} 条 AI 答错）。核对原文后，可以把确实答错的回答加入待确认的错题。</p>
+    out.innerHTML = `<p class="muted" style="margin-top:12px">匹配到 ${result.items.length} 处相似回答（共比对 ${result.findings} 条误答），核对后可加入待确认</p>
       <ol class="gc-list">${result.items.map((f, n) => `<li class="gc-card correction"><p class="gc-text" style="white-space:pre-line">${esc(tidy(f.text))}</p>
         <p class="gc-meta"><b>${f.members} 人</b>在「${esc(f.point || '未归类')}」遇到</p>
         ${f.matches.map(m => `<div class="gc-match"><p><b>《${esc(m.title)}》#${m.seq_no}</b> AI：${esc(tidy(m.excerpt))}</p>
@@ -208,7 +208,7 @@
         await post(`${base()}/recheck/flag`, {message_id: Number(b.dataset.flag), text: finding.text.slice(0, 400), members: finding.members, membership_key: member.membership_key});
       } catch (error) { b.disabled = false; throw error; }
       b.textContent = '已加入待确认';
-      toast('已加入待确认的错题');
+      toast('已加入待确认');
     }));
   }
 

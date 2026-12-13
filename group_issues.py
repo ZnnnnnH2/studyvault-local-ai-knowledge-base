@@ -110,7 +110,7 @@ def redact(text: str, scrub=None) -> tuple[str, list[str]]:
 def outgoing(db, sv, owner: int, membership: dict[str, Any], mode: str) -> list[dict[str, Any]]:
     secret = db.execute("SELECT secret FROM group_client_identity WHERE owner_id=?", (owner,)).fetchone()
     if not secret:
-        raise HTTPException(409, "你还没有加入小组，请先创建或加入")
+        raise HTTPException(409, "尚未加入小组")
     items = []
     for row in errorbook.collect_items(db, owner):
         # Opaque, stable per group: the group can match a re-sync but learns nothing about local IDs.
@@ -137,9 +137,9 @@ def create_router(sv: Any) -> APIRouter:
         row = db.execute("SELECT * FROM local_group_membership WHERE membership_id=? AND owner_id=? AND server=?",
                          (mid, owner, study_share.group_url())).fetchone()
         if not row:
-            raise HTTPException(404, "你不是这个小组的成员")
+            raise HTTPException(404, "非该小组成员")
         if expected and study_share.membership_identity(row) != expected:
-            raise HTTPException(409, {"code": "GROUP_CHANGED", "message": "小组成员身份已变化，请刷新后重试"})
+            raise HTTPException(409, {"code": "GROUP_CHANGED", "message": "小组成员身份已变更，请刷新重试"})
         return dict(row)
 
     @router.get("/preview")
@@ -160,7 +160,7 @@ def create_router(sv: Any) -> APIRouter:
             group = membership(db, mid, payload.membership_key)
             items = outgoing(db, sv, owner, group, payload.mode)
         if receipt(items, group, payload.mode) != payload.receipt:
-            raise HTTPException(409, {"code": "ISSUES_CHANGED", "message": "错题本已变化，请重新预览后同步"})
+            raise HTTPException(409, {"code": "ISSUES_CHANGED", "message": "错题本已变更，请重新预览后同步"})
         skip = set(payload.exclude)
         chosen = [{k: v for k, v in i.items() if k != "hidden"} for i in items if i["issue_key"] not in skip]
         result = study_share.group_request(f"/groups/{group['group_id']}/issues/sync", {"items": chosen},
@@ -196,11 +196,11 @@ def create_router(sv: Any) -> APIRouter:
             ok = db.execute("""SELECT 1 FROM message m JOIN conversation c USING(conversation_id)
                                WHERE m.message_id=? AND c.owner_id=? AND m.speaker='assistant'""", (payload.message_id, owner)).fetchone()
             if not ok:
-                raise HTTPException(404, "这条 AI 回答不在你的库里")
+                raise HTTPException(404, "未找到该 AI 回答")
             text = " ".join(payload.text.split())
             db.execute("""INSERT INTO mistake_candidate(owner_id,message_id,annotation_type,rule,evidence,suggestion)
                           VALUES(?,?,'CORRECTION','group_recheck',?,?) ON CONFLICT(owner_id,message_id,annotation_type) DO NOTHING""",
-                       (owner, payload.message_id, f"小组里 {payload.members} 人发现过：{text}"[:400],
+                       (owner, payload.message_id, f"小组 {payload.members} 人发现：{text}"[:400],
                         f"其他成员发现：{text}"[:600]))
             row = db.execute("SELECT candidate_id,status FROM mistake_candidate WHERE owner_id=? AND message_id=? AND annotation_type='CORRECTION'",
                              (owner, payload.message_id)).fetchone()

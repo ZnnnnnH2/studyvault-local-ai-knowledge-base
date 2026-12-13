@@ -616,18 +616,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   color: var(--ink);
 }
 
-.ai-alerts-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-.ai-alerts-head h2 {
-  font-size: 18px;
-  font-weight: 600;
-}
 .ai-source-note {
   font-size: 12.5px;
   font-weight: 400;
@@ -636,46 +624,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 .ai-source-note.is-llm {
   color: var(--accent-ink);
-}
-
-/* Notion 标志性 Callout 块：纯浅灰 #f1f1ef，零边框，4px 圆角 */
-.ta-brief-box {
-  background: var(--callout-bg);
-  border: 0;
-  border-radius: 6px;
-  padding: 14px 16px;
-  margin-bottom: 16px;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-.ta-brief-box p {
-  flex: 1 1 420px;
-  font-size: 14px;
-  line-height: 1.65;
-  color: var(--ink);
-}
-.ta-brief-box small {
-  display: block;
-  font-size: 12px;
-  color: var(--muted);
-  margin-bottom: 4px;
-  font-weight: 600;
-}
-
-.ta-kw-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  margin-bottom: 18px;
-}
-.ta-kw-label {
-  font-size: 12.5px;
-  color: var(--muted);
-  margin-right: 4px;
 }
 
 /* Notion 风格属性标签（Select Tag） */
@@ -706,82 +654,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   text-decoration: line-through;
 }
 
-/* 课前提醒：Notion 数据库列表（扁平全宽行，彻底告别装饰彩框） */
-.ta-alert-grid {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--line);
-}
-.ta-alert-card {
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr) auto;
-  gap: 4px 16px;
-  align-items: baseline;
-  padding: 12px 6px;
-  border-bottom: 1px solid var(--line);
-  transition: background .1s ease;
-}
-.ta-alert-card:hover {
-  background: rgba(55, 53, 47, .025);
-}
-@media (max-width: 720px) {
-  .ta-alert-card { grid-template-columns: 1fr; }
-}
-.ta-alert-meta {
-  display: contents;
-}
-.ta-alert-cat {
-  grid-column: 1;
-  grid-row: 1;
-  justify-self: start;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: var(--callout-bg);
-  color: var(--ink-soft);
-  white-space: nowrap;
-}
-.prio-high .ta-alert-cat { background: var(--ai-wrong-soft); color: #9f2d2d; }
-.prio-medium .ta-alert-cat { background: var(--stuck-soft); color: #934d0a; }
-.prio-watch .ta-alert-cat { background: var(--shaky-soft); color: #0b6e99; }
-
-.ta-alert-card h3 {
-  grid-column: 2;
-  grid-row: 1;
-  font-size: 14.5px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.ta-alert-affected {
-  grid-column: 3;
-  grid-row: 1;
-  font-size: 12.5px;
-  color: var(--muted);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.ta-alert-detail {
-  grid-column: 2 / 4;
-  font-size: 13.5px;
-  color: var(--ink-soft);
-  line-height: 1.55;
-  margin-top: 2px;
-}
-.ta-alert-action {
-  grid-column: 2 / 4;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 4px;
-  font-size: 13px;
-}
-.ta-alert-action span {
-  color: var(--muted);
-}
 
 /* ==========================================================================
    勘误列表、学情简报、导入抽取与统计条的 Notion 风格统一
@@ -890,35 +762,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   font-size: 15px;
   font-weight: 600;
 }
-.imp-score {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.imp-score i {
-  display: inline-block;
-  width: 52px;
-  height: 4px;
-  border-radius: 99px;
-  background: var(--line-strong);
-  overflow: hidden;
-  position: relative;
-}
-.imp-score i::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--p, 70%);
-  background: var(--accent);
-}
-.imp-summary {
-  margin: 5px 0 8px;
-  font-size: 13.5px;
-  color: var(--ink-soft);
-}
 .imp-findings {
   list-style: none;
   margin: 8px 0 0;
@@ -941,11 +784,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   align-items: baseline;
   gap: 8px;
   flex-wrap: wrap;
-}
-.imp-signal {
-  margin-top: 6px;
-  font-size: 12.5px;
-  color: var(--accent-ink);
 }
 
 /* 错题本与表格收敛为 Notion 简洁行 */

@@ -440,7 +440,6 @@
     const host = $('#group');
     host.innerHTML = `<div class="ss-area">
       <section class="ta-masthead" id="ta-masthead" hidden></section>
-      <section class="panel ai-alerts-panel" id="ta-ai-alerts" aria-labelledby="ta-alerts-title" hidden></section>
       <section class="panel br" id="br-panel" aria-labelledby="br-title" hidden></section>
       <section class="panel er" id="er-panel" aria-labelledby="er-title" hidden></section>
       <section class="panel gc" id="gc-panel" aria-labelledby="gc-title" hidden></section>

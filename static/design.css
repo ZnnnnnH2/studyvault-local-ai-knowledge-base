@@ -119,8 +119,6 @@ dialog::backdrop { background: rgb(20 25 22 / .38); }
   .eb-item .eb-card { opacity: .0; transition: opacity var(--dur-1); }
   .eb-item:is(:hover, :focus-within) .eb-card { opacity: 1; }
 }
-.eb-why { margin: 2px 0 6px; font-size: var(--fs-xs); color: var(--muted); }
-.eb-why summary { cursor: pointer; color: var(--warm); font-weight: 600; }
 
 /* ———— 错题本顶部：导入体检的候选 ———— */
 #mistakes:has(#eb-inbox:not([hidden])) .eb-lede { display: none; }

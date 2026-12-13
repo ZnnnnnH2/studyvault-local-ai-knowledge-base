@@ -1,4 +1,4 @@
-/* 侧栏实时计数 + 导入后会话分析与去噪。 */
+/* 侧栏计数，导入页的会话分析。 */
 (() => {
   const esc = escapeHtml;
   let wbSeq = 0;
@@ -41,13 +41,13 @@
     setSidebarBadge('review', d.due_cards || '');
   }
 
-  /* ———— 导入页：会话分析与去噪 ———— */
+  /* ———— 导入页：会话分析 ———— */
   function renderImportLab() {
     const host = $('#ai-import-lab');
     if (!host) return;
     const llm = window.studyDemo?.llm;
-    const note = llm?.enabled ? `本机脱敏 · ${llm.model}` : '本机规则';
-    let body = `<p class="muted">提取课程关键词、过滤寒暄噪声，筛查疑似 AI 误答与未解疑问，检出项进入错题本待确认。</p>`;
+    const note = llm?.enabled ? llm.model : '本机规则';
+    let body = '';
     if (analyzing) {
       body = `<p class="sv-loading-note">脱敏并分析中…</p>`;
     } else if (lastAnalysis) {
@@ -66,15 +66,12 @@
         <li class="imp-card">
           <div class="imp-card-head">
             <h4>${esc(item.title)}</h4>
-            <span class="imp-score">有效信息 ${item.signal_score}% <i style="--p:${item.signal_score}%"></i></span>
           </div>
           <p class="eb-meta">${esc(item.course_name)} · ${esc(item.point_name)} · ${item.message_count} 条消息</p>
-          <p class="imp-summary">${esc(item.ai_summary)}</p>
           <div class="imp-kw-list">
             ${item.kept_keywords.map(k => `<span class="kw-chip is-accent">${esc(k)}</span>`).join('')}
             ${item.filtered_noise.map(n => `<span class="kw-chip is-noise">${esc(n)}</span>`).join('')}
           </div>
-          ${item.teaching_signal ? `<p class="imp-signal">要点提示：${esc(item.teaching_signal)}</p>` : ''}
           ${item.findings.length ? `<ul class="imp-findings">${item.findings.map(f => `
             <li class="imp-finding">
               <div class="imp-finding-main">

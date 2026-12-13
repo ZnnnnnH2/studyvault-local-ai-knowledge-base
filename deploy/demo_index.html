@@ -96,13 +96,6 @@
     letter-spacing: -.025em;
     line-height: 1.2;
   }
-  .lead {
-    margin: 10px 0 0;
-    color: var(--ink-soft);
-    font-size: 15px;
-    max-width: 44em;
-  }
-
   .callout {
     margin: 22px 0 32px;
     padding: 12px 15px;
@@ -140,7 +133,7 @@
     display: grid;
     grid-template-columns: 36px minmax(0, 1fr) auto;
     gap: 14px;
-    align-items: start;
+    align-items: center;
     border-radius: 4px;
     transition: background .1s ease;
   }
@@ -157,7 +150,6 @@
     font-size: 14px;
     font-weight: 600;
     color: var(--ink);
-    margin-top: 2px;
   }
   .avatar.is-ta {
     background: var(--blue-bg);
@@ -183,24 +175,6 @@
     border-radius: 4px;
     background: var(--callout);
     color: var(--ink-soft);
-  }
-  .tag.blue { background: var(--blue-bg); color: var(--blue-ink); }
-  .tag.red { background: var(--red-bg); color: var(--red-ink); }
-
-  .ws-desc {
-    margin: 4px 0 0;
-    font-size: 13.5px;
-    color: var(--ink-soft);
-  }
-  .ws-steps {
-    margin: 6px 0 0;
-    padding: 0;
-    list-style: none;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 14px;
-    font-size: 12.5px;
-    color: var(--muted);
   }
 
   .enter-btn {
@@ -243,83 +217,47 @@
 </header>
 
 <main>
-  <h1>选择演示身份</h1>
-  <p class="lead">数据库复习小组演示环境。会话原文保留在各成员本机，助教端仅见匿名统计与勘误；进入后可在侧栏随时切换身份。</p>
+  <h1>选择身份</h1>
 
-  <div class="callout">演示数据均为合成内容，所有访客共用同一环境，每日 04:00 自动重置。</div>
+  <div class="callout">演示数据为合成内容，所有访客共用，每天 04:00 重置。</div>
 
-  <div class="group-title">
-    <span>教师 / 助教端</span>
-    <span>学情简报 · 勘误审核 · 课前提醒</span>
-  </div>
+  <div class="group-title"><span>助教</span></div>
   <div class="ws-list">
     <button type="button" class="ws-row" data-role="ta">
       <span class="avatar is-ta">助</span>
-      <div>
-        <div class="ws-head">
-          <span class="ws-name">助教</span>
-          <span class="tag blue">课前提醒 · 学情简报</span>
-        </div>
-        <p class="ws-desc">仅见匿名统计与勘误，汇总高频卡点与共性 AI 误答。</p>
-        <ul class="ws-steps">
-          <li>课前提醒与讲评提要（支持 AI 生成）</li>
-          <li>整理多人误答为勘误，审核成员提交</li>
-          <li>导出 Markdown 学情简报</li>
-        </ul>
+      <div class="ws-head">
+        <span class="ws-name">助教</span>
+        <span class="tag">小组 3 人</span>
       </div>
-      <span class="enter-btn primary">进入助教端</span>
+      <span class="enter-btn primary">进入</span>
     </button>
   </div>
 
-  <div class="group-title">
-    <span>学生端</span>
-    <span>导入分析 · 错题整理 · 闭卷验证 · 勘误回扫</span>
-  </div>
+  <div class="group-title"><span>学生</span></div>
   <div class="ws-list">
     <button type="button" class="ws-row" data-role="hu">
       <span class="avatar">胡</span>
-      <div>
-        <div class="ws-head">
-          <span class="ws-name">小胡</span>
-          <span class="tag red">受 AI 误导案例</span>
-        </div>
-        <p class="ws-desc">曾采信 AI 关于可重复读与幻读的错误回答，并制成复习卡答对 5 次。</p>
-        <ul class="ws-steps">
-          <li>导入页：提取课程关键词、过滤噪声并筛查疑点</li>
-          <li>小组库：按勘误回扫本机会话，批量修订批注与复习卡</li>
-        </ul>
+      <div class="ws-head">
+        <span class="ws-name">小胡</span>
+        <span class="tag">8 段会话</span>
       </div>
       <span class="enter-btn">进入</span>
     </button>
 
     <button type="button" class="ws-row" data-role="zhang">
       <span class="avatar">张</span>
-      <div>
-        <div class="ws-head">
-          <span class="ws-name">小张</span>
-          <span class="tag">90 段会话 · 4 门课</span>
-        </div>
-        <p class="ws-desc">高频提问记录完整，通过闭卷验证区分看懂与真正掌握。</p>
-        <ul class="ws-steps">
-          <li>闭卷验证：定位多次提问但未闭卷通过的知识点</li>
-          <li>闭卷作答：凭历史提问原话作答，交卷后对照参考回答</li>
-        </ul>
+      <div class="ws-head">
+        <span class="ws-name">小张</span>
+        <span class="tag">90 段会话 · 4 门课</span>
       </div>
       <span class="enter-btn">进入</span>
     </button>
 
     <button type="button" class="ws-row" data-role="wang">
       <span class="avatar">王</span>
-      <div>
-        <div class="ws-head">
-          <span class="ws-name">小王</span>
-          <span class="tag">对照教材核对</span>
-        </div>
-        <p class="ws-desc">对照教材核查 AI 误答，附出处提交小组勘误。</p>
-        <ul class="ws-steps">
-          <li>错题本：审核自动筛查出的疑问与疑似 AI 误答</li>
-          <li>小组库：提交带依据勘误，按需勾选同步条目</li>
-        </ul>
+      <div class="ws-head">
+        <span class="ws-name">小王</span>
+        <span class="tag">11 段会话</span>
       </div>
       <span class="enter-btn">进入</span>
     </button>

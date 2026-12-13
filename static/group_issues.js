@@ -61,7 +61,7 @@
     const courses = d.courses.length > 1 || course
       ? `<label class="gc-filter">课程 <select id="gc-course"><option value="">全部</option>${d.courses.map(c => `<option ${c.course === course ? 'selected' : ''}>${esc(c.course)}</option>`).join('')}</select></label>` : '';
     host().innerHTML = `<div class="panel-head"><div><p class="eyebrow">${esc(member.name)} · 成员 ${d.members} · 已同步 ${d.synced_members}${d.last_synced_at ? ` · 最近同步 ${when(d.last_synced_at)}` : ''}</p>
-        <h2 id="gc-title">共性问题汇总</h2><p class="muted">匿名汇总 · ${sync}</p></div>
+        <h2 id="gc-title">共性问题汇总</h2><p class="muted">${sync}</p></div>
         <div class="gc-actions">${courses}<button type="button" class="button" id="gc-sync-open" aria-haspopup="dialog">同步错题本…</button>
           <button type="button" class="small-button" id="gc-export">导出 Markdown</button></div></div>
       ${d.totals.topics ? stats(d) + `<div class="gc-grid">
@@ -71,13 +71,12 @@
           ${lone.length ? `<details class="gc-more"><summary>另有 ${lone.length} 个单人记录知识点</summary><table class="gc-points"><caption class="sr-only">单人记录知识点</caption><tbody>${lone.map(topicRow).join('')}</tbody></table></details>` : ''}</div>
         <div id="gc-detail" aria-live="polite">${detail(topic)}</div></div>
         ${d.shared_errors.length ? `<section class="gc-recheck" aria-labelledby="gc-recheck-title"><h3 id="gc-recheck-title">高频 AI 误答</h3>
-          <p class="muted">在本机会话中匹配组内标记的 AI 误答</p>
           <ol class="gc-list">${d.shared_errors.slice(0, 3).map(c => clusterCard(c, true)).join('')}</ol>
           ${d.shared_errors.length > 3 ? `<details class="gc-more"><summary>另有 ${d.shared_errors.length - 3} 条</summary><ol class="gc-list">${d.shared_errors.slice(3).map(c => clusterCard(c, true)).join('')}</ol></details>` : ''}
           <button type="button" class="small-button" id="gc-recheck">回查本机会话</button><div id="gc-recheck-result" aria-live="polite"></div></section>`
-          : `<section class="gc-recheck"><h3>回查本机会话</h3><p class="muted">在本机会话中匹配组内标记的 AI 误答</p>
+          : `<section class="gc-recheck"><h3>回查本机会话</h3>
           <button type="button" class="small-button" id="gc-recheck">回查本机会话</button><div id="gc-recheck-result" aria-live="polite"></div></section>`}`
-      : `<p class="gc-empty">暂无同步数据，点击右上角同步错题本</p>`}`;
+      : `<p class="gc-empty">暂无同步数据</p>`}`;
     wire();
   }
   function wire() {
@@ -133,7 +132,6 @@
       <span>${i.content ? esc(i.content) : '<i class="muted">（只同步数量）</i>'}<small>${esc(i.course)}${i.point ? ' · ' + esc(i.point) : ''}${i.resolved ? ' · 已掌握' : ''}</small>
       ${i.hidden.length ? `<span class="gc-hidden">已隐去：${i.hidden.map(esc).join('、')}</span>` : ''}</span></label></li>`).join('');
     return `<h2 id="gc-sync-title">同步错题本到「${esc(p.group)}」</h2>
-      <p class="muted">仅同步勾选项（不含会话原文），汇总中隐藏昵称「${esc(p.alias)}」</p>
       <fieldset class="seg" style="margin-top:12px"><legend class="sr-only">同步方式</legend>
         <label><input type="radio" name="gc-mode" value="text" ${p.mode === 'text' ? 'checked' : ''}><span>同步内容</span></label>
         <label><input type="radio" name="gc-mode" value="count" ${p.mode === 'count' ? 'checked' : ''}><span>只同步数量</span></label></fieldset>
@@ -194,7 +192,7 @@
       out.innerHTML = `<p class="gc-empty">未匹配到相似回答（已比对 ${result.findings} 条误答、${result.checked_answers} 条本机回答）</p>`;
       return;
     }
-    out.innerHTML = `<p class="muted" style="margin-top:12px">匹配到 ${result.items.length} 处相似回答（共比对 ${result.findings} 条误答），核对后可加入待确认</p>
+    out.innerHTML = `<p class="muted" style="margin-top:12px">匹配到 ${result.items.length} 处相似回答 · 比对 ${result.findings} 条误答</p>
       <ol class="gc-list">${result.items.map((f, n) => `<li class="gc-card correction"><p class="gc-text" style="white-space:pre-line">${esc(tidy(f.text))}</p>
         <p class="gc-meta"><b>${f.members} 人</b>在「${esc(f.point || '未归类')}」遇到</p>
         ${f.matches.map(m => `<div class="gc-match"><p><b>《${esc(m.title)}》#${m.seq_no}</b> AI：${esc(tidy(m.excerpt))}</p>

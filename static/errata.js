@@ -1,12 +1,10 @@
-/* 小组 · 学情简报与 AI 勘误。
-   简报：卡住人数最多的知识点、影响人数最多的 AI 错误、还没整理成勘误的多人 AI 答错，可导出给老师。
-   勘误：成员提交 → 组内确认 → 每人在本机回扫自己的会话，看由这条错误回答派生出的批注、复习卡、专题夹，
-   一次修订全部，可撤销。小组只收到数量。数据来自 /api/study/groups/{mid}/errata/*。 */
+/* 小组页的学情简报和 AI 勘误。接口在 /api/study/groups/{mid}/errata/*。
+   简报：卡住人数最多的知识点、命中人数最多的勘误、还没整理成勘误的多人误答。
+   勘误：提交、投票、回扫本机会话、修订和撤销。 */
 (() => {
   const esc = escapeHtml;
   const STATUS = {confirmed: '已确认', pending: '待确认', disputed: '有异议'};
   let member = null, errata = [], brief = null, days = 7, scans = {}, sequence = 0, draft = null;
-  let alertsData = null, alertsLoading = false, alertsSeq = 0;
 
   const base = () => `/api/study/groups/${member.membership_id}/errata`;
   const keyed = (path = '', params = {}) => `${base()}${path}?${new URLSearchParams({...params, membership_key: member.membership_key})}`;
@@ -17,110 +15,15 @@
     return Number.isNaN(date.getTime()) ? '' : `${date.getMonth() + 1} 月 ${date.getDate()} 日`;
   }
 
-  /* ———— 助教页头定位条 + 课前提醒 ———— */
+  /* ———— 助教页头 ———— */
   function mastheadHtml(b) {
     const isTeacher = document.documentElement.dataset.portal === 'teacher' || b.role === 'owner';
     if (!isTeacher) return '';
-    return `<p><strong>${esc(b.group)}</strong> · 仅展示匿名人数统计与勘误，会话原文保留在本机</p>
-      <nav class="ta-anchor-bar" aria-label="本页导航">
-        <button type="button" class="ta-anchor" data-jump="#ta-ai-alerts">课前提醒</button>
+    return `<nav class="ta-anchor-bar" aria-label="本页导航">
         <button type="button" class="ta-anchor" data-jump="#br-panel">学情简报</button>
         <button type="button" class="ta-anchor" data-jump="#er-panel">AI 勘误（${errata.length}）</button>
         <button type="button" class="ta-anchor" data-jump="#gc-panel">共性问题</button>
       </nav>`;
-  }
-
-  function alertsHtml() {
-    const isLlm = alertsData?.source === 'llm';
-    const noteText = alertsLoading
-      ? '生成中…'
-      : isLlm
-        ? `${alertsData.model || 'AI'} 生成${alertsData.cached ? ' · 已缓存' : ''}`
-        : '规则汇总';
-    let body = '';
-    if (alertsLoading && !alertsData) {
-      body = '<p class="sv-loading-note">汇总中…</p>';
-    } else if (alertsData) {
-      const a = alertsData;
-      const kws = (a.focus_keywords || []).map(k => `<span class="kw-chip is-accent">${esc(k)}</span>`).join('');
-      const cards = (a.alerts || []).map((item, idx) => `
-        <li class="ta-alert-card prio-${esc(item.priority || 'medium')}">
-          <div class="ta-alert-meta">
-            <span class="ta-alert-cat">${esc(item.category || '提醒')}</span>
-            <span class="ta-alert-affected">${esc(item.affected || '')}</span>
-          </div>
-          <h3>${esc(item.title)}</h3>
-          <p class="ta-alert-detail">${esc(item.detail)}</p>
-          <div class="ta-alert-action">
-            <span>${esc(item.suggested_action || '')}</span>
-            ${item.erratum_draft ? `<button type="button" class="text-button" data-adopt-alert="${idx}">整理成勘误</button>` : ''}
-          </div>
-        </li>`).join('');
-      body = `${a.lecture_brief ? `<div class="ta-brief-box">
-          <p><small>课前讲评提要</small>${esc(a.lecture_brief)}</p>
-          <button type="button" class="small-button" id="ta-copy-brief">复制</button>
-        </div>` : ''}
-        ${kws ? `<div class="ta-kw-row"><span class="ta-kw-label">高频卡点</span>${kws}</div>` : ''}
-        <ol class="ta-alert-grid">${cards}</ol>`;
-    }
-    return `<div class="ai-alerts-head">
-        <div>
-          <h2 id="ta-alerts-title">课前提醒 <span class="ai-source-note${isLlm ? ' is-llm' : ''}">${esc(noteText)}</span></h2>
-        </div>
-        <div class="gc-actions">
-          <button type="button" class="button" id="ta-run-step5" ${alertsLoading ? 'disabled' : ''}>${alertsLoading ? '生成中…' : (isLlm ? '重新生成' : 'AI 生成')}</button>
-        </div>
-      </div>${body}`;
-  }
-
-  async function loadAlerts({useLlm = false, force = false} = {}) {
-    if (!member) return;
-    const mine = ++alertsSeq;
-    alertsLoading = true;
-    const box = $('#ta-ai-alerts');
-    if (box) { box.hidden = false; box.innerHTML = alertsHtml(); bindAlerts(); }
-    try {
-      const res = await post(`${base()}/ai-alerts`, {days, force, use_llm: useLlm, membership_key: member.membership_key});
-      if (mine !== alertsSeq) return;
-      alertsData = res;
-      if (useLlm && res.source === 'llm') toast(`已生成 ${res.alerts.length} 条课前提醒`);
-    } catch (err) {
-      if (mine === alertsSeq) showError(err);
-    } finally {
-      if (mine === alertsSeq) {
-        alertsLoading = false;
-        if (box) { box.innerHTML = alertsHtml(); bindAlerts(); }
-      }
-    }
-  }
-
-  function bindAlerts() {
-    const box = $('#ta-ai-alerts');
-    if (!box) return;
-    $('#ta-run-step5')?.addEventListener('click', run(() => loadAlerts({useLlm: true, force: true})));
-    $('#ta-copy-brief')?.addEventListener('click', run(async () => {
-      if (!alertsData?.lecture_brief) return;
-      await navigator.clipboard?.writeText(alertsData.lecture_brief);
-      toast('已复制课前讲评提要');
-    }));
-    box.querySelectorAll('[data-adopt-alert]').forEach(btn => {
-      btn.onclick = () => {
-        const item = alertsData?.alerts?.[Number(btn.dataset.adoptAlert)];
-        if (!item?.erratum_draft) return;
-        const d = item.erratum_draft;
-        draft = {
-          course: d.course || '数据库系统概论',
-          point: d.point || '',
-          wrong_claim: d.wrong_claim || '',
-          correct_claim: d.correct_claim || '',
-          basis: d.basis || '',
-        };
-        render();
-        $('#er-form [name=wrong_claim]')?.focus();
-        $('#er-panel')?.scrollIntoView({block: 'start'});
-        toast('已填入勘误表单');
-      };
-    });
   }
 
   /* ———— 学情简报 ———— */
@@ -134,7 +37,7 @@
     const todo = b.untriaged.length ? `<ul class="br-todo">${b.untriaged.map((c, i) => `<li><span>${c.members} 人 · ${esc(c.point || '未归类')}：${esc(tidy(c.text).slice(0, 80))}</span>
         <button type="button" class="text-button" data-triage="${i}">整理成勘误</button></li>`).join('')}</ul>` : '';
     return `<div class="panel-head"><div><p class="eyebrow">${esc(b.group)} · 成员 ${b.members} · 已同步 ${b.synced_members}</p><h2 id="br-title">学情简报</h2>
-        <p class="muted">匿名统计 · 近 ${b.days} 天 ${b.recent.members} 人更新</p></div>
+        <p class="muted">近 ${b.days} 天 ${b.recent.members} 人更新</p></div>
       <div class="gc-actions"><div class="seg" role="radiogroup" aria-label="统计范围">${[7, 30].map(d => `<label><input type="radio" name="br-days" value="${d}" ${d === days ? 'checked' : ''}><span>近 ${d} 天</span></label>`).join('')}</div>
         <button type="button" class="small-button" id="br-export">导出简报</button></div></div>
       <div class="br-grid"><section><h3>高频卡点知识点</h3>${stuck}</section><section><h3>高频 AI 误答</h3>${wrong}</section></div>
@@ -170,8 +73,7 @@
           ${h.lineage.fix ? `<button type="button" class="text-button" data-undo="${h.lineage.fix.fix_id}">撤销修订</button>` : ''}</div>
         ${lineageHtml(h)}</li>`).join('')}</ol>
       <div class="er-scan-actions">${open.length ? `<button type="button" class="button" data-fix="${e.erratum_key}">修订选中的回答</button>` : ''}
-        ${s.verified ? '' : `<button type="button" class="small-button" data-verify="${e.erratum_key}">AI 复核</button>`}
-        <small class="field-hint">修订将添加纠错批注、更新受影响的复习卡并重置进度，随时可撤销</small></div></div>`;
+        ${s.verified ? '' : `<button type="button" class="small-button" data-verify="${e.erratum_key}">AI 复核</button>`}</div></div>`;
   }
 
   function erratumHtml(e) {
@@ -195,9 +97,9 @@
     const d = draft || {};
     return `<form id="er-form" class="er-form"><div class="er-form-row"><label>课程<input name="course" required maxlength="60" value="${esc(d.course || '数据库系统概论')}"></label>
         <label>知识点<input name="point" maxlength="60" value="${esc(d.point || '')}" placeholder="选填"></label></div>
-      <label>错误说法<textarea name="wrong_claim" required minlength="4" maxlength="200" rows="2" placeholder="粘贴 AI 错误原话，便于本机回扫匹配">${esc(d.wrong_claim || '')}</textarea></label>
-      <label>正确说法<textarea name="correct_claim" required minlength="4" maxlength="400" rows="2" placeholder="填写正确结论">${esc(d.correct_claim || '')}</textarea></label>
-      <label>依据<input name="basis" maxlength="200" placeholder="如：教材第 11 章 11.4 节（选填）" value="${esc(d.basis || '')}"></label>
+      <label>错误说法<textarea name="wrong_claim" required minlength="4" maxlength="200" rows="2" placeholder="AI 的原话">${esc(d.wrong_claim || '')}</textarea></label>
+      <label>正确说法<textarea name="correct_claim" required minlength="4" maxlength="400" rows="2" >${esc(d.correct_claim || '')}</textarea></label>
+      <label>依据<input name="basis" maxlength="200" placeholder="如：教材 11.4 节（选填）" value="${esc(d.basis || '')}"></label>
       <div class="er-actions"><button class="button">提交勘误</button><button type="button" class="text-button" id="er-cancel">取消</button>
         <small class="field-hint">另有一名成员或创建者同意后生效</small></div></form>`;
   }
@@ -212,18 +114,8 @@
         b.onclick = () => document.querySelector(b.dataset.jump)?.scrollIntoView({behavior: 'smooth', block: 'start'});
       });
     }
-    const alertsBox = $('#ta-ai-alerts');
-    if (alertsBox) {
-      const showAlerts = Boolean(brief) && (document.documentElement.dataset.portal === 'teacher' || brief.role === 'owner');
-      alertsBox.hidden = !showAlerts;
-      if (showAlerts) {
-        alertsBox.innerHTML = alertsHtml();
-        bindAlerts();
-      }
-    }
     $('#br-panel').innerHTML = brief ? briefHtml(brief) : '';
-    $('#er-panel').innerHTML = `<div class="panel-head"><div><h2 id="er-title">AI 勘误</h2>
-        <p class="muted">已确认的 AI 错误说法，本机回扫并仅上报计数</p></div>
+    $('#er-panel').innerHTML = `<div class="panel-head"><div><h2 id="er-title">AI 勘误</h2></div>
         <button type="button" class="button" id="er-new" ${draft ? 'hidden' : ''}>提交勘误</button></div>
       ${draft ? formHtml() : ''}
       ${errata.length ? `<ol class="er-list">${errata.map(erratumHtml).join('')}</ol>` : '<p class="gc-empty">暂无勘误</p>'}`;
@@ -239,13 +131,17 @@
     const br = $('#br-panel'), er = $('#er-panel');
     br.querySelectorAll('[name=br-days]').forEach(r => r.onchange = run(async () => { days = Number(r.value); await load(false); }));
     $('#br-export')?.addEventListener('click', run(exportBrief));
-    br.querySelectorAll('[data-triage]').forEach(b => b.onclick = () => {
+    br.querySelectorAll('[data-triage]').forEach(b => b.onclick = run(async () => {
       const c = brief.untriaged[Number(b.dataset.triage)];
-      draft = {course: c.course, point: c.point, wrong_claim: tidy(c.text).replace(/^AI (?:说|误答)「?/, '').split(/」|，不对|；正确|\n/)[0].slice(0, 200), correct_claim: ''};
+      b.disabled = true; b.textContent = '整理中…';
+      try {
+        draft = await post(`${base()}/draft`, {course: c.course || '数据库系统概论', point: c.point, text: tidy(c.text).slice(0, 400),
+          members: c.members, membership_key: member.membership_key});
+      } finally { b.disabled = false; b.textContent = '整理成勘误'; }
       render();
-      $('#er-form [name=wrong_claim]').focus();
+      $('#er-form [name=correct_claim]').focus();
       $('#er-panel').scrollIntoView({block: 'start'});
-    });
+    }));
     $('#er-new')?.addEventListener('click', () => { draft = {}; render(); $('#er-form [name=wrong_claim]').focus(); });
     $('#er-cancel')?.addEventListener('click', () => { draft = null; render(); });
     $('#er-form')?.addEventListener('submit', run(async ev => {
@@ -315,19 +211,16 @@
     if (mine !== sequence) return;
     errata = list.items; brief = b;
     render();
-    if (document.documentElement.dataset.portal === 'teacher' || b.role === 'owner') {
-      if (!alertsData) loadAlerts({useLlm: false, force: false});
-    }
   }
 
   async function setGroup(next) {
     const panels = [$('#br-panel'), $('#er-panel')];
     if (!panels[0]) return;
-    if (member?.membership_key !== next?.membership_key) { scans = {}; draft = null; alertsData = null; }
+    if (member?.membership_key !== next?.membership_key) { scans = {}; draft = null; }
     member = next;
     panels.forEach(p => { p.hidden = !member; });
-    const head = $('#ta-masthead'), alertsBox = $('#ta-ai-alerts');
-    if (!member) { if (head) head.hidden = true; if (alertsBox) alertsBox.hidden = true; }
+    const head = $('#ta-masthead');
+    if (!member && head) head.hidden = true;
     if (member) await load(false);
   }
   window.groupErrata = {setGroup, load};

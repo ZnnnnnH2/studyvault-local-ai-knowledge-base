@@ -72,15 +72,14 @@
     const c = data.counts;
     const courses = data.courses.length > 1
       ? `<label class="gc-filter">课程 <select id="sc-course"><option value="">全部</option>${data.courses.map(x => `<option ${x === course ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>` : '';
-    host().innerHTML = `<div class="view-head"><p class="muted">基于历史提问原话闭卷作答，交卷后对照参考回答</p>${courses}</div>
+    host().innerHTML = `<div class="view-head">${courses}</div>
       <div class="gc-stats"><div class="stuck"><strong>${c.owed}</strong><span>待验证</span></div><div class="wrong"><strong>${c.relapsed}</strong><span>需重验</span></div>
         <div><strong>${c.checking}</strong><span>验证中</span></div><div><strong>${c.cleared}</strong><span>已验证</span></div></div>
       ${data.items.length ? chart(data.items) : ''}
       <div id="sc-work" aria-live="polite"></div>
       ${data.items.length ? `<div class="table-scroll"><table class="sc-table"><caption class="sr-only">各知识点的提问记录与验证状态</caption>
         <thead><tr><th scope="col">知识点</th><th scope="col">提问记录</th><th scope="col">复习卡通过</th><th scope="col">闭卷通过</th><th scope="col">状态</th><th scope="col"><span class="sr-only">操作</span></th></tr></thead>
-        <tbody>${data.items.map(row).join('')}</tbody></table></div>
-        <p class="field-hint">规则：末次提问后在不同日期通过 2 次闭卷即为已验证；再次提问将转为需重验</p>`
+        <tbody>${data.items.map(row).join('')}</tbody></table></div>`
         : '<p class="gc-empty">暂无已归类知识点的会话</p>'}`;
     $('#sc-course')?.addEventListener('change', run(async e => { course = e.target.value; await load(); }));
     host().querySelectorAll('[data-start]').forEach(b => b.onclick = run(() => start(Number(b.dataset.start))));
@@ -108,9 +107,9 @@
     const work = $('#sc-work');
     work.innerHTML = `<section class="panel sc-card" aria-labelledby="sc-q"><p class="eyebrow">${esc(point.point_name)} · 闭卷作答</p>
       <h3 id="sc-q">${esc(prompt.content.length > 400 ? prompt.content.slice(0, 400) + '…' : prompt.content)}</h3>
-      <p class="muted">来自《${esc(prompt.title)}》，先写下你的回答再核对</p>
+      <p class="muted">来自《${esc(prompt.title)}》</p>
       <form id="sc-form"><label class="sr-only" for="sc-answer">你的作答</label>
-        <textarea id="sc-answer" rows="5" maxlength="4000" required placeholder="写下核心要点或反例"></textarea>
+        <textarea id="sc-answer" rows="5" maxlength="4000" required></textarea>
         <div class="sc-actions"><button class="button">交卷并查看参考回答</button><button type="button" class="text-button" id="sc-cancel">取消</button></div></form></section>`;
     $('#sc-cancel').onclick = () => { current = null; work.innerHTML = ''; };
     $('#sc-form').onsubmit = run(submit);
@@ -124,7 +123,7 @@
     if (!answer) return;
     const made = await post('/api/selfcheck/attempts', {point_id: current.point_id, prompt_message_id: current.prompt.message_id, answer});
     const refs = made.reference.map((r, i) => `<div class="sc-ref${r.corrections.length ? ' wrong' : ''}">
-        ${r.corrections.length ? `<p class="sc-warn">该回答已标记为 AI 答错，请以更正为准</p>${r.corrections.map(c => `<p class="sc-fix">${esc(c)}</p>`).join('')}` : ''}
+        ${r.corrections.length ? `<p class="sc-warn">已标记为 AI 答错</p>${r.corrections.map(c => `<p class="sc-fix">${esc(c)}</p>`).join('')}` : ''}
         <div class="sc-ai" data-ref="${i}">${esc(r.content)}</div></div>`).join('');
     $('#sc-form').outerHTML = `<div class="sc-compare"><div><h4>你的作答</h4><p class="sc-mine">${esc(answer)}</p></div>
       <div><h4>历史 AI 回答</h4>${refs || '<p class="muted">无对应 AI 回答</p>'}</div></div>
@@ -133,7 +132,7 @@
     $('#sc-work').querySelectorAll('[data-ref]').forEach(node => window.StudyRender?.render(node, made.reference[Number(node.dataset.ref)].content));
     $('#sc-work').querySelectorAll('[data-grade]').forEach(b => b.onclick = run(async () => {
       const point = await post(`/api/selfcheck/attempts/${made.attempt_id}/grade`, {outcome: b.dataset.grade});
-      toast(b.dataset.grade === 'pass' ? `已记录，${STATE[point.state].label}` : '已记录，下次再测');
+      toast(b.dataset.grade === 'pass' ? `已记录，${STATE[point.state].label}` : '已记录');
       current = null;
       await load();
     }));

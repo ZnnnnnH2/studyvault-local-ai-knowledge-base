@@ -36,9 +36,6 @@
     const points = vState.kind === 'points';
     $('#vocab-course').classList.toggle('hidden', !points);
     $('#vocab-title').textContent = points ? '知识点词库' : '标签词库';
-    $('#vocab-description').textContent = points
-      ? '知识点按课程区分，只能合并同一课程的知识点'
-      : '新建时会提示名称相近的词条，比如“外键”和“外键约束”';
     $('#vocab-create-name').placeholder = points ? '新知识点名称' : '新标签名称';
     $('#vocab-create-form button').textContent = points ? '新建知识点' : '新建标签';
   }

@@ -168,7 +168,7 @@ def brief_markdown(name: str, b: dict[str, Any]) -> str:
     scope = f"{b['course']} · " if b["course"] else ""
     lines = [f"# {name} · 学情简报（{stamp}）", "",
              f"{scope}已同步 {b['synced_members']}/{b['members']} 人 · "
-             f"近 {b['days']} 天 {b['recent']['members']} 人更新（{b['recent']['items']} 条）· 匿名统计", "",
+             f"近 {b['days']} 天 {b['recent']['members']} 人更新（{b['recent']['items']} 条）", "",
              "## 高频卡点知识点", ""]
     if b["top_stuck"]:
         for i, t in enumerate(b["top_stuck"], 1):
@@ -190,7 +190,6 @@ def brief_markdown(name: str, b: dict[str, Any]) -> str:
     if b["untriaged"]:
         lines += ["", "## 待整理的多人误答", ""]
         lines += [f"- {c['members']} 人 · {c['point'] or '未归类'}：{c['text']}" for c in b["untriaged"]]
-    lines += ["", "> 勘误经组内确认后生效；回扫仅在成员本机运行，小组仅统计人数。"]
     return "\n".join(lines) + "\n"
 
 

@@ -51,7 +51,6 @@
         <div><h2>${escapeHtml(group.point_name)}</h2><p class="muted">${escapeHtml(group.course_name)} · ${counts}</p></div>
         ${group.priority ? `<div class="eb-priority"><span>优先级 ${group.priority}</span><i style="--w:${width}%"></i></div>` : ''}
       </header>
-      ${group.priority && group.priority === top ? '<details class="eb-why"><summary>排序规则</summary>权重：未掌握疑问 ×3 · AI 答错 ×2 · 常错卡 ×2 · 逾期卡 ×1</details>' : ''}
       ${group.point_id === null ? '<p class="eb-unclassified">未归类知识点 <button class="text-button eb-classify" type="button">AI 归类</button></p>' : ''}
       <ol class="eb-items">${group.items.map(itemHtml).join('')}</ol>
     </section>`;
@@ -77,7 +76,7 @@
     if (select.options.length <= 1) select.innerHTML = '<option value="">全部课程</option>' + courses.filter(c => c.course_code !== 'GEN').map(c => `<option value="${c.course_id}">${escapeHtml(c.course_name)}</option>`).join('');
     $('#eb-summary').innerHTML = summaryHtml(data.summary);
     const top = Math.max(0, ...data.groups.map(g => g.priority));
-    const empty = filters.status === 'mastered' ? '暂无已掌握错题' : '暂无未掌握错题<br><span class="muted">可在会话阅读页添加疑问或 AI 答错批注</span><br><button class="text-button eb-go-library" type="button">前往会话库</button>';
+    const empty = filters.status === 'mastered' ? '暂无已掌握错题' : '暂无未掌握错题<br><button class="text-button eb-go-library" type="button">前往会话库</button>';
     $('#eb-groups').innerHTML = data.groups.length ? data.groups.map(g => groupHtml(g, top)).join('') : `<div class="empty-state">${empty}</div>`;
     $('#eb-groups').setAttribute('aria-busy', 'false');
     $$('#eb-groups .eb-source').forEach(button => button.onclick = run(() => openLibraryMessage(button.dataset.cid, button.dataset.mid)));
@@ -144,12 +143,12 @@
     if (!data.total) {
       return `<header class="eb-inbox-head"><div>
         <h2 id="eb-inbox-title" tabindex="-1">${scanned ? '暂无待确认错题' : '自动筛查'}</h2>
-        <p>${scanned ? history : '筛查会话中的 AI 误答与未解疑问'}</p></div>
+        ${scanned && history ? `<p>${history}</p>` : ''}</div>
         <div class="eb-inbox-tools"><button class="small-button" type="button" data-scan>${scanned ? '重新筛查' : '开始筛查'}</button>${scanned ? '<button class="text-button" type="button" data-close>收起</button>' : ''}</div></header>`;
     }
     return `<header class="eb-inbox-head"><div>
       <h2 id="eb-inbox-title" tabindex="-1">待确认错题 <span id="eb-inbox-count" class="pill">${data.total}</span></h2>
-      <p>自动筛查候选项，确认后加入错题本</p></div>
+      ${history ? `<p>${history}</p>` : ''}</div>
       <div class="eb-inbox-tools"><button class="small-button" type="button" data-scan>重新筛查</button></div></header>`;
   }
   let inboxClosed = false;

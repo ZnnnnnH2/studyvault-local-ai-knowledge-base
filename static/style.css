@@ -547,7 +547,6 @@ mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1
 .vocab-panel { padding: 22px 24px; }
 .vocab-panel .panel-head { align-items: flex-start; }
 .vocab-panel .panel-head p { margin-top: 5px; font-size: var(--fs-xs); max-width: 720px; }
-.vocab-note { margin: -2px 0 12px; padding-left: 10px; border-left: 2px solid var(--line-strong); font-size: var(--fs-xs); }
 .vocab-create-form { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 6px; }
 .vocab-create-form input { flex: 1; min-width: 240px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font: inherit; background: var(--surface); color: var(--ink); }
 .vocab-create-form .button { padding: 8px 15px; }

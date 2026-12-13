@@ -1,23 +1,18 @@
-"""STEP 5 AI 辅助模块：导入后抽取与关键词过滤、面向教师/助教的智能教学提醒、学生操作台摘要。
+"""STEP 5 模型的三处用法：导入后抽关键词和疑点，助教把多人误答整理成勘误草稿，学生端侧栏计数。
 
-设计原则：
-1. 隐私边界不变：学生端发给模型前先走 privacy.redact；教师/助教端只发送小组级聚合统计与匿名摘要，
-   绝不发送任何学生的原始对话内容或身份昵称。
-2. 离线可兜底：未配置大模型密钥或网络超时时，平滑退回本机规则抽取与关键词过滤，保证演示与单测稳健。
-3. 人工最终决定：抽取出的候选进入 mistake_candidate (PROPOSED) 与 conversation_point (PROPOSED)，
-   教师提醒生成的勘误草稿由助教确认后才正式发布。
+- 学生端发给模型前先走 privacy.redact；勘误草稿只发送已同步到小组的那一句记录。
+- 没配密钥或调用失败时退回本机规则。
+- 模型的结果只进待确认：疑点写 mistake_candidate (PROPOSED)，知识点写 conversation_point (PROPOSED)，
+  勘误草稿填进表单，由助教改完再提交。
 """
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 import sqlite3
-import time
 from collections import Counter
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 import group_insights
@@ -44,11 +39,10 @@ DOMAIN_HINTS = [
     "检查点", "查询优化", "执行计划", "选择率", "连接顺序", "哈希连接", "归并连接",
 ]
 
-IMPORT_ANALYZE_PROMPT = """请分析以下已脱敏的课程学习对话，以平实、简洁的陈述风格输出结果（避免公文套话，也不要过度口语化）：
-1. 关键词与噪声分离：提取 3-6 个课程关键词（kept_keywords），列出对话中的寒暄/无实质内容词（filtered_noise），给出有效信息占比 signal_score（0-100 整数）。
-2. 归类与摘要：从下方课程和知识点目录中选择最匹配的 course 和 point（优先复用已有名称），用一句简洁的话概括核心讨论内容（ai_summary，35 字以内）。
-3. 疑点筛查：识别对话中「AI 回答与教材/标准不符或明显错误」（type="CORRECTION"）以及「对话结束时提问者仍未理解」（type="QUESTION"）的位置；若无则返回空数组。每条需注明 seq_no、简明原因 reason 和可直接入库的笔记文本 suggestion。
-若该问题具有共性教学风险，在 teaching_signal 中用一句话说明；否则留空字符串。
+IMPORT_ANALYZE_PROMPT = """下面是已脱敏的课程学习对话。逐段给出：
+1. kept_keywords：3-6 个课程关键词；filtered_noise：对话里的寒暄和没有内容的词。
+2. course、point：从下方目录里选最匹配的课程和知识点，尽量用已有名称。
+3. findings：AI 回答和教材或标准不符的位置（type="CORRECTION"），以及对话结束时提问的人还没弄懂的位置（type="QUESTION"）；没有就给空数组。每条写 seq_no、原因 reason、存进笔记的一句话 suggestion。
 
 可选课程与已有知识点：
 {catalog}
@@ -56,71 +50,42 @@ IMPORT_ANALYZE_PROMPT = """请分析以下已脱敏的课程学习对话，以�
 待分析对话：
 {conversations}
 
-只输出合法 JSON，不要附加其他说明：
+只输出 JSON，不要别的内容：
 {{
   "items": [
     {{
       "conversation_id": 1,
       "course": "数据库系统概论",
       "point": "事务与并发",
-      "signal_score": 88,
       "kept_keywords": ["可重复读", "幻读", "SQL-92"],
       "filtered_noise": ["请问一下", "谢谢"],
-      "ai_summary": "辨析可重复读在 SQL 标准与 MySQL InnoDB 中的幻读行为差异。",
-      "teaching_signal": "易将 MySQL InnoDB 实现当作 SQL 标准定义",
       "findings": [
         {{
           "type": "CORRECTION",
           "seq_no": 2,
-          "reason": "将 MySQL InnoDB 避免幻读的实现说成了 SQL 标准要求",
-          "suggestion": "SQL 标准中可重复读允许幻读，避免幻读是 MySQL InnoDB 的具体实现。"
+          "reason": "把 MySQL InnoDB 避免幻读的做法说成了 SQL 标准",
+          "suggestion": "SQL 标准中可重复读允许幻读，避免幻读是 MySQL InnoDB 的实现。"
         }}
       ]
     }}
   ]
 }}"""
 
-TEACHER_ALERTS_PROMPT = """请根据以下学习小组的匿名汇总数据（仅包含人数统计、高频卡点与勘误摘要，不含学生原话及昵称），为授课教师与助教生成课前提醒。
-行文风格要求：平实、克制、直接陈述事实，像认真整理教研简报的人。禁止公文黑话（如“赋能”“闭环”“反哺”“抓手”“口径预警”），也禁止过度口语化或指导界面操作（如“顺嘴提一嘴”“点右边”“帮着写”“中招”）。
 
-小组汇总数据：
-{payload}
+ERRATUM_DRAFT_PROMPT = """学习小组里有 {members} 名同学在错题本里记下了同一处 AI 回答错误。下面是同步到小组的记录，没有聊天原文。
 
-要求：
-1. 生成 3-4 条课前提醒（alerts），按紧急程度排序（high / medium / watch）。
-2. category 仅从 ["AI 答错", "高频卡点", "待确认勘误", "修订跟进"] 中选择。
-3. 每条包含：简明标题 title（18 字内）、事实说明 detail（55 字内，语句完整）、影响范围 affected（如 "3 人未掌握"）、处理建议 suggested_action（一句具体可执行的教学或审核建议）。
-4. 若某条提醒对应“多人遇到同一 AI 错误且尚未建立勘误”，补充 erratum_draft（含 course, point, wrong_claim, correct_claim, basis）；其余情况 erratum_draft 为 null。
-5. 提取 4-7 个近期高频卡点词放入 focus_keywords，并撰写一段 60-90 字的 lecture_brief 作为课前 2-3 分钟的讲评提要。
+课程：{course}
+知识点：{point}
+记录：
+{text}
 
-只输出合法 JSON：
-{{
-  "lecture_brief": "...",
-  "focus_keywords": ["可重复读与幻读", "NOT IN 与 NULL"],
-  "alerts": [
-    {{
-      "priority": "high",
-      "category": "AI 答错",
-      "title": "...",
-      "detail": "...",
-      "affected": "...",
-      "suggested_action": "...",
-      "erratum_draft": {{
-        "course": "数据库系统概论",
-        "point": "...",
-        "wrong_claim": "...",
-        "correct_claim": "...",
-        "basis": "..."
-      }}
-    }}
-  ]
-}}"""
-
-_ALERT_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
-ALERT_CACHE_TTL = 600.0
+整理成一条勘误。只输出 JSON，不要别的内容：
+{{"wrong_claim": "AI 的错误说法，尽量用记录里的原话，200 字以内",
+  "correct_claim": "按教材的正确说法，一两句，400 字以内",
+  "basis": "教材章节或标准条款，拿不准就留空字符串"}}"""
 
 
-def _local_keywords(text: str, point_name: str | None = None) -> tuple[list[str], list[str], int]:
+def _local_keywords(text: str, point_name: str | None = None) -> tuple[list[str], list[str]]:
     """Deterministic keyword extraction & conversational noise filtering."""
     lower = text.lower()
     kept: list[str] = []
@@ -140,104 +105,14 @@ def _local_keywords(text: str, point_name: str | None = None) -> tuple[list[str]
             if len(kept) >= 5:
                 break
     noise = [n for n in NOISE_TERMS if n in text][:5]
-    score = min(98, max(35, 52 + len(kept) * 8 - len(noise) * 4))
-    return kept[:6], noise, score
+    return kept[:6], noise
 
 
-def _fallback_teacher_alerts(brief_data: dict[str, Any], summary_data: dict[str, Any]) -> dict[str, Any]:
-    """Deterministic teaching alerts synthesized from group aggregates when offline."""
-    alerts: list[dict[str, Any]] = []
-    focus_keywords: list[str] = []
-
-    for c in brief_data.get("untriaged", [])[:2]:
-        point = c.get("point") or "未归类"
-        if point not in focus_keywords:
-            focus_keywords.append(point)
-        raw_text = group_insights.TEMPLATE.sub("", c.get("text") or "").strip()
-        wrong = re.sub(r"^AI (?:说|误答)「?", "", raw_text).split("」")[0][:120]
-        alerts.append({
-            "priority": "high",
-            "category": "AI 答错",
-            "title": f"{point}：多人遇到相似误答",
-            "detail": f"{c['members']} 人标记此处 AI 误答，尚未建立小组勘误。",
-            "affected": f"{c['members']} 人 · 待立勘误",
-            "suggested_action": "核对教材后整理为勘误，供全组回扫。",
-            "erratum_draft": {
-                "course": c.get("course") or "数据库系统概论",
-                "point": point,
-                "wrong_claim": wrong if len(wrong) >= 4 else f"{point}相关表述与教材口径不符",
-                "correct_claim": "",
-                "basis": "教材对应章节",
-            },
-        })
-
-    for e in brief_data.get("pending_errata", [])[:2]:
-        point = e.get("point") or e.get("course")
-        if point and point not in focus_keywords:
-            focus_keywords.append(point)
-        alerts.append({
-            "priority": "high",
-            "category": "待确认勘误",
-            "title": f"{point}：待确认勘误",
-            "detail": f"成员提交「{e['wrong_claim'][:32]}」，等待核对确认。",
-            "affected": f"{e['agree']} 人同意 · 待确认",
-            "suggested_action": "对照教材审核确认，确认后成员可回扫本机会话。",
-            "erratum_draft": None,
-        })
-
-    for t in brief_data.get("top_stuck", [])[:2]:
-        point = t.get("point") or "未归类"
-        if point not in focus_keywords:
-            focus_keywords.append(point)
-        alerts.append({
-            "priority": "medium" if t.get("stuck", 0) >= 2 else "watch",
-            "category": "高频卡点",
-            "title": f"{point}：高频未掌握",
-            "detail": f"{t['stuck']} 人未掌握（疑问 {t['question']} · AI 答错 {t['correction']} · 常错卡 {t['card']}）。",
-            "affected": f"{t['stuck']} 人未掌握 · {t['cleared']} 人已掌握",
-            "suggested_action": "课前结合典型例题集中讲评。",
-            "erratum_draft": None,
-        })
-
-    for e in brief_data.get("top_errata", [])[:1]:
-        unfixed = max(0, e.get("hit_members", 0) - e.get("fixed_members", 0))
-        point = e.get("point") or e.get("course")
-        if point and point not in focus_keywords:
-            focus_keywords.append(point)
-        if unfixed > 0:
-            alerts.append({
-                "priority": "watch",
-                "category": "修订跟进",
-                "title": f"{point}：仍有成员未修订",
-                "detail": f"已确认勘误命中 {e['hit_members']} 人历史回答，其中 {e['fixed_members']} 人已修订。",
-                "affected": f"命中 {e['hit_members']} 人 · {unfixed} 人未修订",
-                "suggested_action": "提醒受影响成员回扫并更新对应复习卡。",
-                "erratum_draft": None,
-            })
-
-    if not alerts:
-        alerts.append({
-            "priority": "watch",
-            "category": "学情概览",
-            "title": "近期暂无集中卡点",
-            "detail": "待更多成员同步错题本后，将自动汇总高频卡点与共性 AI 误答。",
-            "affected": f"已同步 {brief_data.get('synced_members', 0)}/{brief_data.get('members', 0)} 人",
-            "suggested_action": "提醒成员定期同步错题本。",
-            "erratum_draft": None,
-        })
-
-    top_names = "、".join(t["point"] for t in brief_data.get("top_stuck", [])[:3] if t.get("point")) or "近期章节"
-    brief_line = (
-        f"近 {brief_data.get('days', 7)} 天，{brief_data.get('synced_members', 0)}/{brief_data.get('members', 0)} 名成员已同步错题本。"
-        f"高频卡点集中在「{top_names}」，建议课前辨析教材定义与常见 AI 混淆点，并提醒受影响同学回扫修订复习卡。"
-    )
-    return {
-        "source": "rule",
-        "model": None,
-        "lecture_brief": brief_line,
-        "focus_keywords": focus_keywords[:6] or ["事务与并发", "索引优化", "SQL 空值语义"],
-        "alerts": alerts[:4],
-    }
+def _rule_wrong_claim(text: str) -> str:
+    """Take the AI's claim out of a synced one-line record such as 「AI 说「…」，不对…」."""
+    raw = group_insights.TEMPLATE.sub("", text or "").strip()
+    raw = re.sub(r"^AI (?:说|误答)「?", "", raw)
+    return re.split(r"」|，不对|；正确|\n", raw)[0].strip()[:200]
 
 
 class ImportAnalyzeIn(BaseModel):
@@ -247,10 +122,11 @@ class ImportAnalyzeIn(BaseModel):
     use_llm: bool = True
 
 
-class TeacherAlertsIn(BaseModel):
-    days: int = Field(7, ge=1, le=120)
-    course: str = Field("", max_length=60)
-    force: bool = False
+class ErratumDraftIn(BaseModel):
+    course: str = Field(..., min_length=1, max_length=60)
+    point: str | None = Field(None, max_length=60)
+    text: str = Field(..., min_length=1, max_length=400)
+    members: int = Field(1, ge=1, le=1000)
     use_llm: bool = True
     membership_key: str | None = Field(None, pattern=r"^[0-9a-f]{64}$")
 
@@ -424,24 +300,16 @@ def create_router(sv: Any) -> APIRouter:
                 ai = llm_items.get(cid)
                 rule_cands = mistake_detect.detect(b["messages"])
                 full_text = b["title"] + " " + " ".join(m["content"][:500] for m in b["messages"][:6])
-                local_kw, local_noise, local_score = _local_keywords(full_text, b["point_name"])
+                local_kw, local_noise = _local_keywords(full_text, b["point_name"])
 
                 if ai:
                     kept_kw = [str(k).strip()[:24] for k in (ai.get("kept_keywords") or []) if str(k).strip()][:6] or local_kw
                     filtered_noise = [str(n).strip()[:20] for n in (ai.get("filtered_noise") or []) if str(n).strip()][:6] or local_noise
-                    try:
-                        signal_score = max(0, min(100, int(ai.get("signal_score", local_score))))
-                    except (TypeError, ValueError):
-                        signal_score = local_score
                     point_name = str(ai.get("point") or b["point_name"] or "").strip()[:24] or None
-                    ai_summary = str(ai.get("ai_summary") or b["summary"] or "").strip()[:140]
-                    teaching_signal = str(ai.get("teaching_signal") or "").strip()[:120]
                     raw_findings = ai.get("findings") or []
                 else:
-                    kept_kw, filtered_noise, signal_score = local_kw, local_noise, local_score
+                    kept_kw, filtered_noise = local_kw, local_noise
                     point_name = b["point_name"]
-                    ai_summary = (b["summary"] or f"共 {len(b['messages'])} 条消息")[:140]
-                    teaching_signal = ""
                     raw_findings = [
                         {"type": rc["annotation_type"], "message_id": rc["message_id"],
                          "reason": rc["evidence"], "suggestion": rc["suggestion"]}
@@ -460,7 +328,7 @@ def create_router(sv: Any) -> APIRouter:
                     inserted_pt = db.execute(
                         """INSERT OR IGNORE INTO conversation_point(conversation_id, point_id, confidence, source, status, evidence)
                            VALUES(?, ?, 0.85, 'llm', 'PROPOSED', ?)""",
-                        (cid, point_id, f"导入分析：{ai_summary}"[:300]),
+                        (cid, point_id, ("导入分析 · " + "、".join(kept_kw))[:300]),
                     ).rowcount
                     added_points += inserted_pt
                     point_name = resolved_name
@@ -525,11 +393,8 @@ def create_router(sv: Any) -> APIRouter:
                     "course_name": b["course_name"],
                     "point_name": point_name or "待归类",
                     "message_count": len(b["messages"]),
-                    "signal_score": signal_score,
                     "kept_keywords": kept_kw,
                     "filtered_noise": filtered_noise,
-                    "ai_summary": ai_summary,
-                    "teaching_signal": teaching_signal,
                     "findings": findings_out,
                 })
 
@@ -550,9 +415,9 @@ def create_router(sv: Any) -> APIRouter:
             "items": items_out,
         }
 
-    @router.post("/api/study/groups/{mid}/errata/ai-alerts")
-    def teacher_alerts(mid: int, payload: TeacherAlertsIn | None = None) -> dict[str, Any]:
-        req = payload or TeacherAlertsIn()
+    @router.post("/api/study/groups/{mid}/errata/draft")
+    def erratum_draft(mid: int, payload: ErratumDraftIn) -> dict[str, Any]:
+        """Fill the erratum form from one shared AI-error record. Only the synced one-line record leaves this machine."""
         with sv.connect() as db:
             row = db.execute(
                 "SELECT * FROM local_group_membership WHERE membership_id=? AND owner_id=? AND server=?",
@@ -560,67 +425,25 @@ def create_router(sv: Any) -> APIRouter:
             ).fetchone()
         if not row:
             raise HTTPException(404, "非该小组成员")
-        group = dict(row)
-        if req.membership_key and study_share.membership_identity(row) != req.membership_key:
+        if payload.membership_key and study_share.membership_identity(row) != payload.membership_key:
             raise HTTPException(409, {"code": "GROUP_CHANGED", "message": "小组成员身份已变更，请刷新重试"})
 
-        query = study_share.parse.urlencode({"days": req.days, "course": req.course})
-        brief_data = study_share.group_request(f"/groups/{group['group_id']}/brief?{query}", token=group["member_token"])
-        summary_query = study_share.parse.urlencode({"course": req.course}) if req.course else ""
-        summary_data = study_share.group_request(
-            f"/groups/{group['group_id']}/issues/summary" + (f"?{summary_query}" if summary_query else ""),
-            token=group["member_token"],
-        )
-
-        # Fingerprint only aggregated group statistics (never raw private messages).
-        agg_payload = {
-            "group": brief_data.get("group"),
-            "days": brief_data.get("days"),
-            "members": brief_data.get("members"),
-            "synced_members": brief_data.get("synced_members"),
-            "top_stuck": brief_data.get("top_stuck", []),
-            "top_errata": [
-                {k: e[k] for k in ("course", "point", "wrong_claim", "correct_claim", "hit_members", "hit_cards", "fixed_members")}
-                for e in brief_data.get("top_errata", [])
-            ],
-            "pending_errata": [
-                {k: e[k] for k in ("course", "point", "wrong_claim", "correct_claim", "agree", "dispute", "status")}
-                for e in brief_data.get("pending_errata", [])
-            ],
-            "untriaged": brief_data.get("untriaged", []),
-            "totals": summary_data.get("totals", {}),
-        }
-        cache_key = hashlib.sha256(json.dumps(agg_payload, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
-        now = time.monotonic()
-        if not req.force and cache_key in _ALERT_CACHE:
-            ts, cached = _ALERT_CACHE[cache_key]
-            if now - ts < ALERT_CACHE_TTL:
-                return {**cached, "cached": True}
-
+        draft = {"course": payload.course, "point": payload.point or "",
+                 "wrong_claim": _rule_wrong_claim(payload.text), "correct_claim": "", "basis": ""}
         cfg = text2sql.llm_config()
-        if req.use_llm and cfg["api_key"]:
-            try:
-                prompt = TEACHER_ALERTS_PROMPT.format(payload=json.dumps(agg_payload, ensure_ascii=False, indent=2))
-                raw = text2sql._chat([{"role": "user", "content": prompt}], cfg, temperature=0.1)
-                parsed = text2sql._extract_json(raw)
-                alerts = [a for a in (parsed.get("alerts") or []) if isinstance(a, dict) and a.get("title")][:4]
-                if alerts:
-                    result = {
-                        "source": "llm",
-                        "model": cfg["model"],
-                        "cached": False,
-                        "lecture_brief": str(parsed.get("lecture_brief") or "").strip(),
-                        "focus_keywords": [str(k).strip() for k in (parsed.get("focus_keywords") or []) if str(k).strip()][:8],
-                        "alerts": alerts,
-                    }
-                    _ALERT_CACHE[cache_key] = (now, result)
-                    return result
-            except Exception as exc:  # noqa: BLE001
-                fb = _fallback_teacher_alerts(brief_data, summary_data)
-                fb["fallback_reason"] = str(exc)[:180]
-                return {**fb, "cached": False}
-
-        fb = _fallback_teacher_alerts(brief_data, summary_data)
-        return {**fb, "cached": False}
+        if not (payload.use_llm and cfg["api_key"]):
+            return {**draft, "source": "rule", "model": None}
+        prompt = ERRATUM_DRAFT_PROMPT.format(members=payload.members, course=payload.course,
+                                             point=payload.point or "未归类", text=payload.text)
+        try:
+            parsed = text2sql._extract_json(text2sql._chat([{"role": "user", "content": prompt}], cfg, temperature=0.0))
+        except Exception as exc:  # noqa: BLE001
+            return {**draft, "source": "rule", "model": None, "fallback_reason": str(exc)[:180]}
+        limits = {"wrong_claim": 200, "correct_claim": 400, "basis": 200}
+        for key, limit in limits.items():
+            value = str(parsed.get(key) or "").strip()[:limit]
+            if value:
+                draft[key] = value
+        return {**draft, "source": "llm", "model": cfg["model"]}
 
     return router

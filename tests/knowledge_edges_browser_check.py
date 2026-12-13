@@ -65,7 +65,7 @@ async def recover_and_edit(page, url):
                                      data={'previous':['W'*80],'title':'Z'*100,'keywords':['参照完整性']})
     assert edited.ok
     await dialog.get_by_role('button',name='保存匹配词').click()
-    await expect(dialog.get_by_role('alert')).to_contain_text('已被更新')
+    await expect(dialog.get_by_role('alert')).to_contain_text('这一章已更新')
     await expect(terms).to_have_value('外键')
     await dialog.get_by_role('button',name='载入最新匹配词').click()
     await expect(terms).to_have_value('参照完整性')

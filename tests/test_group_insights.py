@@ -16,8 +16,8 @@ class ClusterTest(DatabaseTest):
         self.assertNotEqual(group_insights.topic_key("操作系统", "SQL 与查询"), group_insights.topic_key("数据库系统概论", "SQL 与查询"))
 
     def test_template_words_do_not_glue_unrelated_errors(self):
-        texts = ["学生指出：课本说投影要去重\nAI 随后承认：你说得对，投影会去掉重复元组",
-                 "学生指出：HAVING 在分组之后\nAI 随后承认：你说得对，HAVING 在 GROUP BY 之后过滤",
+        texts = ["你：课本说投影要去重\nAI：你说得对，投影会去掉重复元组",
+                 "你：HAVING 在分组之后\nAI：你说得对，HAVING 在 GROUP BY 之后过滤",
                  "学生指出：投影应该去重吧\nAI 随后承认：抱歉，关系代数投影会去重"]
         rows = [{"content": t, "grams": group_insights.grams(t), "member_id": n, "resolved": 0, "kind": "correction"}
                 for n, t in enumerate(texts)]

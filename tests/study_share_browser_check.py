@@ -252,7 +252,7 @@ async def check(browser, base, second_base, capture=None):
     finally:
         await other.close()
     await page.locator("#ss-publish").click()
-    await expect(page.locator("#ss-review-status")).to_contain_text("其他窗口已更新")
+    await expect(page.locator("#ss-review-status")).to_contain_text("已在其他窗口更新")
     await expect(page.locator("#ss-chosen")).to_contain_text('两表约束的勘误')
     await page.locator("#ss-edit-target [data-latest]").click()
     await expect(page.locator("#ss-edit-target details")).to_contain_text("另一窗口已提交")

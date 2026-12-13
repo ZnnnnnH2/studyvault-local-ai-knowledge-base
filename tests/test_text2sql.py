@@ -72,7 +72,7 @@ class DatabaseText2SQLTest(unittest.TestCase):
                     'SELECT n FROM t WHERE n = 1 OR n < 0')
 
     def test_step_cap_while_fetching_is_a_clean_error(self):
-        with self.assertRaisesRegex(ValueError, '中止'):
+        with self.assertRaisesRegex(ValueError, '已停止'):
             text2sql.run_readonly(app.DB_PATH, self.LAZY_RUNAWAY)
 
     def test_vote_skips_candidate_that_hits_step_cap(self):

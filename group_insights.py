@@ -21,7 +21,7 @@ from typing import Any
 SIMILAR = 0.25
 KIND_LABEL = {"question": "疑问", "correction": "AI 答错", "card": "常错卡"}
 # Labels written by the error book or the import check, not by the student.
-TEMPLATE = re.compile(r"学生指出[:：]|AI ?随后承认[:：]|AI ?在后面自己更正[:：]|对话结束时还没弄懂[:：]|"
+TEMPLATE = re.compile(r"(?:^|\n)(?:你|AI|AI ?更正|其他成员发现)[:：]|学生指出[:：]|AI ?随后承认[:：]|AI ?在后面自己更正[:：]|对话结束时还没弄懂[:：]|"
                       r"这段对话里 ?\d+ ?次说没懂，最后一次[:：]|错误[:：]|正确[:：]|〔[^〕]{1,8}已隐去〕|"
                       # Courtesy and question words carry no topic.
                       r"你说得对|您说得对|说得没错|你是对的|抱歉|对不起|我(?:之前|前面|刚才)说错了|"

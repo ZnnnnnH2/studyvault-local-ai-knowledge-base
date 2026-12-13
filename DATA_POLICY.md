@@ -2,7 +2,14 @@
 
 StudyVault 把会话写进本地 SQLite，默认只在 `127.0.0.1` 提供服务。数据进来有两条路：扫描本机 AI 工具的会话目录（由 `app.py` 的 `SOURCE_ROOTS` 定义，可用 `*_DATA_ROOT` 环境变量覆盖），或由用户自己上传文件，包括 ChatGPT 网页版导出的 `conversations.json`。浏览器 Cookie、网页缓存、密码管理器和代理配置不在扫描范围内。
 
-导入时会移除运行时上下文，并对 password、token、authorization、账号、`*_KEY` 以及 `sk-`/`tp-` 形式的凭据做确定性脱敏。ChatGPT 导出里的工具调用、代码执行结果和隐藏的系统消息不会入库。
+脱敏规则集中在 `privacy.py`，分两级：
+
+- 凭据在导入时就替换成 `<已脱敏>`，个人库里也不保留：口令（“密码是 …”“password: …”）、`名称=值` 形式的 key、token、secret，常见密钥格式（`sk-`、GitHub、GitLab、Slack、AWS、Google、Hugging Face、JWT、Bearer），私钥块，带口令的链接，以及 vless、vmess、trojan 等代理分享链接。
+- 个人信息在个人库里保留原文，分享到小组、同步错题本和发布语料时才隐去：邮箱、手机号、身份证号、学号、自我介绍里的姓名、公网 IP 地址、主目录路径里的用户名、微信号和 QQ 号。分享时可以逐条选择保留。
+
+规则认不出真实姓名、学校、主机名这类词，可以写进本机词表 `.private_terms.local`（每行一个词，被 `.gitignore` 排除），小组同步和发布语料时一并隐去。
+
+导入时还会移除运行时上下文和 Agent 工具的包装内容（系统提示、IDE 打开文件的提示、技能说明、“Request interrupted”）。IDE 里选中的代码保留为“选中 文件名 第 N 行：…”，不带路径。ChatGPT 导出里的工具调用、代码执行结果和隐藏的系统消息不会入库。
 
 ## 什么会发给大模型
 
@@ -30,6 +37,18 @@ StudyVault 把会话写进本地 SQLite，默认只在 `127.0.0.1` 提供服务�
 
 这些对话由 `staging/generate_demo_corpus.py` 生成：课程、知识点、话题以及每段“AI 答错”对话里 AI 要说错的那句话由人手写，对话正文由大模型按话题写出，再由推理模型逐段核查，有计划外错误的会被修正后重新核查。它们不含真实人名、账号或私人对话，可以公开。
 
-真实的会话清单、标注和由其构建的数据库**只保存在本机**，绝不提交到版本库：`studyvault.db`、`staging/` 下除上述演示文件和脚本外的一切（包括 `staging/private_real_backup/`）都被 `.gitignore` 排除。删除本地数据时，停止服务后删除 `studyvault.db`，再运行 `python app.py --init` 建立空库；需要演示数据时执行 `--demo`。
+## 脱敏后的真实样本
 
-更新演示数据前，应确认新内容同样是合成的或已充分脱敏，不要把真实对话写进上述被跟踪的文件。导出接口生成的 JSON 和完整备份也应按本地数据处理，不上传到公共位置。
+`staging/real_sample_manifest.jsonl` 和 `staging/real_sample_annotations.jsonl` 是例外：作者从本机的 Claude Code 会话里挑出的 5 段学习会话（85 条消息），用来检验体检规则在真实说话方式上的表现（结果见 `eval/mistake_detect_result.md`）。运行 `python app.py --real-sample` 把它们加进当前库。处理方式：
+
+1. 只挑学习问答（后训练概念、PyTorch、注意力、学习方法、论文精读），不挑涉及服务器、账号、网络配置和未发表研究的会话；同一段会话里转入个人研究资料的部分整段不要。
+2. 用 `tools/export_real_sample.py` 导出：会话 ID 换成哈希，时间只保留到分钟，标题和摘要人工重写，正文过 `privacy.py` 的全部规则和本机词表。
+3. 人工逐条读完导出后的全文，再用 `tools/redact_corpus.py check` 扫描，没有命中才提交。
+
+以后要增加真实样本，按同样三步走，并且先征得会话作者同意。
+
+## 只在本机的数据
+
+除上面的真实样本外，真实的会话清单、标注和由其构建的数据库**只保存在本机**，绝不提交到版本库：`studyvault.db`、`staging/` 下除上述演示文件和脚本外的一切（包括 `staging/private_real_backup/`）都被 `.gitignore` 排除。删除本地数据时，停止服务后删除 `studyvault.db`，再运行 `python app.py --init` 建立空库；需要演示数据时执行 `--demo`。
+
+更新演示数据前，应确认新内容同样是合成的或已按上面三步脱敏。提交前对 `staging/` 和 `docs/` 跑一遍 `uv run python tools/redact_corpus.py check staging/*.jsonl docs/*.md`。导出接口生成的 JSON 和完整备份也应按本地数据处理，不上传到公共位置。

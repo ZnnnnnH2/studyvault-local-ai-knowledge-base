@@ -113,7 +113,7 @@ class ChatGPTArchiveTest(DatabaseTest):
         self.assertEqual(preview['counts'],{'NEW':2,'DUPLICATE':0,'INVALID':3})
         self.assertEqual(preview['default_selected'],[0,2])
         self.assertIn('第 1 条',preview['candidates'][1]['error'])
-        self.assertIn('额外内容',preview['candidates'][4]['error'])
+        self.assertIn('多余内容',preview['candidates'][4]['error'])
         path=self.directory/'mixed.zip'
         path.write_bytes(raw)
         with self.assertRaisesRegex(ValueError,'第 1 条'):
@@ -133,12 +133,12 @@ class ChatGPTArchiveTest(DatabaseTest):
         wrong=self.preview(('not-a-zip.zip',b'not a zip'),('materials.zip',packet([('user.json',{}),('folder/conversations.json',[first])])))
         self.assertEqual(wrong['counts']['INVALID'],2)
         self.assertIn('下载是否完整',wrong['candidates'][0]['error'])
-        self.assertIn('没有支持的会话 JSON',wrong['candidates'][1]['error'])
+        self.assertIn('没有会话 JSON',wrong['candidates'][1]['error'])
         dupes=packet([('conversations.json',[first]),('CONVERSATIONS.JSON',[first]),('conversations_01.json',[first])])
         result=self.preview(('重复文件.zip',dupes))
         self.assertEqual((result['counts']['INVALID'],result['counts']['NEW']),(2,1))
         wrong_source=self.preview(('ChatGPT.zip',dupes),platform='Codex')
-        self.assertIn('ChatGPT 来源平台',wrong_source['candidates'][0]['error'])
+        self.assertIn('请选择自动识别或 ChatGPT',wrong_source['candidates'][0]['error'])
 
     def test_shared_uncompressed_budget_and_ignored_attachments(self):
         first=export_fixture()[0]

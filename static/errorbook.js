@@ -110,11 +110,11 @@
   // What the student reads first: the finding itself, without the rule's boilerplate prefix.
   function candidateText(c) {
     if (c.rule === 'pushback_admitted') {
-      const [said, admitted] = c.suggestion.replace(/^学生指出：/, '').split('\nAI 随后承认：');
+      const [said, admitted] = c.suggestion.replace(/^你：/, '').split('\nAI：');
       return `<span class="eb-said">你：${escapeHtml(said)}</span>${admitted ? `<span class="eb-said">AI：${escapeHtml(admitted)}</span>` : ''}`;
     }
-    if (c.rule === 'self_corrected') return `<span class="eb-said">AI 更正：${escapeHtml(c.suggestion.replace(/^AI 在后面自己更正：/, ''))}</span>`;
-    if (c.rule === 'group_recheck') return escapeHtml(c.suggestion.replace(/^小组里有人发现 AI 在这个知识点说错过，这条回答可能也有同样的问题：/, '其他成员发现：'));
+    if (c.rule === 'self_corrected') return `<span class="eb-said">${escapeHtml(c.suggestion)}</span>`;
+    if (c.rule === 'group_recheck') return escapeHtml(c.suggestion);
     return escapeHtml(c.evidence);
   }
   function candidateHtml(c) {

@@ -196,14 +196,14 @@ def item_page(db,owner,item_id,receipt_id,category,offset,limit,focus_message_id
              JOIN conversation_source s ON s.source_id=c.source_id
              WHERE i.item_id=? AND b.owner_id=? AND c.owner_id=?""",(item_id,owner,owner)).fetchone()
     if not item:
-        raise HTTPException(404,"找不到这个导入项")
+        raise HTTPException(404,"导入项不存在")
     receipts = [dict(r) for r in db.execute("""SELECT receipt_id,mode,created_at FROM import_receipt
                               WHERE item_id=? ORDER BY receipt_id DESC""",(item_id,))]
     response = {**dict(item),"receipts":receipts,"offset":offset}
     if receipt_id is None and receipts:
         receipt_id = receipts[0]["receipt_id"]
     if receipt_id is not None and not any(r["receipt_id"]==receipt_id for r in receipts):
-        raise HTTPException(404,"本导入项没有这份写入记录")
+        raise HTTPException(404,"导入项里没有这条写入记录")
     if receipt_id is not None:
         archive = db.execute("SELECT archive_name,member_name,upload_position FROM import_receipt_archive WHERE receipt_id=?",(receipt_id,)).fetchone()
         if archive:
@@ -217,7 +217,7 @@ def item_page(db,owner,item_id,receipt_id,category,offset,limit,focus_message_id
         if focus_message_id is not None:
             target = db.execute("SELECT m.seq_no "+source+" AND m.message_id=?",(*params,focus_message_id)).fetchone()
             if not target or category not in {"","SOURCE"}:
-                raise HTTPException(404,"这条消息不在当前来源范围内")
+                raise HTTPException(404,"这条消息不属于当前来源")
             prior = db.execute("SELECT COUNT(*) "+source+" AND m.seq_no<?",(*params,target[0])).fetchone()[0]
             response["offset"] = offset = prior//limit*limit
         n = db.execute("SELECT COUNT(*) "+source,params).fetchone()[0]
@@ -251,7 +251,7 @@ def item_page(db,owner,item_id,receipt_id,category,offset,limit,focus_message_id
     if focus_message_id is not None:
         target = db.execute("SELECT r.ordinal"+source+" AND m.message_id=?",[*params,focus_message_id]).fetchone()
         if not target:
-            raise HTTPException(404,"这条消息不在该次写入与筛选范围内")
+            raise HTTPException(404,"这条消息不在本次写入的范围内")
         prior = db.execute("SELECT COUNT(*)"+source+" AND r.ordinal<?",[*params,target[0]]).fetchone()[0] if category else target[0]-1
         response["offset"] = offset = prior//limit*limit
     rows = db.execute("""SELECT r.file_position AS position,m.message_id,r.seq_at_import AS seq_no,r.outcome,r.before_main,
@@ -302,7 +302,7 @@ def message_sources(db,owner,message_id,offset,limit):
         LEFT JOIN message_model mm ON mm.message_id=m.message_id
         WHERE m.message_id=? AND c.owner_id=?""",(message_id,owner)).fetchone()
     if not message:
-        raise HTTPException(404,"找不到这条来源消息")
+        raise HTTPException(404,"来源消息不存在")
     # A branch transition for an omitted message is an event, but the file
     # does not acquire a source link merely because the current path changed.
     events = """WITH events AS (

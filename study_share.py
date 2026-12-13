@@ -7,8 +7,6 @@ import json
 import os
 import re
 import secrets
-import regex
-from bisect import bisect_left
 from functools import lru_cache
 from urllib import error, parse, request
 from typing import Annotated, Literal
@@ -17,6 +15,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, StringConstraints
 
 import citation_anchors
+import privacy
 import citation_export
 import backup_store
 
@@ -167,9 +166,9 @@ def locate_citation(db, owner, citation, offset=0, limit=6):
     item_id = citation["message_id"] if citation["kind"] == "conversation" else citation["id"]
     source = record(db,owner,kind,item_id)
     if citation.get("conversation_id") and citation["conversation_id"] != source["conversation_id"]:
-        raise HTTPException(404,"原资料已移除")
+        raise HTTPException(404,"资料已移除")
     if citation.get("source_key") and source_identity(db,kind,item_id) != citation["source_key"]:
-        raise HTTPException(404,"原资料已移除")
+        raise HTTPException(404,"资料已移除")
     fingerprint = hashlib.sha256(source["content"].encode()).hexdigest()
     location = citation_anchors.resolve(citation,source["content"],fingerprint,offset,limit,
                                        can_verify=bool(citation.get("source_key")))
@@ -235,17 +234,17 @@ def group_request(path, payload=None, token=None):
         except ValueError:
             reason = None
         if isinstance(reason,dict) and reason.get("code")=="ENTRY_REPLACED":
-            raise HTTPException(exc.code,{"code":"ENTRY_REPLACED","message":"原共享条目已更换，请刷新后重新选择。"}) from exc
-        raise HTTPException(exc.code, reason if isinstance(reason, str) else "小组服务未接受请求") from exc
+            raise HTTPException(exc.code,{"code":"ENTRY_REPLACED","message":"分享的条目已更换，请刷新后重新选择"}) from exc
+        raise HTTPException(exc.code, reason if isinstance(reason, str) else "小组服务拒绝了请求") from exc
     except (OSError, ValueError) as exc:
-        raise HTTPException(503, "未能连接小组服务。请检查共享服务地址，或在本机启动 8766 端口的小组服务。") from exc
+        raise HTTPException(503, "无法连接小组服务，请检查地址或在本机启动 8766 端口的服务") from exc
 
 
 def local_model_url():
     base = os.getenv("STUDYVAULT_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
     parsed = parse.urlsplit(base)
     if parsed.scheme not in {"http", "https"} or parsed.hostname not in {"127.0.0.1", "localhost", "::1"} or parsed.username:
-        raise ValueError("本机模型地址必须是回环地址")
+        raise ValueError("模型地址只能是本机地址")
     return base
 
 
@@ -380,7 +379,7 @@ def checked_claim_text(claim, excerpt, question):
         raise ValueError("陈述或支持原句不完整")
     sentence,proof=sentence.strip(),proof.strip()
     if proof not in excerpt:
-        raise ValueError("支持原句无法在引用中定位")
+        raise ValueError("在引用里找不到这句原文")
     if re.search(r"[？?][”’」』\s]*$",proof):
         # A quoted question from a student is not an explanation of its answer.
         return None
@@ -413,12 +412,12 @@ def answer_question(question, evidence, model):
                              {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]}, timeout=120)
             claims = json.loads(result["message"]["content"])["claims"]
             if not isinstance(claims, list) or len(claims)>12:
-                raise ValueError("缺少可核对的引用")
+                raise ValueError("回答没有引用，无法核对")
             lines, used = [], []
             for claim in claims:
                 number = claim["source"]
                 if type(number) is not int or not 1 <= number <= len(evidence):
-                    raise ValueError("无效的引用编号")
+                    raise ValueError("引用编号无效")
                 sentence=checked_claim_text(claim,evidence[number-1]["quote"],question)
                 if sentence:
                     if number not in used:
@@ -437,23 +436,6 @@ def answer_question(question, evidence, model):
 
 # Preserve one code point per input character, so a match in the comparison
 # string is always an exact slice in the student's unmodified original text.
-PRIVACY_FOLD = {cp:cp-0xFEE0 for cp in range(0xFF01,0xFF5F)}
-PRIVACY_FOLD.update({ord(c):ord(" ") for c in "\u00a0\u202f\u3000"})
-PRIVACY_FOLD.update({ord(c):ord("-") for c in "‐‑–—"})
-FIELD_GAP = r"[ \t]*(?:为|是)?[ \t:#=]*"
-NAME_CHAR = r"(?:(?!同学|老师|学生编号|学号|手机号|电话|邮箱)\p{Script=Han})"
-NAME_INTRO = (r"(?:(?:学生姓名|姓名)(?:[ \t]*(?:为|是)[ \t:#=]*|[ \t:#=]+|"
-              r"(?!(?:为|是|与|和|及|或|等|列|字段|需要|可以|不能为空)))|(?:我的名字(?:是|为)|我叫)[ \t:#=]*)")
-EMAIL_LOCAL = r"a-z0-9.!#$%&'*+/=?^_`{|}~-"
-PRIVACY_PATTERNS = [
-    ("邮箱", re.compile(rf"(?<![{EMAIL_LOCAL}])([{EMAIL_LOCAL}]+@[a-z0-9.-]+\.[a-z]{{2,}})(?![a-z0-9-])",re.ASCII|re.I)),
-    ("身份证号", re.compile(r"(?<![0-9])([1-9][0-9]{16}[0-9Xx])(?![0-9Xx])")),
-    ("学号", re.compile(r"(?:学生编号|学号|student[ \t]*id)"+FIELD_GAP+r"([a-z0-9][a-z0-9_-]{3,63})(?![a-z0-9_-])",re.ASCII|re.I)),
-    ("手机号", re.compile(r"(?<!\d)((?:(?:\(\+86\)|\+86|0086|86(?=[ \t-]))[ \t-]?)?"
-                       r"1[3-9][0-9][ \t-]?(?:[0-9]{4}|\*{4})[ \t-]?[0-9]{4})(?!\d)")),
-    ("姓名", regex.compile(NAME_INTRO+r"(?!字段|列名|数据库|不能为空)"+
-                          rf"((?:{NAME_CHAR}{{1,12}}[·•・]){{1,3}}{NAME_CHAR}{{1,12}}|{NAME_CHAR}{{2,4}})")),
-]
 
 
 def inspect_excerpt(db, owner_id, choice):
@@ -462,48 +444,36 @@ def inspect_excerpt(db, owner_id, choice):
     except HTTPException as error:
         if error.status_code == 404 and choice.source_key:
             raise HTTPException(410, {"code":"SOURCE_REMOVED","kind":choice.kind,"id":choice.id,
-                                      "message":"原来的个人条目已经移除，请重新选择资料。"}) from error
+                                      "message":"资料已移除，请重新选择"}) from error
         raise
     identity = source_identity(db,choice.kind,choice.id,create=True)
     version = hashlib.sha256(source["content"].encode()).hexdigest()
     if choice.source_key and choice.source_key != identity:
         raise HTTPException(410, {"code":"SOURCE_REMOVED","kind":choice.kind,"id":choice.id,
-                                  "message":"原来的个人条目已经移除，请重新选择资料。"})
+                                  "message":"资料已移除，请重新选择"})
     if choice.source_version and choice.source_version != version:
         raise HTTPException(409, {"code":"SOURCE_CHANGED","kind":choice.kind,"id":choice.id,
-                                 "message":"个人原文已更新，请在最新版中重新选取要分享的文字。"})
+                                 "message":"原文已更新，请重新选择要分享的文字"})
     # Textarea selection offsets use newlines normalized by the browser.
     original = source["content"].replace("\r\n", "\n").replace("\r", "\n")
     if choice.scope == "fragments" and not choice.fragments:
-        raise HTTPException(400, "片段为空，请选择文字或明确选择全文")
+        raise HTTPException(400, "请选择文字或选择全文")
     if choice.scope == "whole" and choice.fragments:
-        raise HTTPException(400, "全文选择与片段选择不一致，请重新核对")
+        raise HTTPException(400, "不能同时选择全文和片段")
     ranges = [(f.start, f.end) for f in choice.fragments] if choice.scope == "fragments" else [(0, len(original))]
     if any(start >= end or end > len(original) or (index and start < ranges[index-1][1])
            for index, (start, end) in enumerate(ranges)):
-        raise HTTPException(400, "选区超出原文或有交叠，请重新选择片段")
+        raise HTTPException(400, "选区超出原文或互相重叠，请重新选择")
     if choice.scope == "fragments" and not citation_anchors.whole_graphemes(original,(p for r in ranges for p in r)):
-        raise HTTPException(400, "选区截断了一个可见字符，请完整选取表情或组合文字")
+        raise HTTPException(400, "选区截断了表情或组合字符，请完整选取")
     hits = []
-    scan = original if original.isascii() else original.translate(PRIVACY_FOLD)
-    for label, pattern in PRIVACY_PATTERNS:
-        # Earlier rules take priority when, for example, a labelled student ID
-        # is also an identity number. Matches within one pattern never overlap.
-        earlier_starts = [hit["start"] for hit in hits]
-        additions = []
-        for m in pattern.finditer(scan):
-            start, end = m.span(1)
-            if not any(a < end and b > start for a, b in ranges):
-                continue
-            pos = bisect_left(earlier_starts, start)
-            if (pos and hits[pos-1]["end"] > start) or (pos < len(hits) and hits[pos]["start"] < end):
-                continue
-            raw=original[start:end]
-            key = f"{start}-{end}-" + hashlib.sha256(raw.encode()).hexdigest()[:10]
-            additions.append({"key": key, "kind": label, "value":raw, "start": start, "end": end,
-                              "decision": choice.decisions.get(key)})
-        if additions:
-            hits = sorted(hits + additions, key=lambda h: h["start"])
+    for start, end, label in privacy.personal_spans(original):
+        if not any(a < end and b > start for a, b in ranges):
+            continue
+        raw = original[start:end]
+        key = f"{start}-{end}-" + hashlib.sha256(raw.encode()).hexdigest()[:10]
+        hits.append({"key": key, "kind": label, "value": raw, "start": start, "end": end,
+                     "decision": choice.decisions.get(key)})
     pieces = []
     for a, b in ranges:
         part, pos = [], a
@@ -572,7 +542,7 @@ def create_router(sv):
             source = record(db, owner, kind, item_id)
             identity = source_identity(db,kind,item_id,create=True)
             if source_key and identity != source_key:
-                raise HTTPException(410,"原资料已移除，请从当前个人库重新选择。")
+                raise HTTPException(410,"资料已移除，请重新选择")
             if kind == "material" and not metadata:
                 return material_details(db,owner,item_id,source,identity)
             fingerprint = hashlib.sha256(source["content"].encode()).hexdigest()
@@ -587,7 +557,7 @@ def create_router(sv):
             turn = qa_branch.get_turn(db, owner, turn_id, turn_key)
             citations = json.loads(turn["response_json"]).get("citations", [])
             if index < 0 or index >= len(citations):
-                raise HTTPException(404, "该回答的引用不存在")
+                raise HTTPException(404, "引用不存在")
             return locate_citation(db,owner,citations[index],offset,limit)
 
     @router.post("/turns/{turn_id}/citation-export")
@@ -621,9 +591,9 @@ def create_router(sv):
                                    (owner,payload.request_id)).fetchone()
                 if prior:
                     if prior["payload_hash"] != digest:
-                        raise HTTPException(409,"此保存请求已用于另一份材料")
+                        raise HTTPException(409,"请求已用于另一份资料，请重新保存")
                     if prior["material_id"] is None:
-                        raise HTTPException(410,"此前保存的材料已被删除，如需新建可再次保存")
+                        raise HTTPException(410,"之前保存的资料已删除，可以重新保存")
                     source = record(db,owner,"material",prior["material_id"])
                     return {"id":source["id"],"kind":"material","title":source["title"],
                             "source_key":source_identity(db,"material",source["id"],create=True)}
@@ -642,11 +612,11 @@ def create_router(sv):
             db.execute("BEGIN IMMEDIATE")
             current = material_details(db,owner,material_id)
             if current["source_key"] != payload.source_key:
-                raise HTTPException(410,"原材料已移除，请将修改另存或重新打开资料")
+                raise HTTPException(410,"资料已移除，请另存修改或重新打开")
             if (current["title"],current["content"]) == (payload.title,payload.content):
                 return current
             if current["edit_version"] != payload.version:
-                raise HTTPException(409,"另一窗口已更新材料，请先核对最新内容")
+                raise HTTPException(409,"资料已在其他窗口更新，请查看最新内容")
             db.execute("UPDATE study_material SET title=?,content=? WHERE material_id=? AND owner_id=?",
                        (payload.title,payload.content,material_id,owner))
             return material_details(db,owner,material_id)
@@ -657,16 +627,16 @@ def create_router(sv):
         with sv.connect() as db:
             if source_key is not None or version is not None:
                 if source_key is None or version is None:
-                    raise HTTPException(422,"请提供完整的材料版本")
+                    raise HTTPException(422,"资料版本信息不完整，请刷新后重试")
                 db.execute("BEGIN IMMEDIATE")
                 current = material_details(db,owner,material_id)
                 if current["source_key"] != source_key:
-                    raise HTTPException(410,"原材料已移除，请重新打开资料")
+                    raise HTTPException(410,"资料已移除，请重新打开")
                 if current["edit_version"] != version:
-                    raise HTTPException(409,"材料有新修改，请先阅读最新内容再确认删除")
+                    raise HTTPException(409,"资料有新修改，请查看最新内容后再删除")
             count = db.execute("DELETE FROM study_material WHERE material_id=? AND owner_id=?", (material_id, owner)).rowcount
             if not count:
-                raise HTTPException(404, "材料已移除或无权访问")
+                raise HTTPException(404, "资料已移除")
         return {"removed": True}
 
     @router.get("/models")
@@ -693,7 +663,7 @@ def create_router(sv):
                     scopes[ref] = dict(qa_branch.snapshot_source(db,selected.kind,source),
                                        source_key=source_identity(db,*ref,create=True))
                 if selected.source_key and selected.source_key != scopes[ref]["source_key"]:
-                    raise HTTPException(409,{"code":"SOURCE_SELECTION_CHANGED","message":"所选资料已更换，请取消原选择并重新勾选。"})
+                    raise HTTPException(409,{"code":"SOURCE_SELECTION_CHANGED","message":"所选资料已更换，请重新选择"})
             sources = list(scopes.values())
             root, context = qa_branch.lineage(db, owner, payload, sources)
             evidence = retrieve(db, owner, payload.question, payload.sources)
@@ -709,7 +679,7 @@ def create_router(sv):
                 kind, item_id = source["kind"], source["id"]
                 if source_identity(db,kind,item_id) != source["source_key"] or not db.execute(
                         "SELECT 1 FROM ("+SOURCES[kind]+") WHERE id=?", (owner,item_id)).fetchone():
-                    raise HTTPException(409,{"code":"SOURCE_SELECTION_CHANGED","message":"回答期间所选资料已更换，请重新核对资料。"})
+                    raise HTTPException(409,{"code":"SOURCE_SELECTION_CHANGED","message":"回答期间资料已更换，请重新选择"})
             return qa_branch.save(db, owner, payload, digest, root, sources, answer)
 
     @router.get("/groups")
@@ -735,7 +705,7 @@ def create_router(sv):
                     or not identity or not hmac.compare_digest(identity[0], secret)):
                 raise HTTPException(409, {
                     "code": "GROUP_LIBRARY_CHANGED",
-                    "message": "等待小组响应时个人库已更换。请核对当前个人库和小组后重新操作。",
+                    "message": "个人库已切换，请确认后重试",
                 })
             db.execute("""INSERT INTO local_group_membership(owner_id,server,group_id,name,alias,invite,member_token)
                           VALUES(?,?,?,?,?,?,?) ON CONFLICT(owner_id,server,group_id) DO NOTHING""",
@@ -773,9 +743,9 @@ def create_router(sv):
         row = db.execute("SELECT * FROM local_group_membership WHERE membership_id=? AND owner_id=? AND server=?",
                          (mid, owner, group_url())).fetchone()
         if not row:
-            raise HTTPException(404, "当前个人库未加入该小组")
+            raise HTTPException(404, "你不是这个小组的成员")
         if expected and membership_identity(row) != expected:
-            raise HTTPException(409,{"code":"GROUP_CHANGED","message":"当前个人库的小组成员关系已改变，请刷新并核对目标小组。"})
+            raise HTTPException(409,{"code":"GROUP_CHANGED","message":"小组成员身份已变化，请刷新后重试"})
         return dict(row)
 
     def review_destination(db, payload):
@@ -814,9 +784,9 @@ def create_router(sv):
         with sv.connect() as db:
             if payload.target:
                 if payload.destination is not None and payload.target.membership_id != payload.destination:
-                    raise HTTPException(409, "目标小组发生变化，请重新核对")
+                    raise HTTPException(409, "小组已变化，请重新预览")
                 if len(payload.entries) != 1:
-                    raise HTTPException(422, "替换共享条目时请选择一个个人条目")
+                    raise HTTPException(422, "请选择一条用来替换的资料")
             mid,identity = review_destination(db,payload)
             result = review(db, owner, payload.entries,payload.target,mid,identity)
             return result if payload.known is None else compact_preview(result, payload.known)
@@ -824,19 +794,19 @@ def create_router(sv):
     def approved_text(db, payload, group):
         mid = group["membership_id"]
         if payload.destination is not None and payload.destination != mid:
-            raise HTTPException(409, "当前小组与预览时的目标不同，请重新核对")
+            raise HTTPException(409, "小组已变化，请重新预览")
         destination,identity = review_destination(db,payload)
         result = review(db, owner, payload.entries,payload.target,destination,identity)
         if result["receipt"] != payload.receipt:
-            raise HTTPException(409, "资料或选择已改变，请重新预览")
+            raise HTTPException(409, "资料或选择已变化，请重新预览")
         if not result["ready"]:
-            raise HTTPException(400, "请完成每项隐私核对，并将单个条目控制在 1 到 12000 字")
+            raise HTTPException(400, "请核对每一项隐私内容，单个条目最多 12000 字")
         return [r["outgoing"] for r in result["items"]]
 
     @router.post("/groups/{mid}/publish")
     def publish(mid: int, payload: Publication):
         if payload.target:
-            raise HTTPException(422, "替换预览只能应用于所选共享条目")
+            raise HTTPException(422, "替换只能用于所选的分享条目")
         with sv.connect() as db:
             group = membership(db, mid, payload.destination_key)
             outgoing = approved_text(db,payload,group)
@@ -849,7 +819,7 @@ def create_router(sv):
     def replace(mid: int, entry_id: int, payload: Publication):
         target = payload.target
         if not target or (target.membership_id,target.entry_id) != (mid,entry_id) or len(payload.entries) != 1:
-            raise HTTPException(422, "请针对当前条目重新核对一个替换片段")
+            raise HTTPException(422, "请为当前条目重新选择替换片段")
         with sv.connect() as db:
             group = membership(db,mid,payload.destination_key)
             outgoing = approved_text(db,payload,group)

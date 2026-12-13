@@ -54,7 +54,7 @@ async def exercise(url):
             await card.locator('[data-mark=wrong]').click()
             await expect(card.locator('h2')).to_have_text('第 2 / 2 张')
             await other.locator('#round-current [data-mark=correct]').click()
-            await expect(other.locator('#app-status')).to_contain_text('已经更新')
+            await expect(other.locator('#app-status')).to_contain_text('自测已更新')
             await expect(other.locator('#round-current h2')).to_have_text('第 2 / 2 张')
             await other.close()
             await card.locator('[data-flip]').click()

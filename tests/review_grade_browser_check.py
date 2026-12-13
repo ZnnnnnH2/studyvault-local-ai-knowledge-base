@@ -36,7 +36,7 @@ async def check(url,capture):
             await box.locator('[data-confirm]').click()
             await expect(box).to_contain_text('已更正')
             await stale.locator('[data-confirm]').click()
-            await expect(stale).to_contain_text('评分已有新的更正')
+            await expect(stale).to_contain_text('评分已被更正')
             await box.locator('[data-close]').click()
             await expect(page.locator('#review-history tbody tr')).to_have_count(1)
             await expect(page.locator('#review-history')).to_contain_text('答对')

@@ -102,13 +102,13 @@ def create_router(backend: Any) -> APIRouter:
     def require_conversation(db, cid):
         row = db.execute('SELECT * FROM conversation WHERE conversation_id=? AND owner_id=?', (cid, backend.DEMO_USER_ID)).fetchone()
         if not row:
-            raise HTTPException(404, '会话不存在或无权访问')
+            raise HTTPException(404, '会话不存在')
         return row
 
     def session(token: str, kind: str):
         item = previews.get(token)
         if not item or item['kind'] != kind or item['database'] != database_key() or time.monotonic() - item['created'] > 3600:
-            raise HTTPException(404, '预览已过期或不属于当前数据库，请重新上传')
+            raise HTTPException(404, '预览已失效，请重新上传')
         return item
 
     def discard_session(token):
@@ -117,7 +117,7 @@ def create_router(backend: Any) -> APIRouter:
             return
         directory = item['directory'].resolve()
         if directory.parent != temp_root.resolve() or directory.name != item['directory_key']:
-            raise RuntimeError('临时目录不属于当前传输任务')
+            raise RuntimeError('临时文件已失效，请重新上传')
         shutil.rmtree(directory,ignore_errors=True)
 
     def new_session(kind: str):
@@ -146,7 +146,7 @@ def create_router(backend: Any) -> APIRouter:
                 while chunk := await upload.read(1024 * 1024):
                     size += len(chunk)
                     if size > limit:
-                        raise HTTPException(413, '上传超过大小限制')
+                        raise HTTPException(413, '文件超过大小限制')
                     output.write(chunk)
         except BaseException:
             path.unlink(missing_ok=True)
@@ -194,7 +194,7 @@ def create_router(backend: Any) -> APIRouter:
     def edit_card(card_id: int, payload: CardPatch):
         values = payload.model_dump(exclude_none=True,exclude={'guard'})
         if not values:
-            raise HTTPException(400, '请提供要修改的卡片信息')
+            raise HTTPException(400, '没有要保存的修改')
         for field in ('question', 'answer'):
             if field in values:
                 values[field] = values[field].strip()
@@ -208,19 +208,19 @@ def create_router(backend: Any) -> APIRouter:
             db.execute('BEGIN IMMEDIATE')
             old = backend.owned_card(db, card_id)
             if not old:
-                raise HTTPException(404, '复习卡不存在或无权访问')
+                raise HTTPException(404, '复习卡不存在')
             if payload.guard:
                 if payload.guard.key!=card_edit_key(backend.study_share.source_identity(db,'card',card_id)):
-                    raise HTTPException(409,{'code':'card_replaced','message':'原复习卡已被替换，请复制需要保留的草稿，再重新打开卡片。'})
+                    raise HTTPException(409,{'code':'card_replaced','message':'复习卡已被替换，请先复制草稿再重新打开'})
                 if set(payload.guard.versions)!=set(values):
-                    raise HTTPException(422,'请提供各个修改字段的编辑版本')
+                    raise HTTPException(422,'版本信息不完整，请刷新后重试')
                 conflicts={}
                 for name,value in values.items():
                     version=field_version(old[name])
                     if value!=old[name] and version!=payload.guard.versions[name]:
                         conflicts[name]={'value':old[name],'version':version}
                 if conflicts:
-                    raise HTTPException(409,{'code':'card_changed','message':'这些字段已有新的修改，请核对后保存。',
+                    raise HTTPException(409,{'code':'card_changed','message':'内容已在别处修改，请查看后再保存',
                                              'fields':conflicts})
                 values={name:value for name,value in values.items() if value!=old[name]}
                 if not values:
@@ -242,7 +242,7 @@ def create_router(backend: Any) -> APIRouter:
         with backend.connect() as db:
             require_conversation(db, payload.conversation_id)
             if payload.message_id is not None and not db.execute('SELECT 1 FROM message WHERE message_id=? AND conversation_id=?', (payload.message_id, payload.conversation_id)).fetchone():
-                raise HTTPException(400, '阅读消息不属于该会话')
+                raise HTTPException(400, '消息不属于这个会话')
             db.execute('INSERT INTO conversation_state(owner_id,conversation_id,last_message_id,last_opened_at) VALUES(?,?,?,?) ON CONFLICT(owner_id,conversation_id) DO UPDATE SET last_message_id=COALESCE(excluded.last_message_id,conversation_state.last_message_id),last_opened_at=excluded.last_opened_at', (backend.DEMO_USER_ID, payload.conversation_id, payload.message_id, backend.now()))
         return {'saved': True}
 
@@ -307,18 +307,18 @@ def create_router(backend: Any) -> APIRouter:
         try:
             with item['prepared'].open('rb') as binary:
                 if hashlib.file_digest(binary,'sha256').digest() != item['fingerprint']:
-                    raise ValueError('预览内容变化')
+                    raise ValueError('预览内容已变化，请重新预览')
             # This is a closed, privately prepared file, not a live WAL database.
             source = sqlite3.connect(item['prepared'].as_uri()+'?mode=ro&immutable=1',uri=True)
             source.execute('BEGIN')
             if counts(source) != item['counts']:
-                raise ValueError('预览内容变化')
+                raise ValueError('预览内容已变化，请重新预览')
             return source
         except (OSError,ValueError,sqlite3.Error) as exc:
             if source is not None:
                 source.close()
             discard_session(token)
-            raise HTTPException(410,'已校验的临时备份已失效，请重新核对备份') from exc
+            raise HTTPException(410,'备份已失效，请重新选择') from exc
 
     @router.post('/api/backup/preview')
     async def preview_backup(file: UploadFile = File(...)):
@@ -342,7 +342,7 @@ def create_router(backend: Any) -> APIRouter:
     def preview_safety(backup_id:str):
         path = backup_store.find_safety(backend.DB_PATH,backup_id)
         if path is None:
-            raise HTTPException(404,'这份安全快照不在当前个人库中')
+            raise HTTPException(404,'快照不存在')
         token,item = new_session('backup')
         try:
             return prepare_backup(token,item,path)
@@ -370,7 +370,7 @@ def create_router(backend: Any) -> APIRouter:
                 with closing(sqlite3.connect(backend.DB_PATH)) as target:
                     source.backup(target)
                     if target.execute('PRAGMA integrity_check').fetchone()[0] != 'ok' or target.execute('PRAGMA foreign_key_check').fetchone():
-                        raise ValueError('恢复后的完整性检查失败')
+                        raise ValueError('恢复后的数据库未通过完整性检查')
                 backend.init_db()
             except BaseException:
                 with closing(sqlite3.connect(backend.DB_PATH)) as target:
@@ -381,7 +381,7 @@ def create_router(backend: Any) -> APIRouter:
     def ensure_no_imports():
         with task_lock:
             if any(task['database'] == database_key() and task['status'] in {'queued','running'} for task in tasks.values()):
-                raise HTTPException(409,'请先等待导入完成或停止导入，再恢复备份')
+                raise HTTPException(409,'正在导入，请等导入完成或停止后再恢复')
 
     @contextmanager
     def checked_live_data():
@@ -419,7 +419,7 @@ def create_router(backend: Any) -> APIRouter:
                         item['created']=time.monotonic()
                         preview={'token':fresh,'counts':item['counts'],'current_counts':current,
                                  'confirmation_required':True,'changed_since_preview':changed}
-                        raise HTTPException(409,{'code':'live_backup_changed','message':'预览后当前库有新的学习记录变动，请重新核对。',
+                        raise HTTPException(409,{'code':'live_backup_changed','message':'学习记录已变化，请重新预览',
                                                  'preview':preview})
                     backup_id = replace_database(source)
                     prior_generation = backup_store.advance_generation(backend.DB_PATH)
@@ -453,7 +453,7 @@ def create_router(backend: Any) -> APIRouter:
                 return 'Claude Code'
             if kind == 'message' and isinstance(record.get('message'), dict):
                 return 'Pi'
-        raise ValueError('未识别出支持的 Agent 格式，请选择来源平台后重试')
+        raise ValueError('无法识别文件格式，请选择来源平台后重试')
 
     def inspect_import(path, name, platform, file_index, start):
         source = platform
@@ -513,7 +513,7 @@ def create_router(backend: Any) -> APIRouter:
                         row['_stored'] = chatgpt_archive.store_parsed(spool,row.pop('parsed'))
                     rows.append(row)
         if not rows:
-            raise ValueError('该文件中没有可导入的用户或助手消息')
+            raise ValueError('文件里没有可导入的消息')
         return rows
 
     async def inspect_uploads(files,platform,item):
@@ -558,9 +558,9 @@ def create_router(backend: Any) -> APIRouter:
     async def preview_import(files: list[UploadFile] = File(...), platform: str = Form('auto'),
                              page_size: int | None = Form(None, ge=1, le=100)):
         if not 1 <= len(files) <= 20 or platform not in {'auto', *backend.PLATFORMS}:
-            raise HTTPException(400, '每批请选择 1–20 个文件和有效来源平台')
+            raise HTTPException(400, '每次最多上传 20 个文件，并选择来源平台')
         if sum(upload.size or 0 for upload in files)>chatgpt_archive.MAX_BATCH_BYTES:
-            raise HTTPException(413,'所选上传文件合计超过 100 MiB。可从 ZIP 中选出会话 JSON 并分批上传。')
+            raise HTTPException(413,'文件合计超过 100 MB，请从 ZIP 中取出会话 JSON 分批上传')
         token,item = new_session('import')
         try:
             candidates,archives = await inspect_uploads(files,platform,item)
@@ -603,7 +603,7 @@ def create_router(backend: Any) -> APIRouter:
                         offset:int=Query(0,ge=0),limit:int=Query(18,ge=1,le=60)):
         item = session(token,'import')
         if index<0 or index>=len(item['candidates']):
-            raise HTTPException(404,'找不到这个候选项')
+            raise HTTPException(404,'导入项不存在')
         row = item['candidates'][index]
         with backend.connect() as db:
             db.execute('BEGIN')
@@ -612,10 +612,10 @@ def create_router(backend: Any) -> APIRouter:
             if row.get('_receipt'):
                 receipt = db.execute('SELECT item_id FROM import_receipt WHERE receipt_id=?',(row['_receipt'],)).fetchone()
                 if not receipt:
-                    raise HTTPException(404,'这份写入记录已移除')
+                    raise HTTPException(404,'写入记录已移除')
                 return import_delta.item_page(db,backend.DEMO_USER_ID,receipt[0],row['_receipt'],category,offset,limit)
             if not parsed or not basis:
-                raise HTTPException(410,'此项的临时预览已释放，可重新上传或在批次查看已导入的变化')
+                raise HTTPException(410,'预览已失效，请重新上传')
             if basis['conversation_id'] is not None:
                 require_conversation(db,basis['conversation_id'])
             groups = None
@@ -660,10 +660,10 @@ def create_router(backend: Any) -> APIRouter:
                 try:
                     parsed = chatgpt_archive.load_parsed(candidate)
                     if parsed is None:
-                        raise ValueError('临时会话内容已释放，请重新上传文件')
+                        raise ValueError('预览已失效，请重新上传')
                     with backend.DATA_LOCK:
                         if database_key() != database:
-                            raise ValueError('当前数据库已切换，停止导入')
+                            raise ValueError('数据库已切换，导入已停止')
                         parsed = {**parsed, 'batch_token': task_id, 'batch_label': '文件上传',
                                   'append_without_overlap': index in item['append_without_overlap']}
                         try:
@@ -718,17 +718,17 @@ def create_router(backend: Any) -> APIRouter:
             excluded = set(payload.excluded)
             recommended = {r['index'] for r in item['candidates'] if r['status'] in {'NEW','UPDATE'}}
             if not excluded.issubset(recommended):
-                raise HTTPException(400, '排除列表包含不属于推荐选择的记录')
+                raise HTTPException(400, '排除的记录不在推荐范围内')
             selected = sorted((recommended - excluded) | set(selected))
         elif payload.excluded:
-            raise HTTPException(400, '仅推荐选择模式支持排除列表')
+            raise HTTPException(400, '只有按推荐选择时可以排除记录')
         if not selected:
-            raise HTTPException(400, '请至少选择一条会话')
+            raise HTTPException(400, '请选择会话')
         if any(index < 0 or index >= len(item['candidates']) or item['candidates'][index]['status'] == 'INVALID' for index in selected):
-            raise HTTPException(400, '选择中包含不可导入的文件')
+            raise HTTPException(400, '所选内容里有不能导入的文件')
         chosen = set(selected)
         if any(i not in chosen or not item['candidates'][i].get('needs_alignment') for i in payload.append_without_overlap):
-            raise HTTPException(400, '仅能对所选的无重叠片段确认追加')
+            raise HTTPException(400, '只能追加不重叠的片段')
         with backend.DATA_LOCK:
             item = session(payload.preview_token, 'import')
             with task_lock:
@@ -736,7 +736,7 @@ def create_router(backend: Any) -> APIRouter:
                     existing = tasks.get(item.get('task_id'))
                     if existing and payload.request_id and item.get('request_id') == payload.request_id and existing['_selection'] == selected and item['append_without_overlap'] == set(payload.append_without_overlap):
                         return {'task_id': existing['task_id']}
-                    raise HTTPException(409, '该预览已启动过导入，请重新预览')
+                    raise HTTPException(409, '这次预览已导入过，请重新预览')
                 item['append_without_overlap'] = set(payload.append_without_overlap)
                 item.pop('_review_cache',None)
                 item['used'] = item['running'] = True
@@ -756,7 +756,7 @@ def create_router(backend: Any) -> APIRouter:
     def get_task(task_id):
         task = tasks.get(task_id)
         if not task or task['database'] != database_key():
-            raise HTTPException(404, '导入任务不存在或不属于当前数据库')
+            raise HTTPException(404, '导入任务不存在')
         return task
 
     @router.get('/api/import/tasks')
@@ -785,7 +785,7 @@ def create_router(backend: Any) -> APIRouter:
         with task_lock:
             task=get_task(task_id)
             if index not in task['_selection']:
-                raise HTTPException(404,'该项未参与此次导入')
+                raise HTTPException(404,'这一项不在本次导入中')
             token=task['_token']
         return preview_changes(token,index,'',0,18)
 

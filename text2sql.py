@@ -236,12 +236,12 @@ def validate_sql(sql: str) -> str:
     if not cleaned:
         raise ValueError("生成的 SQL 为空")
     if ";" in cleaned:
-        raise ValueError("只允许单条查询语句")
+        raise ValueError("只能执行一条查询")
     head = cleaned.lstrip("(").lower()
     if not (head.startswith("select") or head.startswith("with")):
-        raise ValueError("只允许 SELECT / WITH 查询")
+        raise ValueError("只能执行 SELECT 或 WITH 查询")
     if _FORBIDDEN.search(cleaned):
-        raise ValueError("查询中包含不被允许的写操作关键字")
+        raise ValueError("查询不能修改数据")
     return cleaned
 
 
@@ -271,9 +271,9 @@ def run_readonly(db_path: Path, sql: str, limit: int = ROW_LIMIT) -> dict[str, A
             fetched = cursor.fetchmany(limit + 1)
         except sqlite3.DatabaseError as exc:
             if getattr(exc, "sqlite_errorcode", None) == sqlite3.SQLITE_AUTH:
-                raise ValueError("查询涉及受保护的数据") from exc
+                raise ValueError("不能查询这部分数据") from exc
             if "interrupt" in str(exc).lower() or "abort" in str(exc).lower():
-                raise ValueError("查询过于复杂或耗时过长，已中止") from exc
+                raise ValueError("查询太复杂或耗时太长，已停止") from exc
             raise ValueError(f"SQL 执行失败：{exc}") from exc
         columns = [d[0] for d in cursor.description] if cursor.description else []
         truncated = len(fetched) > limit
@@ -387,7 +387,7 @@ def vote_candidates(candidates: list[str], db_path: Path) -> dict[str, Any]:
         tally[sig] += 1
         buckets.setdefault(sig, {"sql": sql, "result": result})
     if not tally:
-        raise ValueError("所有候选 SQL 都执行失败")
+        raise ValueError("生成的 SQL 都执行失败，请换个问法")
     best_sig, votes = tally.most_common(1)[0]
     chosen = buckets[best_sig]
     return {"sql": chosen["sql"], "result": chosen["result"], "votes": votes, "valid": sum(tally.values()),
@@ -401,7 +401,7 @@ def generate_c3(question: str, config: dict[str, Any], db_path: Path) -> dict[st
     schema_text = build_schema_text(tables, columns)
     candidates = generate_candidates(question, schema_text, config, config["samples"])
     if not candidates:
-        raise ValueError("模型未能生成有效 SQL")
+        raise ValueError("没能生成有效的 SQL，请换个问法")
     voted = vote_candidates(candidates, db_path)
     result = voted["result"]
     result.update({
@@ -450,7 +450,7 @@ def create_router(backend: Any) -> APIRouter:
         if not config["api_key"]:
             raw_sql = fallback_sql(question)
             if raw_sql is None:
-                raise HTTPException(422, "未配置大模型且该问题无匹配的离线模板。请换一种问法，或设置 DEEPSEEK_API_KEY 后重试。")
+                raise HTTPException(422, "没有配置大模型，内置模板也答不了这个问题，请换个问法或设置 DEEPSEEK_API_KEY")
             sql = validate_sql(raw_sql)
             result = run_readonly(backend.DB_PATH, sql)
             result.update({"sql": sql, "source": "fallback", "method": "fallback", "question": question,

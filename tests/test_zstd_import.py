@@ -68,7 +68,7 @@ class ZstdImportTest(unittest.TestCase):
         for label, broken in cases.items():
             with self.subTest(label=label):
                 path.write_bytes(broken)
-                with self.assertRaisesRegex(RuntimeError, '压缩帧不完整'):
+                with self.assertRaisesRegex(RuntimeError, '压缩文件不完整'):
                     app.parse_conversation(path, 'Codex')
                 with app.connect() as db:
                     self.assertEqual(db.execute('SELECT COUNT(*) FROM conversation').fetchone()[0], 0)

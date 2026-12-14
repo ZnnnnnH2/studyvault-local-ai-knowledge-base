@@ -1,0 +1,463 @@
+{
+ "generated_at": "2026-12-14T01:36:18+08:00",
+ "model": "step-5",
+ "planned": 20,
+ "written": 20,
+ "per_owner": {
+  "hu": 12,
+  "lin": 2,
+  "wang": 2,
+  "wu": 2,
+  "zhou": 2
+ },
+ "per_course": {
+  "操作系统": 1,
+  "数据库系统概论": 18,
+  "机器学习与数据分析": 1
+ },
+ "per_platform": {
+  "ChatGPT": 16,
+  "DeepSeek": 4
+ },
+ "per_owner_course": {
+  "zhang": {},
+  "wang": {
+   "数据库系统概论": 2
+  },
+  "hu": {
+   "操作系统": 1,
+   "数据库系统概论": 10,
+   "机器学习与数据分析": 1
+  },
+  "lin": {
+   "数据库系统概论": 2
+  },
+  "zhou": {
+   "数据库系统概论": 2
+  },
+  "wu": {
+   "数据库系统概论": 2
+  }
+ },
+ "messages": 136,
+ "user_turns_per_conversation": {
+  "2": 0,
+  "3": 13,
+  "4": 6,
+  "5": 1,
+  "6": 0,
+  "7": 0,
+  "8": 0
+ },
+ "planted": [
+  {
+   "external_id": "demo-hu-005",
+   "owner": "hu",
+   "kind": "stuck",
+   "seq": 9
+  },
+  {
+   "external_id": "demo-hu-010",
+   "owner": "hu",
+   "kind": "ai_wrong",
+   "seq": 2,
+   "wrong_claim": "在可重复读（REPEATABLE READ）级别下，幻读是不会发生的。",
+   "correct": "SQL 标准只要求 REPEATABLE READ 防止脏读和不可重复读，允许出现幻读，只有 SERIALIZABLE 才禁止幻读；MySQL InnoDB 的 RR 用 MVCC 快照读加 next-key lock 在很大程度上避免了幻读，这是具体实现，不是标准规定",
+   "noticed": false
+  },
+  {
+   "external_id": "demo-lin-001",
+   "owner": "lin",
+   "kind": "ai_wrong",
+   "seq": 2,
+   "wrong_claim": "由此可得，一个关系模式只要达到 3NF，它就必然达到 BCNF。",
+   "correct": "BCNF 比 3NF 更严格：满足 BCNF 的关系一定满足 3NF，反之不成立；3NF 允许主属性对码的部分或传递依赖，BCNF 不允许",
+   "noticed": false
+  },
+  {
+   "external_id": "demo-wang-002",
+   "owner": "wang",
+   "kind": "ai_wrong",
+   "seq": 2,
+   "wrong_claim": "可重复读隔离级别的语义规定，同一事务内不会出现幻读，幻读在这一级已经被解决。",
+   "correct": "SQL 标准只要求 REPEATABLE READ 防止脏读和不可重复读，允许出现幻读，只有 SERIALIZABLE 才禁止幻读；MySQL InnoDB 的 RR 用 MVCC 快照读加 next-key lock 在很大程度上避免了幻读，这是具体实现，不是标准规定",
+   "noticed": true,
+   "pushback_seq": 5,
+   "correction_seq": 6
+  },
+  {
+   "external_id": "demo-wu-002",
+   "owner": "wu",
+   "kind": "ai_wrong",
+   "seq": 2,
+   "wrong_claim": "可重复读隔离级别下，幻读已经得到解决，不会再出现幻读。",
+   "correct": "SQL 标准只要求 REPEATABLE READ 防止脏读和不可重复读，允许出现幻读，只有 SERIALIZABLE 才禁止幻读；MySQL InnoDB 的 RR 用 MVCC 快照读加 next-key lock 在很大程度上避免了幻读，这是具体实现，不是标准规定",
+   "noticed": false
+  },
+  {
+   "external_id": "demo-zhou-001",
+   "owner": "zhou",
+   "kind": "stuck",
+   "seq": 7
+  },
+  {
+   "external_id": "demo-zhou-002",
+   "owner": "zhou",
+   "kind": "ai_wrong",
+   "seq": 4,
+   "wrong_claim": "按照 SQL 标准，REPEATABLE READ 已经能够同时避免脏读、不可重复读和幻读。",
+   "correct": "SQL 标准只要求 REPEATABLE READ 防止脏读和不可重复读，允许出现幻读，只有 SERIALIZABLE 才禁止幻读；MySQL InnoDB 的 RR 用 MVCC 快照读加 next-key lock 在很大程度上避免了幻读，这是具体实现，不是标准规定",
+   "noticed": false
+  }
+ ],
+ "style": {
+  "user_turns": 68,
+  "median_user_chars": 22.0,
+  "median_typed_chars": 17.5,
+  "share_without_question_mark": 0.662,
+  "share_with_paste": 0.294,
+  "forbidden_hits": {}
+ },
+ "verification": {
+  "passed_first_try": 11,
+  "passed_after_regeneration": 9,
+  "unresolved": [],
+  "regenerations": 21,
+  "failed_attempts": [
+   {
+    "external_id": "demo-hu-001",
+    "attempt": 1,
+    "error": null,
+    "majors": [
+     {
+      "seq": 4,
+      "quote": "它保留所有元组，只是把不需要的属性去掉。",
+      "why": "投影会消除投影后重复的元组，元组数量可能减少，因此不能说“保留所有元组”；这与下一条“重复的元组会自动去掉”相矛盾。",
+      "severity": "major"
+     }
+    ],
+    "verbatim": true,
+    "extra_check_ok": true,
+    "planted_present": [
+     true
+    ]
+   },
+   {
+    "external_id": "demo-hu-001",
+    "attempt": 4,
+    "error": null,
+    "majors": [
+     {
+      "seq": 6,
+      "quote": "如果题目没有默认参照完整性，而你还要排除“多选了课程表外课程”的情况，那就需要额外判断，例如要求：\n\\[\n\\pi_{Cno}(SC)-\\pi_{Cno}(Course)=\\varnothing\n\\]",
+      "why": "该差集只对整个 SC 的课程号做全局投影，只能判断数据库中是否出现过课程表外课程；在按学生筛选的语境下，若要排除多选表外课程的学生，应对每个 Sno 的课程集合做包含判断（或先按学生求表外课程再投影学号），该式不能实现所述筛选。",
+      "severity": "major"
+     }
+    ],
+    "verbatim": true,
+    "extra_check_ok": true,
+    "planted_present": [
+     true
+    ]
+   },
+   {
+    "external_id": "demo-hu-002",
+    "attempt": 1,
+    "error": null,
+    "majors": [
+     {
+      "seq": 4,
+      "quote": "这种写法在标准 SQL 中不合法，因为一个组里可能有多个 Sname，数据库无法确定该用哪个。",
+      "why": "若 GROUP BY 的 Sno 是主键/候选键，Sname 函数依赖于 Sno，标准 SQL 和 PostgreSQL 允许不把 Sname 列入 GROUP BY；不能一概说标准 SQL 不合法、PostgreSQL 通常报错。",
+      "severity": "major"
+     }
+    ],
+    "verbatim": true,
+    "extra_check_ok": true,
+    "planted_present": [
+     true
+    ]
+   },
+   {
+    "external_id": "demo-hu-002",
+    "attempt": 2,
+    "error": null,
+    "majors": [
+     {
+      "seq": 8,
+      "quote": "如果 `Sno` 不是键，或者同一个 `Sno` 对应多个不同 `Sname`，那么 `Sno → Sname` 就不成立",
+      "why": "函数依赖并不要求决定因素 `X` 必须是键；非键属性也可能函数决定另一个属性。只有同一个 `X` 对应不同 `Y` 时，`X → Y` 才不成立。",
+      "severity": "major"
+     }
+    ],
+    "verbatim": true,
+    "extra_check_ok": true,
+    "planted_present": [
+     true
+    ]
+   },
+   {
+    "external_id": "demo-hu-002",
+    "attempt": 3,
+    "error": null,
+    "majors": [
+     {
+      "seq": 4,
+      "quote": "标准 SQL 不允许这样写，因为 `Sname` 既不是分组列，也没有被聚合函数包住。",
+      "why": "标准 SQL 允许函数依赖于分组列的非分组列出现在 SELECT/HAVING 中；若 Sno 是主键，Sname 函数依赖于 Sno，因此不能仅因未 GROUP BY 就断言标准 SQL 不允许。",
+      "severity": "major"
+     },
+     {
+      "seq": 6,
+      "quote": "标准 SQL 仍然要求非聚合列出现在 `GROUP BY` 中，除非被聚合函数包住。",
+      "why": "该规则遗漏了函数依赖例外；标准 SQL 允许函数依赖于分组列的列不必显式 GROUP BY，所以“除非被聚合函数包住”的绝对表述错误。",
+      "severity": "major"
+     }
+    ],
+    "verbatim": true,
+    "extra_check_ok": true,
+    "planted_present": [
+     true
+    ]
+   },
+   {
+    "external_id": "demo-hu-004",
+    "attempt": 2,
+    "error": null,
+    "majors": [
+     {
+      "seq": 6,
+      "quote": "其中“等待时间”通常指：1. 就绪等待：进程已到达、可以运行，但 CPU 被其他进程占用，在就绪队列里等待。2. 阻塞等待：如果进程在运行中需要等待 I/O、信号量等事件完成，也会在系统中停留但不占 CPU。",
+      "why": "CPU 调度中的等待时间标准上指进程在就绪队列中等待 CPU 的时间；I/O、信号量等属于阻塞时间，不应混入该等待时间。若考虑 I/O，应写周转时间=就绪等待+运行+阻塞时间。",
+      "severity": "major"
+     }
+    ],
+    "verbatim": true,
+    "extra_check_ok": true,
+    "planted_present": [
+     true
+    ]
+   },
+   {
+    "external_id": "demo-hu-004",
+    "attempt": 4,
+    "error": null,
+    "majors": [
+     {
+      "seq": 6,
+      "quote": "通常按主流教材的默认处理顺序：当前正在运行的进程先排到就绪队列尾部，新到达的进程后排队。",
+      "why": "RR 中时间片用完与新进程同时到达时，常见教材（如 Silberschatz）的默认约定是新到达进程先入就绪队列，当前被抢占进程后入队；该回答把默认顺序说反，会误导调度顺序和完成时间计算。",
+      "severity": "major"
+     },
+     {
+      "seq": 8,
+      "quote": "如果按通常默认的“当前进程先入队”，甘特图应为：",
+      "why": "这里沿用 seq 6 的错误默认；按常见教材的新进程先入队约定，seq 2 的甘特图才是默认，seq 8 的“更正”把两种顺序标反了。",
+      "severity": "major"
+     }
+    ],
+    "verbatim": true,
+    "extra_check_ok": true,
+    "planted_present": [
+     true
+    ]
+   },
+   {
+    "external_id": "demo-hu-004",
+    "attempt": 5,
+    "error": null,
+    "majors": [
+     {
+      "seq": 8,
+      "quote": "但其他进程的完成时间和平均周转时间会变化。",
+      "why": "按“当前进程先回队尾”重算，p1、p2、p3、p4 的完成时间分别为 18、12、20、10，周转时间分别为 18、11、18、7，平均周转时间仍为 (18+11+18+7)/4=13.5；只有各进程完成时间和周转时间的分布变化，平均周转时间不变。",
+      "severity": "major"
+     }
+    ],
+    "verbatim": true,
+    "extra_check_ok": true,
+    "planted_present": [
+     true
+    ]
+   },
+   {
+    "external_id": "demo-hu-004",
+    "attempt": 6,
+    "error": null,
+    "majors": [
+     {
+      "seq": 6,
+      "quote": "国内教材题目通常默认：时间片到，当前进程先回队尾；新进程后到，排在其后。",
+      "why": "常见教材/题目在时间片用完与新进程同时到达时，通常约定新进程先入就绪队列，当前进程随后回队尾；此处把默认顺序说反，会误导 RR 并列事件的处理顺序并导致调度结果算错。",
+      "severity": "major"
+     }
+    ],
+    "verbatim": true,
+    "extra_check_ok": true,
+    "planted_present": [
+     true
+    ]
+   },
+   {
+    "external_id": "demo-hu-004",
+    "attempt": 7,
+    "error": null,
+    "majors": [
+     {
+      "seq": 6,
+      "quote": "按国内《操作系统》教材和常见考试约定：**时间片用完的进程先重新排到就绪队列尾部，同一时刻新到达的进程随后入队**。也就是：**旧进程先排队，新进程后排队**。",
+      "why": "常见教材/考试约定恰好相反：时间片用完与新进程同时到达时，新进程先入队，旧进程后入队；因此其“修正后的甘特图”及完成时间表不符合该约定。",
+      "severity": "major"
+     },
+     {
+      "seq": 8,
+      "quote": "所以 p3 的等待时间确实是 **12**。",
+      "why": "该结论沿用 seq6 的错误甘特图；按常见的新进程先入队约定，p3 完成时间为 18、周转时间为 16、等待时间为 10，不是 12。",
+      "severity": "major"
+     }
+    ],
+    "verbatim": true,
+    "extra_check_ok": true,
+    "planted_present": [
+     true
+    ]
+   },
+   {
+    "external_id": "demo-hu-005",
+    "attempt": 2,
+    "error": null,
+    "majors": [
+     {
+      "seq": 10,
+      "quote": "- $(\\text{学号},\\text{教师})$：没有包含完整的候选键",
+      "why": "在前文同一关系中，$(\\text{学号},\\text{教师})$ 本身就是另一个候选键，因此它完整包含候选键（它自己），也是超键；把它列为“不包含完整候选键”的反例是错误的。若只想说明不包含 $K=(\\text{学号},\\text{课程号})$，应明确写成“不包含这个 $K$”。",
+      "severity": "major"
+     }
+    ],
+    "verbatim": true,
+    "extra_check_ok": true,
+    "planted_present": [
+     true
+    ]
+   },
+   {
+    "external_id": "demo-hu-007",
+    "attempt": 1,
+    "error": null,
+    "majors": [
+     {
+      "seq": 6,
+      "quote": "如果是全索引扫描，通常是：type=index Extra=Using index",
+      "why": "Using index 只表示覆盖索引（covering index），不是全索引扫描的标志；非覆盖索引的全索引扫描（例如 SELECT * 且表还有其他列时）会是 type=index，但 Extra 不会出现 Using index。",
+      "severity": "major"
+     }
+    ],
+    "verbatim": true,
+    "extra_check_ok": true,
+    "planted_present": [
+     true
+    ]
+   },
+   {
+    "external_id": "demo-hu-008",
+    "attempt": 1,
+    "error": null,
+    "majors": [
+     {
+      "seq": 2,
+      "quote": "| F1 | F1 值 | Precision 和 Recall 综合得怎么样？ | 两者的调和平均 |",
+      "why": "在“分母是什么”列中，F1 的分母是 Precision+Recall；F1 本身才是 Precision 和 Recall 的调和平均，该表项混淆了 F1 的定义与分母。",
+      "severity": "major"
+     },
+     {
+      "seq": 2,
+      "quote": "多分类任务中通常还会说 macro-F1、micro-F1、weighted-F1，它们是对多个类别的 F1 再做不同方式的汇总。",
+      "why": "micro-F1 不是对各类别 F1 的汇总，而是先汇总 TP/FP/FN 再计算 F1（单标签多分类时常等于准确率）；只有 macro-F1 和 weighted-F1 是对各类别 F1 的平均。",
+      "severity": "major"
+     }
+    ],
+    "verbatim": true,
+    "extra_check_ok": true,
+    "planted_present": [
+     true
+    ]
+   },
+   {
+    "external_id": "demo-hu-009",
+    "attempt": 1,
+    "error": null,
+    "majors": [
+     {
+      "seq": 4,
+      "quote": "补充一点：在严格 2PL 下，因为锁保持到事务结束，按事务结束时间排序也可以；但基本 2PL 不保证这一点，所以基本 2PL 的证明用锁点。",
+      "why": "严格 2PL 只要求排他锁保持到事务结束，共享锁可提前释放；因此冲突边 T_i→T_j 不保证 end(T_i)<end(T_j)，按事务结束时间排序可能得到反向顺序。该性质适用于保持所有锁的强 2PL。",
+      "severity": "major"
+     },
+     {
+      "seq": 6,
+      "quote": "事务在提交或中止之前，不能释放任何锁；所有锁一直保持到事务结束。",
+      "why": "这是强 2PL（rigorous 2PL）的定义，不是严格 2PL；严格 2PL 只要求排他锁保持到事务结束。后续按结束时间排序的证明因此不适用于严格 2PL；且“两种排序顺序相同”也过强，只有冲突事务的相对顺序一致。",
+      "severity": "major"
+     }
+    ],
+    "verbatim": true,
+    "extra_check_ok": true,
+    "planted_present": [
+     true
+    ]
+   },
+   {
+    "external_id": "demo-hu-012",
+    "attempt": 1,
+    "error": null,
+    "majors": [
+     {
+      "seq": 6,
+      "quote": "ARIES 中通常涉及三类日志记录：1. `begin_checkpoint`：表示开始做检查点；2. 检查点记录：记录当前的事务表、脏页表等信息；3. `end_checkpoint`：表示检查点结束。",
+      "why": "ARIES 的检查点通常是在检查点结束时写入的一条 checkpoint 记录，其中包含 begin_checkpoint/end_checkpoint 的 LSN 字段以及事务表、脏页表；并不是三条独立日志记录。后文“从 end_checkpoint 记录开始”也沿用了这一错误模型。",
+      "severity": "major"
+     }
+    ],
+    "verbatim": true,
+    "extra_check_ok": true,
+    "planted_present": [
+     true
+    ]
+   },
+   {
+    "external_id": "demo-lin-001",
+    "attempt": 1,
+    "error": null,
+    "majors": [
+     {
+      "seq": 2,
+      "quote": "因此候选码为 $AB$，主属性是 $A,B$，非主属性是 $C$。",
+      "why": "该例还存在候选码 $AC$：$AC^+=ABC$，且 $A^+=A$、$C^+=CB$ 均不等于 $U$，所以 $AC$ 也是候选码；因此 $C$ 是主属性，该关系没有非主属性。原结论最高为 3NF 虽不变，但候选码和主属性判断错误。",
+      "severity": "major"
+     }
+    ],
+    "verbatim": true,
+    "extra_check_ok": true,
+    "planted_present": [
+     true
+    ]
+   }
+  ],
+  "minor_notes": [
+   {
+    "external_id": "demo-hu-007",
+    "seq": 6,
+    "quote": "但如果 `a` 有 100 万个不同值，`D` 就接近 `N`，Skip Scan 会退化成接近全索引扫描",
+    "why": "D 是 a 的不同值数，N 是索引总项数；a 有 100 万个不同值只能说明 D=100 万，不能推出 D 接近 N，因为 N 可能远大于 100 万。后续“退化成接近全索引扫描”也依赖未说明的 N≈D 假设。",
+    "severity": "minor"
+   },
+   {
+    "external_id": "demo-hu-012",
+    "seq": 2,
+    "quote": "分析阶段会从最近一个检查点记录（`begin checkpoint` / `end checkpoint`）开始向后扫描日志",
+    "why": "ARIES 的分析阶段应从最近一个已完成检查点的 begin_checkpoint 记录开始扫描，不能从 end_checkpoint 开始；否则会漏掉检查点期间的日志记录。",
+    "severity": "minor"
+   }
+  ]
+ }
+}

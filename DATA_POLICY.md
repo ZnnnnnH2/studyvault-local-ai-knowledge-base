@@ -1,54 +1,51 @@
 # StudyVault 数据边界
 
-StudyVault 把会话写进本地 SQLite，默认只在 `127.0.0.1` 提供服务。数据进来有两条路：扫描本机 AI 工具的会话目录（由 `app.py` 的 `SOURCE_ROOTS` 定义，可用 `*_DATA_ROOT` 环境变量覆盖），或由用户自己上传文件，包括 ChatGPT 网页版导出的 `conversations.json`。浏览器 Cookie、网页缓存、密码管理器和代理配置不在扫描范围内。
+这份说明写清楚三件事：完整的聊天记录存在哪里，哪些内容会离开学生的电脑、离开前做了什么处理，仓库里附带的数据是怎么来的。
 
-脱敏规则集中在 `privacy.py`，分两级：
+## 本机存什么
 
-- 凭据在导入时就替换成 `<已脱敏>`，个人库里也不保留：口令（“密码是 …”“password: …”）、`名称=值` 形式的 key、token、secret，常见密钥格式（`sk-`、GitHub、GitLab、Slack、AWS、Google、Hugging Face、JWT、Bearer），私钥块，带口令的链接，以及 vless、vmess、trojan 等代理分享链接。
-- 个人信息在个人库里保留原文，分享到小组、同步错题本和发布语料时才隐去：邮箱、手机号、身份证号、学号、自我介绍里的姓名、公网 IP 地址、主目录路径里的用户名、微信号和 QQ 号。分享时可以逐条选择保留。
+学生导入的全部会话和消息存在本机数据库里（默认 `data/studyvault.db`，可用 `STUDYVAULT_DB` 改；`data/` 被 `.gitignore` 排除）。会话、消息、标签、批注、复习卡、复习记录、加入班级用的令牌都在这个库里。
 
-规则认不出真实姓名、学校、主机名这类词，可以写进本机词表 `.private_terms.local`（每行一个词，被 `.gitignore` 排除），小组同步和发布语料时一并隐去。
+导入时会去掉两类内容：
 
-导入时还会移除运行时上下文和 Agent 工具的包装内容（系统提示、IDE 打开文件的提示、技能说明、“Request interrupted”）。IDE 里选中的代码保留为“选中 文件名 第 N 行：…”，不带路径。ChatGPT 导出里的工具调用、代码执行结果和隐藏的系统消息不会入库。
+- **凭据**，替换成 `<已脱敏>`，本机库里也不保留：口令（“密码是 …”“password: …”）、`名称=值` 形式的 key、token、secret，常见密钥格式（`sk-`、GitHub、GitLab、Slack、AWS、Google、Hugging Face、JWT、Bearer），私钥块，带口令的链接，vless、vmess、trojan 等代理分享链接。规则在 `privacy.py` 的 `scrub_credentials`。
+- **Agent 工具包在消息外面的东西**：系统提示、运行环境说明、IDE 打开文件的提示、“Request interrupted”等。IDE 里选中的代码保留为“选中 文件名 第 N 行：…”，不带路径。ChatGPT 导出里的工具调用、代码执行结果和隐藏消息不入库。
 
-## 什么会发给大模型
+学号、姓名这类**个人信息**在本机库里保留原文，在离开电脑之前隐去，见下面两节。隐去的种类：邮箱、身份证号、学号、手机号、自我介绍里的姓名（“我叫…”“姓名：…”）、公网 IP 地址、主目录路径里的用户名、微信号、QQ 号。规则认不出的词（真实姓名、学校、主机名）可以写进本机词表 `.private_terms.local`（每行一个词，被 `.gitignore` 排除，也可以用 `STUDYVAULT_PRIVATE_TERMS` 指到别处），一并隐去。隐去后的文字是“〔学号已隐去〕”这样的标记。规则在 `privacy.py` 的 `redact`。
 
-两个已有功能支持调用配置的外部模型，需要在 `.env.local` 里配置 `DEEPSEEK_API_KEY`（或 `STUDYVAULT_LLM_*`），没配时都退回本地规则：
+## 哪些内容会发给大模型
 
-- 问答（Text2SQL）：发送的是表结构说明和用户输入的问题，不发送任何会话内容。生成的 SQL 在只读连接上执行，查询结果不回传给模型。
-- AI 建议知识点：发送的是**这段会话的标题、摘要和前约 3000 字的消息**。它只在用户点击“AI 建议”或“用 AI 建议知识点”时运行，导入时从不自动调用；按钮旁写明了会发送什么。
+只有在 `.env.local` 里配置了模型密钥（`STUDYVAULT_LLM_API_KEY`、`STEP_API_KEY` 或 `DEEPSEEK_API_KEY`）时才会发，没配时这三处都改用本机规则或模板。`.env.local` 被 `.gitignore` 排除，不要把密钥写进任何被跟踪的文件。
 
-`.env.local` 被 `.gitignore` 排除，不要把 key 写进任何被跟踪的文件。
+1. **导入后的分析**（学生点「分析」时）：每段会话的标题和全部消息，每条先经过 `privacy.redact` 隐去个人信息，太长时按字数截断，一段最多 30000 字；另附本机的课程和知识点名称。见 `analysis.py:transcript`、`user_prompt`。
+2. **勘误草稿**（老师点「写勘误」时）：那张上传卡的课程、知识点、提问和 AI 回答。这些内容上传时已经隐去个人信息。见 `group.py:teacher_draft`。
+3. **Text2SQL**（点「运行」时）：表结构说明和用户输入的问题，不发会话内容。生成的 SQL 在本机只读执行，查询结果不发回给模型。
 
-## 本地模型与小组数据
+## 哪些内容会上传到班级服务
 
-用户建立向量索引时，个人服务将消息正文交给本机 Ollama 的 `bge-m3`。中文混合查询会向本机模型发送检索词。资料问答只从用户勾选的来源取证；选择模型后，将问题与检索到的片段发给本机 Ollama。离线证据模式直接显示选中资料的引文。
+- 加入班级时：邀请码和昵称。班级服务给回一个令牌，本机存原文，班级服务只存它的 sha256。
+- 学生勾选并点「上传」的卡，每张发送：卡片编号（随机生成的 32 位十六进制）、课程名、知识点名、提问、**AI 的回答**、卡在哪、结果（弄懂了 / 没懂 / AI 答错）、提问时间。提问、回答和卡在哪都先经过 `privacy.redact`。上传前的预览显示的就是要发送的全文，并标出隐去了哪几类信息。见 `group.py:_upload_items`。
+- 处理下发后：回执，内容是“是否已处理”和“改了几张卡”。
 
-默认在 `127.0.0.1:8766` 的小组服务使用独立的 SQLite 库。用户可预览姓名、邮箱和学号等命中，手选发布范围并查看最终文本。共享库保存发布的片段和成员昵称。个人备份还包括材料、已保存问答与小组成员凭据；恢复小组服务本身需要其独立数据库。备考资料的外部链接由用户在浏览器打开。
+不会上传的：没勾选的卡、待确认的卡、完整的对话、批注、复习记录、自己写的答案。
+
+老师在班级服务上能看到本班学生上传的卡和回执；学生只能看到发给自己的下发。不同班级之间互相看不到。退出班级只删除本机的加入记录，已经上传的卡还留在班级服务上；目前页面上没有撤回上传的按钮（班级服务有 `DELETE /uploads/{card_key}` 接口，学生端还没有接上）。
 
 ## 仓库附带的数据
 
-仓库附带的演示数据是**合成数据**，不是任何真实对话：
+仓库里没有真实的会话库。附带的数据：
 
-- `staging/structured_manifest_final.jsonl`、`staging/manual_annotations_all.jsonl` 和两份统计报告：90 段学习对话及其会话级标注，供 `--restore-bundled` 恢复。
-- `staging/demo_activity.jsonl`：一学期的模拟学习记录（批注、复习卡、复习历史、收藏、阅读进度），供 `--demo` 在恢复后补上。
-- `staging/demo_corpus_raw.jsonl` 与 `staging/demo_corpus_rejected.jsonl`：生成过程的原始结果和核查记录。
-- `staging/classmates_corpus_raw.jsonl`：小组演示用的虚构同学对话（21 段，按小林、小周、小吴三种说话风格生成；演示里小林、小周的归小王，小吴的归小胡），由 `staging/generate_classmates_corpus.py` 用同样的流程生成和核查。`tools/seed_group_demo.py` 用它在 `demo/group/` 下搭出四个个人库和一个小组库；这个目录不进仓库，随时可以重建。
+- `staging/demo_corpus.jsonl`：演示用的 20 段对话，全部是合成的。由 `tools/gen_demo_corpus.py` 生成：课程、知识点、话题和要埋的错误说法由人手写，学生的每一句由一次“学生模拟”调用写，AI 的回答由一次聊天调用写，最后另起一次调用审校整段对话，除了故意埋的错误不能有别的事实错误。生成记录在 `staging/demo_corpus_report.json`。`tools/seed_demo.py` 和 `tools/video_setup.py` 用它生成演示库，生成的库在 `demo/` 下，不进仓库。
+- 测试（`tests/helpers.py`）和 Text2SQL 评测（`eval/run_text2sql_eval.py`）用的对话都是代码里写好的，在临时目录里建库。
+- `staging/` 下其余被跟踪的 jsonl（`structured_manifest_final.jsonl`、`manual_annotations_all.jsonl`、`demo_activity.jsonl`、`demo_corpus_raw.jsonl`、`demo_corpus_rejected.jsonl`、`classmates_corpus_raw.jsonl` 和相应报告）是第一版的合成演示数据，现在的代码不再读取。
+- `staging/real_sample_manifest.jsonl` 和 `staging/real_sample_annotations.jsonl` 是例外：作者从本机 Claude Code 会话里挑出的 5 段学习问答（85 条消息），会话编号换成哈希，时间只保留到分钟，标题人工重写，正文过了 `privacy.py` 的全部规则和本机词表，再人工逐条读过。现在只有 `tools/gen_demo_corpus.py` 读它，从里面取学生提问的说话方式作为生成演示对话的语气示例。
 
-这些对话由 `staging/generate_demo_corpus.py` 生成：课程、知识点、话题以及每段“AI 答错”对话里 AI 要说错的那句话由人手写，对话正文由大模型按话题写出，再由推理模型逐段核查，有计划外错误的会被修正后重新核查。它们不含真实人名、账号或私人对话，可以公开。
+## 提交前检查
 
-## 脱敏后的真实样本
+真实的会话、由它们建的数据库、`staging/private_real_backup/` 都只在本机，被 `.gitignore` 排除。更新演示数据或文档前，先确认新内容是合成的，或者已经按上面真实样本的方式处理过，再扫描一遍：
 
-`staging/real_sample_manifest.jsonl` 和 `staging/real_sample_annotations.jsonl` 是例外：作者从本机的 Claude Code 会话里挑出的 5 段学习会话（85 条消息），用来检验体检规则在真实说话方式上的表现（结果见 `eval/mistake_detect_result.md`）。运行 `python app.py --real-sample` 把它们加进当前库。处理方式：
+```bash
+uv run python tools/redact_corpus.py check staging/*.jsonl docs/*.md
+```
 
-1. 只挑学习问答（后训练概念、PyTorch、注意力、学习方法、论文精读），不挑涉及服务器、账号、网络配置和未发表研究的会话；同一段会话里转入个人研究资料的部分整段不要。
-2. 用 `tools/export_real_sample.py` 导出：会话 ID 换成哈希，时间只保留到分钟，标题和摘要人工重写，正文过 `privacy.py` 的全部规则和本机词表。
-3. 人工逐条读完导出后的全文，再用 `tools/redact_corpus.py check` 扫描，没有命中才提交。
-
-以后要增加真实样本，按同样三步走，并且先征得会话作者同意。
-
-## 只在本机的数据
-
-除上面的真实样本外，真实的会话清单、标注和由其构建的数据库**只保存在本机**，绝不提交到版本库：`studyvault.db`、`staging/` 下除上述演示文件和脚本外的一切（包括 `staging/private_real_backup/`）都被 `.gitignore` 排除。删除本地数据时，停止服务后删除 `studyvault.db`，再运行 `python app.py --init` 建立空库；需要演示数据时执行 `--demo`。
-
-更新演示数据前，应确认新内容同样是合成的或已按上面三步脱敏。提交前对 `staging/` 和 `docs/` 跑一遍 `uv run python tools/redact_corpus.py check staging/*.jsonl docs/*.md`。导出接口生成的 JSON 和完整备份也应按本地数据处理，不上传到公共位置。
+有凭据、个人信息或本机词表命中时它会列出来。

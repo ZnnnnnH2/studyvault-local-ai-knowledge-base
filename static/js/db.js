@@ -40,7 +40,7 @@ export class DbView {
     const o = this.o;
     const tabs = clear(this.tabsEl);
     for (const t of o.tabs || [{key: 'all', label: '表格', icon: 'table'}]) {
-      tabs.append(h('button', {class: 'dbtab' + (t.key === this.tab ? ' active' : ''), onclick: () => {
+      tabs.append(h('button', {class: 'dbtab' + (t.key === this.tab || !o.tabs ? ' active' : ''), onclick: () => {
         if (t.key === this.tab) return;
         this.tab = t.key;
         this.selected.clear();

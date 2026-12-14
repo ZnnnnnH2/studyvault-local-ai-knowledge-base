@@ -1,4 +1,4 @@
-"""班级服务：学生上传复习卡，老师看汇总、下发勘误和补充卡，学生回执。
+"""班级服务：学生上传复习卡，老师看汇总、下发勘误和补充卡，学生查看、处理后回执。
 
 JSON 接口，身份用 `Authorization: Bearer <token>`。令牌是 32 字节随机数的十六进制，库里只存 sha256。
 数据库 STUDYVAULT_SERVER_DB（默认 data/server.db），表结构见 server_schema.sql。
@@ -38,6 +38,9 @@ def init_db(path: Path | None = None) -> None:
     try:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA)
+        columns = {r[1] for r in conn.execute("PRAGMA table_info(notice_receipt)")}
+        if "fetched_at" in columns:   # 旧库：fetched_at 在学生拉列表时就填，改名后只在打开下发时填
+            conn.execute("ALTER TABLE notice_receipt RENAME COLUMN fetched_at TO seen_at")
         conn.commit()
     finally:
         conn.close()
@@ -353,7 +356,7 @@ def create_notice(payload: NoticeIn, authorization: Auth = "") -> dict[str, Any]
 TEACHER_NOTICES = f"""
 SELECT {NOTICE_COLUMNS},
        COUNT(r.member_id) AS recipients,
-       COUNT(r.fetched_at) AS fetched,
+       COUNT(r.seen_at) AS seen,
        COUNT(r.applied_at) AS applied,
        COALESCE(SUM(r.cards_changed), 0) AS cards_changed
 FROM notice n JOIN member a ON a.member_id = n.author_id
@@ -363,7 +366,7 @@ GROUP BY n.notice_id ORDER BY n.created_at DESC, n.notice_id DESC
 """
 
 STUDENT_NOTICES = f"""
-SELECT {NOTICE_COLUMNS}, r.fetched_at, r.applied_at, r.cards_changed
+SELECT {NOTICE_COLUMNS}, r.seen_at, r.applied_at, r.cards_changed
 FROM notice n JOIN member a ON a.member_id = n.author_id
 JOIN notice_receipt r ON r.notice_id = n.notice_id AND r.member_id = ?
 WHERE n.group_id = ? {{extra}}
@@ -377,9 +380,7 @@ def list_notices(authorization: Auth = "") -> dict[str, Any]:
         who = caller(conn, authorization)
         if who["role"] == "teacher":
             rows = conn.execute(TEACHER_NOTICES.format(extra=""), (who["group_id"],)).fetchall()
-        else:
-            conn.execute("UPDATE notice_receipt SET fetched_at = datetime('now') WHERE member_id = ? AND fetched_at IS NULL",
-                         (who["member_id"],))
+        else:   # 只拉列表不算看过：学生端侧栏的数字每次打开页面都会拉
             rows = conn.execute(STUDENT_NOTICES.format(extra=""), (who["member_id"], who["group_id"])).fetchall()
     return {"items": [notice_json(r) for r in rows]}
 
@@ -393,11 +394,12 @@ def get_notice(key: str, authorization: Auth = "") -> dict[str, Any]:
             if not row:
                 raise HTTPException(404, "这条下发不存在，请刷新后重试")
             receipts = [dict(r) for r in conn.execute(
-                """SELECT m.alias, r.fetched_at, r.applied_at, r.cards_changed
+                """SELECT m.alias, r.seen_at, r.applied_at, r.cards_changed
                    FROM notice_receipt r JOIN member m USING (member_id)
                    WHERE r.notice_id = ? ORDER BY m.alias""", (row["notice_id"],))]
             return {**notice_json(row), "receipts": receipts}
-        conn.execute("""UPDATE notice_receipt SET fetched_at = datetime('now') WHERE member_id = ? AND fetched_at IS NULL
+        # 学生打开这条下发（看详情、预览、应用都经过这里），记为已查看
+        conn.execute("""UPDATE notice_receipt SET seen_at = datetime('now') WHERE member_id = ? AND seen_at IS NULL
                         AND notice_id = (SELECT notice_id FROM notice WHERE notice_key = ?)""", (who["member_id"], key))
         row = conn.execute(STUDENT_NOTICES.format(extra="AND n.notice_key = ?"),
                            (who["member_id"], who["group_id"], key)).fetchone()
@@ -419,11 +421,11 @@ def receipt(key: str, payload: ReceiptIn, authorization: Auth = "") -> dict[str,
                               WHERE n.notice_key = ? AND r.member_id = ?""", (key, who["member_id"])).fetchone()
         if not row:
             raise HTTPException(404, "这条下发不存在，请刷新后重试")
-        conn.execute("""UPDATE notice_receipt SET fetched_at = COALESCE(fetched_at, datetime('now')),
+        conn.execute("""UPDATE notice_receipt SET seen_at = COALESCE(seen_at, datetime('now')),
                                applied_at = CASE WHEN ? THEN datetime('now') END, cards_changed = ?
                         WHERE notice_id = ? AND member_id = ?""",
                      (payload.applied, payload.cards_changed if payload.applied else 0, row["notice_id"], who["member_id"]))
-        out = conn.execute("SELECT fetched_at, applied_at, cards_changed FROM notice_receipt WHERE notice_id = ? AND member_id = ?",
+        out = conn.execute("SELECT seen_at, applied_at, cards_changed FROM notice_receipt WHERE notice_id = ? AND member_id = ?",
                            (row["notice_id"], who["member_id"])).fetchone()
     return {"notice_key": key, **dict(out)}
 

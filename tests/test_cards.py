@@ -116,6 +116,24 @@ class CardTest(DBTestCase):
         self.assertTrue(md.startswith("# 学习统计"))
         self.assertIn("50%", md)
 
+    def test_deleted_cards_leave_stats(self):
+        course = self.conn.execute("INSERT INTO course(course_name) VALUES ('编译原理')").lastrowid
+        point = self.conn.execute("INSERT INTO knowledge_point(course_id, point_name) VALUES (?, '规范化')", (course,)).lastrowid
+        kept = cards.create(self.conn, conversation_id=2, front="第三范式？", back="传递依赖", outcome="stuck",
+                            origin="manual", course_id=course, point_id=point)
+        gone = cards.create(self.conn, conversation_id=2, front="BCNF？", back="决定因素都是超码", outcome="stuck",
+                            origin="manual", course_id=course, point_id=point)
+        cards.review(self.conn, kept, "correct")
+        cards.review(self.conn, gone, "wrong")
+        cards.review(self.conn, gone, "wrong")
+        cards.dismiss(self.conn, [gone])
+        row = self.conn.execute("SELECT cards, stuck_cards, reviews, correct_rate FROM point_progress WHERE point_id = ?",
+                                (point,)).fetchone()
+        self.assertEqual(tuple(row), (1, 1, 1, 100))
+        s = cards.stats(self.conn)
+        self.assertEqual((s["totals"]["cards"], s["totals"]["reviews"], s["totals"]["correct_rate"]), (1, 1, 100))
+        self.assertEqual((s["by_week"][-1]["reviews"], s["by_week"][-1]["correct"]), (1, 1))
+
 
 if __name__ == "__main__":
     unittest.main()

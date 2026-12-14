@@ -1,6 +1,6 @@
 """生成公网演示用的数据库：班级服务 + 助教 + 小张、小王、小胡。小林、小周、小吴只在班级里出现（上传和回执）。
 
-全程走真实代码：导入 → 分析（STEP 5，结果缓存在 demo/.analysis_cache）→ 确认 → 复习 → 上传 → 老师下发 → 学生应用。
+全程走真实代码：导入 → 分析（STEP 5，结果缓存在 demo/.analysis_cache）→ 确认 → 复习 → 上传 → 老师下发勘误和补充卡 → 学生应用。
 最后把各表的时间改回会话发生的日期，统计页才有按周的历史。
 
     uv run python tools/seed_demo.py                 # 生成 demo/snapshot/{server,ta,zhang,wang,hu}.db
@@ -254,8 +254,8 @@ class Demo:
             matches = self.ok(client.post(f"/api/group/notices/{notice['notice_key']}/preview"))["matches"]
             if matches:
                 applied[who] = self.ok(client.post(f"/api/group/notices/{notice['notice_key']}/apply", json={}))["changed"]
-        self.server_sql("UPDATE notice_receipt SET fetched_at=?, applied_at=CASE WHEN applied_at IS NULL THEN NULL ELSE ? END "
-                        "WHERE notice_id=(SELECT notice_id FROM notice WHERE notice_key=?) AND fetched_at IS NOT NULL",
+        self.server_sql("UPDATE notice_receipt SET seen_at=?, applied_at=CASE WHEN applied_at IS NULL THEN NULL ELSE ? END "
+                        "WHERE notice_id=(SELECT notice_id FROM notice WHERE notice_key=?) AND seen_at IS NOT NULL",
                         (utc(datetime(2026, 12, 10, 21, tzinfo=TZ)), utc(datetime(2026, 12, 10, 21, 5, tzinfo=TZ)), notice["notice_key"]))
         for who in ("wang", "zhou", "wu"):
             with self.conn(who) as conn:
@@ -264,12 +264,28 @@ class Demo:
         hu = self.as_("hu")
         hu_matches = self.ok(hu.post(f"/api/group/notices/{notice['notice_key']}/preview"))["matches"]
         # preview 会登记“已查看”，演示时小胡这条应当是新的
-        self.server_sql("UPDATE notice_receipt SET fetched_at=NULL WHERE member_id=(SELECT member_id FROM member WHERE alias='小胡')")
+        self.server_sql("UPDATE notice_receipt SET seen_at=NULL WHERE member_id=(SELECT member_id FROM member WHERE alias='小胡')")
         self.report["erratum"] = {"applied": applied, "hu_matches": len(hu_matches)}
+        self.supplement()
 
-        stuck = [u for u in self.ok(self.as_("ta").get("/api/teacher/uploads", params={"size": 100, "point": SUPPLEMENT["point"]}))["items"]
+    def supplement(self) -> None:
+        """助教看到规范化下面没懂的卡，给全班发一张补充卡；小王、小周当晚加入复习，小胡还没看。"""
+        ta = self.as_("ta")
+        stuck = [u for u in self.ok(ta.get("/api/teacher/uploads", params={"size": 100, "point": SUPPLEMENT["point"]}))["items"]
                  if u["outcome"] in ("stuck", "ai_wrong")]
-        self.report["supplement_candidates"] = sorted({u["alias"] for u in stuck})
+        notice = self.ok(ta.post("/api/teacher/notices", json={
+            "kind": "supplement", "course": "数据库系统概论", "point": SUPPLEMENT["point"], "front": SUPPLEMENT["front"],
+            "body": SUPPLEMENT["body"], "basis": SUPPLEMENT["basis"], "upload_id": stuck[0]["upload_id"] if stuck else None}))
+        key, sent, added = notice["notice_key"], datetime(2026, 12, 11, 15, tzinfo=TZ), datetime(2026, 12, 11, 22, tzinfo=TZ)
+        self.server_sql("UPDATE notice SET created_at=? WHERE notice_key=?", (utc(sent), key))
+        for who in ("wang", "zhou"):
+            self.ok(self.as_(who).post(f"/api/group/notices/{key}/apply"))
+            with self.conn(who) as conn:
+                conn.execute("UPDATE card SET created_at=?, due_at=? WHERE notice_key=?", (utc(added), utc(added), key))
+        self.server_sql("UPDATE notice_receipt SET seen_at=?, applied_at=? "
+                        "WHERE notice_id=(SELECT notice_id FROM notice WHERE notice_key=?) AND applied_at IS NOT NULL",
+                        (utc(added), utc(added), key))
+        self.report["supplement"] = {"from_upload_of": stuck[0]["alias"] if stuck else None, "added": ["小王", "小周"]}
 
     def run(self, corpus_path: Path) -> dict:
         self.report: dict = {}

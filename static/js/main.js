@@ -21,6 +21,7 @@ const HIDDEN_STUDENT = [
 ];
 const TEACHER = [
   {key: 'summary', label: '汇总', icon: 'layout', load: () => import('./teacher.js'), fn: 'renderSummary'},
+  {key: 'questions', label: '全班提问', icon: 'chat', load: () => import('./teacher.js'), fn: 'renderQuestions'},
   {key: 'uploads', label: '学生上传', icon: 'upload', badge: c => c.new_uploads, load: () => import('./teacher.js'), fn: 'renderUploads'},
   {key: 'notices', label: '下发记录', icon: 'send', load: () => import('./teacher.js'), fn: 'renderNotices'},
   {key: 'members', label: '成员', icon: 'users', load: () => import('./teacher.js'), fn: 'renderMembers'},

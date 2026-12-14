@@ -1,5 +1,5 @@
 -- StudyVault 班级服务数据库（SQLite），server.py 启动时执行。
--- 学生上传复习卡，老师看汇总、下发勘误或补充，学生收到后回执。
+-- 学生上传复习卡，老师看汇总、下发勘误或补充，学生查看、处理后回执。
 
 PRAGMA foreign_keys = ON;
 
@@ -59,11 +59,12 @@ CREATE TABLE IF NOT EXISTS notice (
 );
 CREATE INDEX IF NOT EXISTS notice_group ON notice(group_id, created_at);
 
--- 下发给谁、谁收到了、改了几张卡。建下发时就为每个收件学生插一行。
+-- 下发给谁、谁看过、谁处理了、改了几张卡。建下发时就为每个收件学生插一行。
+-- seen_at：学生打开这条下发（看详情、预览、应用都算）的时间；只拉列表不算。
 CREATE TABLE IF NOT EXISTS notice_receipt (
     notice_id     INTEGER NOT NULL REFERENCES notice(notice_id) ON DELETE CASCADE,
     member_id     INTEGER NOT NULL REFERENCES member(member_id) ON DELETE CASCADE,
-    fetched_at    TEXT,
+    seen_at       TEXT,
     applied_at    TEXT,
     cards_changed INTEGER NOT NULL DEFAULT 0 CHECK (cards_changed >= 0),
     PRIMARY KEY (notice_id, member_id)

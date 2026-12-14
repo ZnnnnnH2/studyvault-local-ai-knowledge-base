@@ -157,14 +157,16 @@ class ServerTest(unittest.TestCase):
 
         hu = self.client.get("/notices", headers=self.h(self.hu)).json()["items"]
         self.assertEqual([n["notice_key"] for n in hu], [erratum["notice_key"]])
-        self.assertIsNotNone(hu[0]["fetched_at"])
+        self.assertIsNone(hu[0]["seen_at"])          # 只拉列表不算看过
         self.assertIsNone(hu[0]["applied_at"])
+        opened = self.client.get(f"/notices/{erratum['notice_key']}", headers=self.h(self.hu)).json()
+        self.assertIsNotNone(opened["seen_at"])
         self.assertEqual(self.client.get(f"/notices/{supplement['notice_key']}", headers=self.h(self.hu)).status_code, 404)
         r = self.client.post(f"/notices/{supplement['notice_key']}/receipt", json={"applied": True}, headers=self.h(self.hu))
         self.assertEqual(r.status_code, 404)
 
         listed = {n["notice_key"]: n for n in self.client.get("/notices", headers=T).json()["items"]}
-        self.assertEqual((listed[erratum["notice_key"]]["recipients"], listed[erratum["notice_key"]]["fetched"]), (2, 1))
+        self.assertEqual((listed[erratum["notice_key"]]["recipients"], listed[erratum["notice_key"]]["seen"]), (2, 1))
 
         key = erratum["notice_key"]
         r = self.client.post(f"/notices/{key}/receipt", json={"applied": True, "cards_changed": 2}, headers=self.h(self.hu))
@@ -173,13 +175,27 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((detail["applied"], detail["cards_changed"]), (1, 2))
         receipts = {x["alias"]: x for x in detail["receipts"]}
         self.assertEqual(receipts["小胡"]["cards_changed"], 2)
-        self.assertIsNone(receipts["小王"]["fetched_at"])
+        self.assertIsNone(receipts["小王"]["seen_at"])
 
         r = self.client.post(f"/notices/{key}/receipt", json={"applied": False, "cards_changed": 0}, headers=self.h(self.hu))
         self.assertIsNone(r.json()["applied_at"])
         detail = self.client.get(f"/notices/{key}", headers=T).json()
         self.assertEqual((detail["applied"], detail["cards_changed"]), (0, 0))
         self.assertEqual(self.client.get("/notices/" + "f" * 32, headers=T).status_code, 404)
+
+    def test_old_receipt_column_renamed(self) -> None:
+        path = Path(self.tmp.name) / "old.db"
+        conn = sqlite3.connect(path)
+        conn.execute("""CREATE TABLE notice_receipt (notice_id INTEGER NOT NULL, member_id INTEGER NOT NULL, fetched_at TEXT,
+                        applied_at TEXT, cards_changed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (notice_id, member_id))""")
+        conn.execute("INSERT INTO notice_receipt VALUES (1, 2, '2026-12-10 13:00:00', NULL, 0)")
+        conn.commit()
+        conn.close()
+        server.init_db(path)
+        server.init_db(path)
+        conn = sqlite3.connect(path)
+        self.assertEqual(conn.execute("SELECT seen_at FROM notice_receipt").fetchone()[0], "2026-12-10 13:00:00")
+        conn.close()
 
     def test_other_group_isolated(self) -> None:
         other = self.client.post("/groups", json={"name": "操作系统", "alias": "老师"}).json()

@@ -13,7 +13,7 @@
 1. 学生照常在自己的环境里问 AI（ChatGPT 网页、DeepSeek、Codex、Claude Code 等），问完从 ChatGPT 导出 ZIP，或者让 StudyVault 扫描本机 Agent 工具的会话文件，导入本机库。
 2. 导入后由 STEP 5（一个推理模型；没配密钥时用本机规则）逐段分析：学生在问什么（课程、知识点、提问原话）、卡在哪、结果是弄懂了（understood）、没懂（stuck）还是 AI 答错（ai_wrong）。每条结果是一张待确认的复习卡，正面是学生自己的提问，背面是 AI 的回答。
 3. 学生确认卡片后开始复习：先在框里写自己的答案，再翻面看 AI 当时的回答，自评答对没有，系统按 SM-2 排下次复习。学生再勾选卡片上传给班级。上传的内容有提问、AI 回答、卡在哪和结果，上传前用 `privacy.redact` 隐去学号、姓名、手机号、邮箱等个人信息，学生在预览里能看到隐去后的全文。
-4. 老师（或助教）看各知识点有几个学生卡住、几张卡 AI 答错，打开学生上传的卡看提问和 AI 回答。发现 AI 说错了，就写一条勘误下发；发现很多人在同一处卡住，就写一张补充卡下发。学生收到勘误后，本机里说了这句错话的卡被改成正确说法，并在原回答上加一条老师的纠错批注，可以撤销；补充卡直接加进复习。学生处理完会自动回执，老师能看到谁收到了、改了几张卡。
+4. 老师（或助教）看各知识点有几个学生卡住、几张卡 AI 答错，打开学生上传的卡看提问和 AI 回答。发现 AI 说错了，就写一条勘误下发；发现很多人在同一处卡住，就写一张补充卡下发。学生收到勘误后，本机里说了这句错话的卡被改成正确说法，并在原回答上加一条老师的纠错批注，可以撤销；补充卡直接加进复习。学生处理完会自动回执，老师能看到谁看过、谁处理了、改了几张卡。
 
 演示数据里的一条线：小胡在 ChatGPT 上问“幻读和不可重复读有什么区别”，AI 在第一条回答里说“在可重复读（REPEATABLE READ）级别下，幻读是不会发生的”。这是 MySQL InnoDB 的实际表现，SQL 标准在可重复读这一级是允许幻读的，只有可串行化才禁止。小胡没看出来，回了一句“懂了”。小王在 DeepSeek 上问 MySQL 的隔离级别，AI 先说了同样的话，后面又说可串行化才防幻读，小王追问“你是在骗我吧，前面说 rr 没幻读，现在又说 serializable 才防，到底哪个对”，AI 承认把 InnoDB 的实现当成了标准。STEP 5 把小王这段对话分析成“AI 答错”，上传后助教在汇总里看到“事务与并发”下有 AI 答错的卡，打开小王那张，写勘误下发给全班。小胡打开「班级 → 下发」，系统在他本机的卡里找到了那句原话，他点「应用」，那张卡的背面改成了助教写的正确说法，下次复习时翻面会先看到“老师勘误”。
 
@@ -217,7 +217,7 @@ erDiagram
   NOTICE_RECEIPT {
     INTEGER notice_id PK
     INTEGER member_id PK
-    TEXT fetched_at
+    TEXT seen_at
     TEXT applied_at
     INTEGER cards_changed
   }
@@ -253,7 +253,7 @@ erDiagram
 - 7 个触发器：`message_fts_insert`、`message_fts_delete`、`message_fts_update` 让索引跟着 message 增删改；`conversation_point_in_course_insert/update` 和 `card_point_in_course_insert/update` 在插入或改课程、知识点时检查知识点属于这门课，不属于就 `RAISE(ABORT, '知识点不属于这门课')`。
 - 2 个部分唯一索引：`card_one_per_question ON card(question_message_id) WHERE origin = 'analysis'`，`card_change_live ON card_change(card_id, notice_key) WHERE undone_at IS NULL`。
 - 9 个普通索引：conversation(course_id, point_id)、conversation(batch_id)、message(batch_id)、conversation_tag(tag_id)、annotation(message_id)、card(status, due_at)、card(point_id)、card(conversation_id)、review_log(card_id, reviewed_at)。
-- 视图 `point_progress`：每个知识点的会话数、复习中的卡数、没懂和 AI 答错的卡数、到期卡数、复习次数和答对率。统计页和 Text2SQL 都用它（SQL 见第四节）。
+- 视图 `point_progress`：每个知识点的会话数、复习中的卡数、没懂和 AI 答错的卡数、到期卡数、复习次数和答对率，都只算复习中的卡。统计页和 Text2SQL 都用它（SQL 见第四节）。
 
 班级服务：
 
@@ -263,7 +263,7 @@ erDiagram
 | member(<u>member_id</u>, group_id, alias, role, token_hash, joined_at) | group_id → class_group CASCADE | UNIQUE(group_id, alias)；token_hash UNIQUE，长 64；role 只能是 student、teacher；alias 1–30 字 |
 | uploaded_card(<u>upload_id</u>, member_id, card_key, course, point, question, answer, stuck, outcome, asked_at, uploaded_at) | member_id → member CASCADE | UNIQUE(member_id, card_key)；card_key 长 32；question 1–1000 字，answer 1–8000 字，stuck ≤ 500 字；outcome 限定取值 |
 | notice(<u>notice_id</u>, notice_key, group_id, author_id, kind, course, point, wrong_claim, front, body, basis, upload_id, created_at) | group_id → class_group CASCADE；author_id → member；upload_id → uploaded_card SET NULL | notice_key UNIQUE；kind 只能是 erratum、supplement；wrong_claim 4–300 字；body 1–4000 字；basis ≤ 200 字；勘误必须有 wrong_claim 且没有 front，补充必须有 front 且没有 wrong_claim |
-| notice_receipt(<u>notice_id, member_id</u>, fetched_at, applied_at, cards_changed) | notice_id → notice CASCADE；member_id → member CASCADE | cards_changed ≥ 0 |
+| notice_receipt(<u>notice_id, member_id</u>, seen_at, applied_at, cards_changed) | notice_id → notice CASCADE；member_id → member CASCADE | cards_changed ≥ 0 |
 
 另有触发器 `notice_author_is_teacher`（只有本班老师能插入 notice）和 `notice_receipt_same_group`（回执只能发给同班学生），视图 `point_summary`，3 个索引：uploaded_card(course, point)、notice(group_id, created_at)、notice_receipt(member_id, notice_id)。
 
@@ -357,6 +357,7 @@ erDiagram
 | R06-F01 建班和加入 | 老师输入班级名、昵称；学生输入邀请码、昵称<br>输出：本机 group_membership 一行；班级服务 class_group、member 行<br>异常：邀请码不存在 404，昵称重复 409，本机已加入 409 | 邀请码 8 位，去掉了容易看错的 I、L、O、0、1；令牌只存哈希<br>`group.py:create`、`join`，`server.py:create_group`、`join_group` | 截图 01、02 |
 | R06-F02 上传预览 | 输入：card_ids（最多 200，只能是 active 卡）<br>输出：脱敏后的提问、AI 回答、卡在哪，以及隐去了哪些类型 | `privacy.redact`：凭据、邮箱、身份证号、学号、手机号、姓名、IP、用户名、微信号、QQ 号，再加本机词表<br>`group.py:_upload_items`、`upload_preview` | 每张卡标出“已隐藏：学号”这类标签（截图 08） |
 | R06-F03 上传 | 输入：同上<br>输出：班级服务 uploaded_card 行；本机 card.uploaded_at | `INSERT … ON CONFLICT(member_id, card_key) DO UPDATE`<br>`group.py:upload`、`server.py:upload` | 卡片列表“已上传” |
+| R06-F04 撤回上传 | 输入：card_ids（没上传过的跳过）<br>输出：班级服务删掉这些 uploaded_card；本机 card.uploaded_at 清空<br>异常：班级服务那边已经没有这张卡（404）时照样清空本机标记 | 逐张 `DELETE /uploads/{card_key}`，只删自己的；notice.upload_id 是 SET NULL，已发的下发不受影响<br>`group.py:withdraw`、`server.py:delete_upload` | 「班级 → 上传」勾选后「撤回上传」 |
 
 ### R07 老师汇总与下发
 
@@ -366,13 +367,13 @@ erDiagram
 | R07-F02 学生上传 | 输入：course、point、outcome、member_id、分页<br>输出：上传的卡和已对它发过的下发 | `server.py:list_uploads` | 「学生上传」，点开看提问和 AI 回答 |
 | R07-F03 勘误草稿 | 输入：upload_id<br>输出：wrong_claim、body、basis 草稿 | 模型从回答里找最主要的一处错误，照抄原句；没配模型时摘回答第一句<br>`group.py:teacher_draft`、`rule_wrong_claim` | 「写勘误」打开时自动填草稿，老师改完再发（截图 10） |
 | R07-F04 下发 | 输入：kind、课程、知识点、wrong_claim 或 front、body、basis、收件人（默认全班学生）<br>输出：notice 一行，每个收件人一行 notice_receipt<br>异常：班里没有学生、收件人不是本班学生 400 | 同一事务里插入；触发器再检查一遍作者和收件人<br>`server.py:create_notice` | 截图 10、11 |
-| R07-F05 下发记录与回执 | 输出：每条下发的收件人数、已收到数、已处理数、改卡总数；点开看每个学生的明细 | `server.py` 的 TEACHER_NOTICES 查询、`get_notice` | 「下发记录」（截图 14） |
+| R07-F05 下发记录与回执 | 输出：每条下发的收件人数、已查看数、已处理数、改卡总数；点开看每个学生的明细 | `server.py` 的 TEACHER_NOTICES 查询、`get_notice` | 「下发记录」（截图 14） |
 
 ### R08 学生收下发
 
 | 功能 | 输入、输出与异常 | 设计与实现位置 | 实现效果 |
 | --- | --- | --- | --- |
-| R08-F01 下发列表 | 输出：每条下发和本机状态 new / applied / undone / no_match | 拉取时班级服务填上 fetched_at；状态由本机 card_change 和 card.notice_key 算出<br>`group.py:_notices`、`_local_state` | 侧栏「班级」上的数字是还没处理的条数 |
+| R08-F01 下发列表 | 输出：每条下发和本机状态 new / applied / undone / no_match | 只拉列表不算查看，学生点开一条（详情、预览、应用）时班级服务才填 seen_at；状态由本机 card_change 和 card.notice_key 算出<br>`group.py:_notices`、`_local_state` | 侧栏「班级」上的数字是还没处理的条数 |
 | R08-F02 匹配勘误 | 输入：一条勘误<br>输出：本机说了这句错话的卡、对应原句、相似度 | 只看 active 和 pending 的卡；在 back 和原回答里逐句比字符二元组，按一到三个分句算重合率，≥ 0.6（同知识点 ≥ 0.45），否定词个数要一致；含“误解”“说法错”这类句子的跳过<br>`group.py:match_cards`、`best_sentence` | 每张匹配的卡高亮那句原话（截图 12） |
 | R08-F03 应用勘误 | 输入：选中的卡（默认全部匹配）<br>输出：card_change 行、老师纠错批注、卡片更新、回执 | `group.py:apply_notice`、`_apply_change` | 卡片背面变成正确说法和依据，结果改成“AI 答错”，立刻到期（截图 13） |
 | R08-F04 撤销勘误 | 输入：change_id<br>输出：恢复后的卡；回执里改卡数相应减少 | `group.py:undo_change` | 卡片详情或下发详情里点「撤销」 |
@@ -426,20 +427,20 @@ total 用同一个 WHERE 套一层 `SELECT COUNT(*) FROM (...)` 算。查询词�
 CREATE VIEW point_progress AS
 SELECT co.course_id, co.course_name, kp.point_id, kp.point_name,
        (SELECT COUNT(*) FROM conversation c WHERE c.point_id = kp.point_id) AS conversations,
-       COUNT(DISTINCT ca.card_id) FILTER (WHERE ca.status = 'active') AS cards,
-       COUNT(DISTINCT ca.card_id) FILTER (WHERE ca.status = 'active' AND ca.outcome = 'stuck') AS stuck_cards,
-       COUNT(DISTINCT ca.card_id) FILTER (WHERE ca.status = 'active' AND ca.outcome = 'ai_wrong') AS ai_wrong_cards,
-       COUNT(DISTINCT ca.card_id) FILTER (WHERE ca.status = 'active' AND ca.due_at <= datetime('now')) AS due_cards,
+       COUNT(DISTINCT ca.card_id) AS cards,
+       COUNT(DISTINCT ca.card_id) FILTER (WHERE ca.outcome = 'stuck') AS stuck_cards,
+       COUNT(DISTINCT ca.card_id) FILTER (WHERE ca.outcome = 'ai_wrong') AS ai_wrong_cards,
+       COUNT(DISTINCT ca.card_id) FILTER (WHERE ca.due_at <= datetime('now')) AS due_cards,
        COUNT(rl.review_id) AS reviews,
        ROUND(AVG(rl.grade = 'correct') * 100) AS correct_rate
 FROM knowledge_point kp
 JOIN course co ON co.course_id = kp.course_id
-LEFT JOIN card ca ON ca.point_id = kp.point_id
+LEFT JOIN card ca ON ca.point_id = kp.point_id AND ca.status = 'active'
 LEFT JOIN review_log rl ON rl.card_id = ca.card_id
 GROUP BY kp.point_id;
 ```
 
-card 和 review_log 一起连进来，一张卡复习过几次就会出现几行，所以卡数用 `COUNT(DISTINCT ca.card_id)`。会话数用相关子查询单独算，免得被连接放大。`AVG(rl.grade = 'correct')` 里比较结果是 0 或 1，没有复习记录的行是 NULL，AVG 不算它。
+`ca.status = 'active'` 写在 LEFT JOIN 的 ON 里而不是 WHERE 里：写在 WHERE 里，没有复习中卡片的知识点整行会被滤掉；写在 ON 里，这些知识点照样出现，卡数为 0。删掉的卡连不进来，它的复习记录也就不算进复习次数和答对率。card 和 review_log 一起连进来，一张卡复习过几次就会出现几行，所以卡数用 `COUNT(DISTINCT ca.card_id)`。会话数用相关子查询单独算，免得被连接放大。`AVG(rl.grade = 'correct')` 里比较结果是 0 或 1，没有复习记录的行是 NULL，AVG 不算它。
 
 ### Q03 复习一张卡（`cards.py:review`）
 
@@ -567,7 +568,7 @@ ORDER BY students_with_problems DESC, stuck + ai_wrong DESC, cards DESC, course,
 SELECT n.notice_id, n.notice_key, n.kind, n.course, n.point, n.wrong_claim, n.front, n.body, n.basis,
        n.upload_id, a.alias AS author, n.created_at,
        COUNT(r.member_id) AS recipients,
-       COUNT(r.fetched_at) AS fetched,
+       COUNT(r.seen_at) AS seen,
        COUNT(r.applied_at) AS applied,
        COALESCE(SUM(r.cards_changed), 0) AS cards_changed
 FROM notice n JOIN member a ON a.member_id = n.author_id
@@ -576,10 +577,10 @@ WHERE n.group_id = ?
 GROUP BY n.notice_id ORDER BY n.created_at DESC, n.notice_id DESC;
 ```
 
-`COUNT(列)` 不算 NULL，所以 fetched_at、applied_at 还没填的学生不计入“已收到”“已处理”。学生回执（`server.py:receipt`）：
+`COUNT(列)` 不算 NULL，所以 seen_at、applied_at 还没填的学生不计入“已查看”“已处理”。学生回执（`server.py:receipt`）：
 
 ```sql
-UPDATE notice_receipt SET fetched_at = COALESCE(fetched_at, datetime('now')),
+UPDATE notice_receipt SET seen_at = COALESCE(seen_at, datetime('now')),
        applied_at = CASE WHEN ? THEN datetime('now') END, cards_changed = ?
 WHERE notice_id = ? AND member_id = ?;
 ```

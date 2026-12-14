@@ -580,6 +580,8 @@ pre.codeblock code { white-space: pre-wrap; }
 .recipients label:hover { background: var(--hover); }
 .editor-block { margin-top: 14px; padding-top: 6px; }
 .draft-loading { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text2); padding: 14px 0; }
+.questions-info { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; color: var(--text2); margin: -8px 0 16px; min-height: 22px; }
+.questions-info .draft-loading { padding: 0; }
 
 @media (max-width: 900px) {
   .sidebar { width: 200px; }

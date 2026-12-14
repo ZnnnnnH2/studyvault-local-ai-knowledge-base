@@ -3,6 +3,8 @@
     uv run python tools/video_setup.py export       # 生成小胡的 ChatGPT 导出包 demo/video/<名字>.zip
     uv run python tools/video_setup.py serve        # 清空 demo/video/work，启动班级服务、助教、小胡（Ctrl-C 结束）
     uv run python tools/video_setup.py classmates   # 助教在镜头里建好班级后运行：小王、小周、小吴、小林加入、导入、分析、上传
+    uv run python tools/video_setup.py notices      # 助教下发以后运行：小王处理下发（应用勘误、加入补充卡），小林、小周只打开看了，小吴没看
+    uv run python tools/video_setup.py snapshot     # 录完以后：把 work 里的库（含「全班提问」归类）复制到 demo/snapshot，供 deploy.sh 发布
 
 端口：班级服务 8766，小胡 9003，助教 9004。对话来自 staging/demo_corpus.jsonl。
 """
@@ -112,7 +114,8 @@ def classmates(use_llm: bool) -> None:
         raise SystemExit("还没有班级：先在助教页面新建班级")
     from seed_demo import ALIAS, Demo
     (ROOT / "demo" / ".analysis_cache").mkdir(parents=True, exist_ok=True)
-    demo = Demo(WORK, use_llm, ROOT / "demo" / ".analysis_cache", kept=(), in_process_server=False)
+    # 同学的库留在 work 里，notices 那一步还要用
+    demo = Demo(WORK, use_llm, ROOT / "demo" / ".analysis_cache", kept=CLASSMATES, in_process_server=False)
     demo.report = {}
     for who in CLASSMATES:
         convs = corpus(who)
@@ -126,13 +129,46 @@ def classmates(use_llm: bool) -> None:
     shutil.rmtree(demo.tmp, ignore_errors=True)
 
 
+def notices() -> None:
+    """同学们各自处理助教刚发的下发，走的是自己本机的接口，回执由班级服务记下。"""
+    from seed_demo import ALIAS, Demo
+    demo = Demo(WORK, False, ROOT / "demo" / ".analysis_cache", kept=CLASSMATES, in_process_server=False)
+    plan = {"wang": ("erratum", "supplement"), "lin": ("erratum",), "zhou": ()}   # 小周只打开看了，小吴没看
+    for who, todo in plan.items():
+        client = demo.as_(who)
+        for n in demo.ok(client.get("/api/group/notices"))["items"]:
+            key = n["notice_key"]
+            preview = demo.ok(client.post(f"/api/group/notices/{key}/preview"))   # 打开即记为已查看
+            if n["kind"] not in todo or (n["kind"] == "erratum" and not preview["matches"]):
+                print(f"{ALIAS[who]}：看了{n['kind']}", flush=True)
+                continue
+            changed = demo.ok(client.post(f"/api/group/notices/{key}/apply", json={}))["changed"]
+            print(f"{ALIAS[who]}：应用{n['kind']}，改了 {changed} 张", flush=True)
+    shutil.rmtree(demo.tmp, ignore_errors=True)
+
+
+def snapshot() -> None:
+    """录完以后的状态就是公网演示的初始数据。用 SQLite 的备份接口复制，serve 还开着也不会抄到半截。"""
+    target = ROOT / "demo" / "snapshot"
+    target.mkdir(parents=True, exist_ok=True)
+    for old in [*target.glob("*.db"), *target.glob("*.questions.json")]:
+        old.unlink()
+    for name in ("server", "ta", "hu", "wang"):
+        with sqlite3.connect(WORK / f"{name}.db") as src, sqlite3.connect(target / f"{name}.db") as dst:
+            src.backup(dst)
+    for extra in WORK.glob("*.questions.json"):
+        shutil.copy2(extra, target / extra.name)
+    print(f"{target}：", " ".join(sorted(p.name for p in target.iterdir())))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("step", choices=["export", "serve", "classmates"])
+    parser.add_argument("step", choices=["export", "serve", "classmates", "notices", "snapshot"])
     parser.add_argument("--rules", action="store_true", help="同学的会话用规则分析，不调模型")
     args = parser.parse_args()
     sys.path.insert(0, str(ROOT / "tools"))
-    {"export": export, "serve": serve, "classmates": lambda: classmates(not args.rules)}[args.step]()
+    {"export": export, "serve": serve, "classmates": lambda: classmates(not args.rules),
+     "notices": notices, "snapshot": snapshot}[args.step]()
 
 
 if __name__ == "__main__":

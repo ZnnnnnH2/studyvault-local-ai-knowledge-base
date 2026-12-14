@@ -38,6 +38,8 @@ CORRECT = {"understood": .8, "stuck": .5, "ai_wrong": .65}
 
 ERRATUM = {
     "point": "事务与并发",
+    # 助教把小王那段 AI 回答里的原话压成核心的一句：几个同学的 AI 措辞不同，核心这句才对得上各自的卡
+    "wrong_claim": "可重复读隔离级别下不会出现幻读",
     "body": "SQL 标准在可重复读（REPEATABLE READ）级别下允许幻读，只有可串行化（SERIALIZABLE）才禁止幻读。"
             "MySQL InnoDB 在可重复读下用 MVCC 快照读和临键锁（next-key lock）避免了大部分幻读，"
             "这是 InnoDB 的实现，不是标准的规定；同一事务里先快照读、再当前读（如 SELECT … FOR UPDATE），仍然可能看到新插入的行。",
@@ -240,11 +242,9 @@ class Demo:
     def teacher(self, corpus: list[dict]) -> None:
         ta = self.as_("ta")
         uploads = self.ok(ta.get("/api/teacher/uploads", params={"size": 100, "point": ERRATUM["point"]}))["items"]
-        wang = next(c for c in corpus if c["owner"] == "wang" and any(p.get("kind") == "ai_wrong" for p in c.get("planted", [])))
-        claim = next(p for p in wang["planted"] if p["kind"] == "ai_wrong")["wrong_claim"]
         source = next((u for u in uploads if u["alias"] == "小王" and u["outcome"] == "ai_wrong"), None)
         notice = self.ok(ta.post("/api/teacher/notices", json={
-            "kind": "erratum", "course": "数据库系统概论", "point": ERRATUM["point"], "wrong_claim": claim[:300],
+            "kind": "erratum", "course": "数据库系统概论", "point": ERRATUM["point"], "wrong_claim": ERRATUM["wrong_claim"],
             "body": ERRATUM["body"], "basis": ERRATUM["basis"], "upload_id": source and source["upload_id"]}))
         self.server_sql("UPDATE notice SET created_at=? WHERE notice_key=?", (utc(datetime(2026, 12, 10, 16, tzinfo=TZ)), notice["notice_key"]))
         # 小王、小周、小吴当天就改了；小胡还没看

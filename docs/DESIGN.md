@@ -62,7 +62,7 @@ group 未加入时为 null；new_notices 连不上班级服务时为 null；demo
 - `DELETE /api/batches/{batch_id}` → `{"conversations": 删掉的会话数, "messages": 删掉的消息数}`。
 
 ### 3.3 分析
-`POST /api/analyze`，body `{"conversation_ids": [..]}`（不给就分析全部未分析的会话，最多 20 段）→
+`POST /api/analyze`，body `{"conversation_ids": [..]}`（最多 50 个；不给就分析最近的未分析会话，最多 20 段）→
 ```json
 {"source": "llm", "model": "step-5", "cards_added": 4,
  "items": [{"conversation_id": 12, "title": "...", "course_name": "数据库系统概论", "point_name": "事务与并发",
@@ -76,7 +76,7 @@ group 未加入时为 null；new_notices 连不上班级服务时为 null；demo
 
 ### 3.4 会话库
 - `GET /api/conversations?q&course_id&point_id&tag_id&platform&analyzed(0|1)&page&size` → items：
-  `{"conversation_id","title","platform","started_at","course_id","course_name","point_id","point_name","tags":[{"tag_id","tag_name"}],"messages","cards","analyzed_at","snippet"}`。q 长度 ≥ 3 走 `message_fts`（trigram），更短用 LIKE；snippet 是命中消息的前后片段，没有 q 时为 null。按 started_at 倒序。
+  `{"conversation_id","title","platform","started_at","course_id","course_name","point_id","point_name","tags":[{"tag_id","tag_name"}],"messages","cards","analyzed_at","snippet"}`。q 长度 ≥ 3 走 `message_fts`（trigram），更短用 LIKE，标题也用 LIKE 匹配；snippet 是命中消息的前后片段，没有 q 时为 null。按 started_at 倒序。
 - `GET /api/conversations/{id}` → `{"conversation": {同上}, "messages": [{"message_id","seq_no","speaker","content","created_at","annotations":[{"annotation_id","kind","content","author","created_at"}]}], "cards": [<card>]}`
 - `PATCH /api/conversations/{id}` body `{"title"?, "course_id"?, "point_id"?}` → conversation
 - `POST /api/conversations/{id}/tags` `{"name"}` → `{"tag_id","tag_name"}`；`DELETE /api/conversations/{id}/tags/{tag_id}`
@@ -152,7 +152,7 @@ JSON，`Authorization: Bearer <token>`。数据库 `STUDYVAULT_SERVER_DB`（默�
 - `POST /uploads`（学生）`{"cards":[{"card_key","course","point","question","answer","stuck","outcome","asked_at"}]}` 最多 200 张 → `{"uploaded": n}`，同 card_key 覆盖。
 - `DELETE /uploads/{card_key}`（学生）
 - `GET /summary?course`（老师）→ 同 3.8 summary
-- `GET /uploads?...`（老师）→ 同 3.8 uploads
+- `GET /uploads?...`（老师）→ 同 3.8 uploads；另可按 `upload_id` 和 `since`（上传时间晚于）筛选，勘误草稿和新上传计数用
 - `GET /members`（老师）
 - `POST /notices`（老师）→ 建 notice，并为收件学生各插一行 notice_receipt
 - `GET /notices`：老师看本班全部（带回执统计）；学生看发给自己的，同时把自己的 fetched_at 填上
@@ -163,14 +163,16 @@ JSON，`Authorization: Bearer <token>`。数据库 `STUDYVAULT_SERVER_DB`（默�
 
 无构建的 ES 模块：`static/index.html`、`static/css/app.css`、`static/js/*.js`。渲染消息用已有的 `static/vendor`（marked、DOMPurify、KaTeX）。
 
-外观照 Notion 日间版：
+外观照 Notion 日间版。数值取自 2026 年 12 月 notion.site 公开页面的 CSS 变量和实测尺寸：
 - 字体 `ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Helvetica, "PingFang SC", "Microsoft YaHei", Arial, sans-serif`；等宽 `"SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace`。
-- 正文色 `rgb(55,53,47)`，次要 `rgba(55,53,47,.65)`，再次 `rgba(55,53,47,.45)`；分隔线 `rgba(55,53,47,.09)`；悬停底 `rgba(55,53,47,.06)`；侧栏底 `#f7f7f5`，宽 240px，条目高 28px、字号 14px、圆角 4px。
+- 正文色 `#2c2c2b`，次要 `#7d7a75`，再次 `#a19e99`，图标 `#8e8b86`；分隔线和表格线 `rgba(42,28,0,.07)`；悬停底 `rgba(42,28,0,.05)`，选中底 `rgba(42,28,0,.08)`。
+- 侧栏底 `#f9f8f7`，右边线 `#f0efed`，宽 240px；条目高 30px、左右 8px、圆角 6px、14px，图标区 20px；底部说明 12px `#91918e`。
 - 顶栏 45px，左边面包屑，右边操作。页面内容最宽 900px，左右各留 96px；页面标题 40px、700；正文 16px、行高 1.5。
-- 数据库表格视图：视图标签行（当前视图下方 2px 深色线）、右侧筛选/排序/搜索和蓝色"新建"按钮 `rgb(35,131,226)`；表头 33px、14px 次要色带属性图标；行高 33px；单元格竖线和横线 `rgb(233,233,231)`；标题列悬停出现"打开"。
-- 选项标签（Notion select）：高 20px、圆角 3px、左右 6px、14px。颜色：灰 `rgb(227,226,224)/rgb(50,48,44)`，棕 `rgb(238,224,218)/rgb(68,42,30)`，橙 `rgb(250,222,201)/rgb(73,41,14)`，黄 `rgb(253,236,200)/rgb(64,44,27)`，绿 `rgb(219,237,219)/rgb(28,56,41)`，蓝 `rgb(211,229,239)/rgb(24,51,71)`，紫 `rgb(232,222,238)/rgb(65,36,84)`，粉 `rgb(245,224,233)/rgb(76,35,55)`，红 `rgb(255,226,221)/rgb(93,23,21)`。结果：弄懂了=绿，没懂=橙，AI 答错=红。
-- 打开记录用右侧"侧边预览"面板（宽 50%，最小 520px），阴影 `rgba(15,15,15,.05) 0 0 0 1px, rgba(15,15,15,.1) 0 3px 6px, rgba(15,15,15,.2) 0 9px 24px`；页面顶部是属性块（左列属性名 160px、次要色带图标，右列值）。
-- 标注块 callout：底色 `rgb(241,241,239)`，圆角 4px。按钮：次要按钮 1px `rgba(55,53,47,.16)` 边、28px 高；输入框底 `rgba(242,241,238,.6)`，内阴影 `inset 0 0 0 1px rgba(15,15,15,.1)`。
+- 数据库表格视图：视图标签是胶囊（高 32px、内边距 6px 12px、圆角 20px、14px/500、图标 20px，当前视图底 `#f4f3f3`），右侧筛选/排序/搜索（圆角 6px）和蓝色"新建"按钮 `#2383e2`（悬停 `#0077d4`）。表头 36px、14px 次要色、16px 属性图标；单元格 14px、行高 21px、内边距 7.5px 8px；标题列 500，悬停出现"打开"。
+- 选项标签（Notion select）：高 20px、圆角 4px、左右 6px、14px。底色/文字：灰 `#e6e5e3/#494846`，棕 `#ebdfd7/#584437`，橙 `#f3ddcb/#6a4222`，黄 `#f2e3b7/#655121`，绿 `#d7e6dd/#2a533c`，蓝 `#cee3f7/#264a72`，紫 `#e8dbf2/#553b69`，粉 `#f4d8e4/#68354e`，红 `#f7d9d5/#6d3531`。结果：弄懂了=绿，没懂=橙，AI 答错=红。
+- 打开记录用右侧"侧边预览"面板（宽 50%，最小 520px），阴影 `0 20px 24px #1919190d, 0 5px 8px #19191907, 0 0 0 1px #2a1c0012`；弹出菜单阴影 `0 8px 12px #19191907, 0 2px 6px #19191907, 0 0 0 1px #2a1c0012`。页面顶部是属性块（左列属性名 160px、次要色带图标，右列值）。
+- 标注块 callout：底色 `#f9f8f7`，圆角 10px，内边距 12px；带颜色的用浅底：红 `#fce9e7`、蓝 `#e5f2fc`、黄 `#f9f3dc`、紫 `#f3ebf9`。老师勘误批注左侧 2px 红线 `#e56458`。代码块底 `#f7f6f3`。图表色：蓝 `#2783de`、绿 `#46a171`、橙 `#d5803b`、红 `#e56458`。
+- 按钮：次要按钮 1px `rgba(42,28,0,.16)` 边、28px 高、圆角 6px；输入框圆角 4px，聚焦时蓝色描边 `rgba(35,131,226,.57)`。
 - 提示条在底部居中，深色底。
 - 图标用 16px 线条 SVG，不用 emoji。
 

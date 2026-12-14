@@ -2,17 +2,17 @@
 
 一台服务器上运行：
 
-- 一个小组服务；
-- 四个人的个人库：小张、小王、小胡三个学生和助教；
+- 一个班级服务（`server.py`）；
+- 四个人的本机程序（`app.py`）：小张、小王、小胡三个学生和助教，各用一个数据库；
 - 一个 nginx 入口。
 
-nginx 负责三件事：口令检查，让访客选择身份，再按身份 cookie 转发到对应的个人库。对外只开一个端口 8765。所有数据都是 `tools/seed_group_demo.py` 生成的合成数据。
+nginx 负责三件事：口令检查，让访客选择身份，再按身份 cookie 转发到对应的进程。对外只开一个端口 8765。所有数据都是 `tools/seed_demo.py` 用 `staging/demo_corpus.jsonl` 里的合成对话生成的。小张的库是空的，用来演示从导入开始；小林、小周、小吴只在班级里出现（有上传和回执），没有自己的入口。
 
 ```
 访客 ──8765──▶ nginx（口令，cookie sv_role）──▶ 127.0.0.1:9001 小张
                                                ├▶ 127.0.0.1:9002 小王
                                                ├▶ 127.0.0.1:9003 小胡
-                                               └▶ 127.0.0.1:9004 助教 ──▶ 127.0.0.1:8766 小组服务
+                                               └▶ 127.0.0.1:9004 助教 ──▶ 127.0.0.1:8766 班级服务
                 /__demo/        选身份页
                 /__demo/reset   恢复初始数据（POST）──▶ 127.0.0.1:9009 deploy/run_demo.py
 ```
@@ -26,7 +26,7 @@ nginx 负责三件事：口令检查，让访客选择身份，再按身份 cook
 ## 发布
 
 ```bash
-uv run python tools/seed_group_demo.py --force                    # 先生成演示库
+uv run python tools/seed_demo.py                                  # 先生成演示库 demo/snapshot/
 DEMO_PASSWORD='临时口令' deploy/deploy.sh aliyun-bj                # 第一次要带口令，用户名是 demo
 deploy/deploy.sh aliyun-bj                                         # 之后更新代码
 ```

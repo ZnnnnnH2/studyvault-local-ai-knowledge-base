@@ -46,9 +46,9 @@ export async function render(root) {
       const [u, st, w] = parts(r);
       const W = 112 / maxCards;
       return h('div', {class: 'barcell', style: {gap: '1px'}},
-        u ? h('div', {class: 'bar', title: `弄懂了 ${u}`, style: {width: u * W + 'px', background: 'rgb(68,131,97)', opacity: .6}}) : null,
-        st ? h('div', {class: 'bar', title: `没懂 ${st}`, style: {width: st * W + 'px', background: 'rgb(217,115,13)', opacity: .65}}) : null,
-        w ? h('div', {class: 'bar', title: `AI 答错 ${w}`, style: {width: w * W + 'px', background: 'rgb(212,76,71)', opacity: .7}}) : null);
+        u ? h('div', {class: 'bar', title: `弄懂了 ${u}`, style: {width: u * W + 'px', background: '#46a171'}}) : null,
+        st ? h('div', {class: 'bar', title: `没懂 ${st}`, style: {width: st * W + 'px', background: '#d5803b'}}) : null,
+        w ? h('div', {class: 'bar', title: `AI 答错 ${w}`, style: {width: w * W + 'px', background: '#e56458'}}) : null);
     }},
     {title: '到期', icon: 'calendar', width: 76, align: 'right', render: r => num(r, 'due_cards', 'due')},
     {title: '复习', icon: 'number', width: 76, align: 'right', render: r => num(r, 'reviews')},
@@ -67,7 +67,7 @@ export async function render(root) {
 
   const weeks = s.by_week || [];
   el.append(h('div', {class: 'db-title'}, h('span', null, '最近 12 周'), h('span', {class: 'spacer'}),
-    h('div', {class: 'legend', style: {fontWeight: 400}}, h('span', null, h('i', {style: {background: 'rgba(155,154,151,.55)'}}), '新卡'), h('span', null, h('i', {style: {background: 'rgba(35,131,226,.75)'}}), '复习'))));
+    h('div', {class: 'legend', style: {fontWeight: 400}}, h('span', null, h('i', {style: {background: '#d4d3cf'}}), '新卡'), h('span', null, h('i', {style: {background: '#2783de'}}), '复习'))));
   const maxW = Math.max(1, ...weeks.map(w => Math.max(w.new_cards || 0, w.reviews || 0)));
   const chart = h('div', {class: 'weeks'});
   const labels = h('div', {class: 'week-labels'});

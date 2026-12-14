@@ -35,3 +35,8 @@ demo/
 
 # 本机脱敏词表（真实姓名、学校等），切勿提交
 .private_terms.local
+
+# 新版本机数据库与班级服务数据库
+data/
+!staging/demo_corpus.jsonl
+!staging/demo_corpus_report.json

@@ -12,11 +12,11 @@ HOST=${1:?用法：deploy/deploy.sh <ssh 主机名>}
 cd "$(dirname "$0")/.."
 REV=$(git rev-parse --short HEAD)
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "工作区有未提交的改动，先提交再发布"; exit 1; }
-for f in group ta me wang hu; do [ -f "demo/group/$f.db" ] || { echo "缺 demo/group/$f.db：先运行 tools/seed_group_demo.py"; exit 1; }; done
+for f in server ta zhang wang hu; do [ -f "demo/snapshot/$f.db" ] || { echo "缺 demo/snapshot/$f.db：先运行 tools/seed_demo.py"; exit 1; }; done
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 git archive --format=tar.gz -o "$TMP/app.tar.gz" HEAD
-tar -czf "$TMP/snapshot.tar.gz" -C demo/group group.db ta.db me.db wang.db hu.db
+tar -czf "$TMP/snapshot.tar.gz" -C demo/snapshot server.db ta.db zhang.db wang.db hu.db
 scp -q "$TMP/app.tar.gz" "$TMP/snapshot.tar.gz" "$HOST:/tmp/"
 # 大模型配置从本机 .env.local 同步到服务器 /opt/studyvault/env（支持 STEP 5 / STUDYVAULT_LLM_* / DEEPSEEK）。
 if [ -f .env.local ]; then
@@ -38,7 +38,7 @@ touch $BASE/env && chmod 600 $BASE/env
 
 cat > /etc/systemd/system/studyvault-demo.service <<UNIT
 [Unit]
-Description=StudyVault public demo (group service + four personal libraries)
+Description=StudyVault public demo (class server + four local apps)
 After=network-online.target
 
 [Service]

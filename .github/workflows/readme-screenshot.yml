@@ -8,22 +8,19 @@ on:
     branches: [main]
     paths:
       - "static/**"
-      - "app.py"
-      - "errorbook.py"
-      - "mistake_detect.py"
+      - "*.py"
       - "*.sql"
-      - "staging/structured_manifest_final.jsonl"
-      - "staging/manual_annotations_all.jsonl"
-      - "staging/demo_activity.jsonl"
+      - "staging/demo_corpus.jsonl"
+      - "tools/seed_demo.py"
       - "tools/capture_home.py"
       - ".github/workflows/readme-screenshot.yml"
   pull_request:
     paths:
       - "static/**"
-      - "app.py"
-      - "errorbook.py"
-      - "mistake_detect.py"
+      - "*.py"
       - "*.sql"
+      - "staging/demo_corpus.jsonl"
+      - "tools/seed_demo.py"
       - "tools/capture_home.py"
       - ".github/workflows/readme-screenshot.yml"
   workflow_dispatch:

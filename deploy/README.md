@@ -3,21 +3,20 @@
 一台服务器上运行：
 
 - 一个班级服务（`server.py`）；
-- 四个人的本机程序（`app.py`）：小张、小王、小胡三个学生和助教，各用一个数据库；
+- 三个人的本机程序（`app.py`）：小胡、小王两个学生和助教，各用一个数据库；
 - 一个 nginx 入口。
 
-nginx 负责三件事：口令检查，让访客选择身份，再按身份 cookie 转发到对应的进程。对外只开一个端口 8765。所有数据都是 `tools/seed_demo.py` 用 `staging/demo_corpus.jsonl` 里的合成对话生成的。小张的库是空的，用来演示从导入开始；小林、小周、小吴只在班级里出现（有上传和回执），没有自己的入口。
+nginx 负责三件事：口令检查，让访客选择身份，再按身份 cookie 转发到对应的进程。对外只开一个端口 8765。初始数据就是演示视频录完时的状态（`tools/video_setup.py` 用 `staging/demo_corpus.jsonl` 里的合成对话在镜头前生成）：助教建了班，小胡导入、复习、上传，小王、小周、小吴、小林也上传了，助教做过一次「全班提问」归类并发了勘误和补充卡。小周、小吴、小林只在班级里出现（有上传和回执），没有自己的入口。
 
 ```
-访客 ──8765──▶ nginx（口令，cookie sv_role）──▶ 127.0.0.1:9001 小张
-                                               ├▶ 127.0.0.1:9002 小王
+访客 ──8765──▶ nginx（口令，cookie sv_role）──▶ 127.0.0.1:9002 小王
                                                ├▶ 127.0.0.1:9003 小胡
                                                └▶ 127.0.0.1:9004 助教 ──▶ 127.0.0.1:8766 班级服务
                 /__demo/        选身份页
                 /__demo/reset   恢复初始数据（POST）──▶ 127.0.0.1:9009 deploy/run_demo.py
 ```
 
-`deploy/run_demo.py` 管理这六个进程，具体是：
+`deploy/run_demo.py` 管理这五个进程，具体是：
 
 - 启动时把 `snapshot/` 里的初始库复制到 `work/`；
 - 每天 4 点（Asia/Shanghai）自动恢复一次，选身份页上也可以手动恢复；
@@ -26,7 +25,7 @@ nginx 负责三件事：口令检查，让访客选择身份，再按身份 cook
 ## 发布
 
 ```bash
-uv run python tools/seed_demo.py                                  # 先生成演示库 demo/snapshot/
+uv run python tools/video_setup.py snapshot                       # 把视频录完时的库复制到 demo/snapshot/
 DEMO_PASSWORD='临时口令' deploy/deploy.sh aliyun-bj                # 第一次要带口令，用户名是 demo
 deploy/deploy.sh aliyun-bj                                         # 之后更新代码
 ```

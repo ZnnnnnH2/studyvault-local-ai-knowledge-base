@@ -11,6 +11,7 @@ import unicodedata
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import urlencode
 
@@ -238,6 +239,29 @@ def upload(payload: CardIds) -> dict[str, Any]:
     with db.connect() as conn:
         conn.executemany("UPDATE card SET uploaded_at = ? WHERE card_id = ?", [(now, i["card_id"]) for i in items])
     return {"uploaded": result.get("uploaded", len(items))}
+
+
+@router.post("/api/group/upload/withdraw")
+def withdraw(payload: CardIds) -> dict[str, Any]:
+    """从班级服务删掉这些卡的上传；老师已经发出的下发不受影响。没上传过的卡跳过。"""
+    member = _require("student")
+    ids = list(dict.fromkeys(payload.card_ids))
+    with db.connect() as conn:
+        rows = conn.execute(f"SELECT card_id, card_key FROM card WHERE uploaded_at IS NOT NULL AND card_id IN "
+                            f"({','.join('?' * len(ids))})", ids).fetchall()
+    done = []
+    try:
+        for row in rows:
+            try:
+                call(member, "DELETE", f"/uploads/{row['card_key']}")
+            except HTTPException as exc:
+                if exc.status_code != 404:     # 404：班级服务那边已经没有了，本机也照样标成未上传
+                    raise
+            done.append(row["card_id"])
+    finally:                                   # 中途出错时，已经撤回的照样记下
+        with db.connect() as conn:
+            conn.executemany("UPDATE card SET uploaded_at = NULL WHERE card_id = ?", [(i,) for i in done])
+    return {"withdrawn": len(done)}
 
 
 # ---- 勘误匹配 -----------------------------------------------------------------
@@ -560,6 +584,179 @@ def teacher_members() -> list[dict[str, Any]]:
     return call(_require("teacher"), "GET", "/members")
 
 
+# ---- 全班提问归类 -------------------------------------------------------------
+
+QUESTION_LIMIT = 300   # 一次最多归类最近这么多张上传
+_question_groups: dict[tuple[str, int, str], dict[str, Any]] = {}   # (服务地址, 班级, 课程) -> 上次的归类
+
+
+def _questions_file() -> Path:
+    """归类结果另存在本机库旁边的 <库名>.questions.json，重启后还在。"""
+    path = db.db_path()
+    return path.with_name(path.stem + ".questions.json")
+
+
+def _saved_questions() -> dict[str, Any]:
+    try:
+        return json.loads(_questions_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _get_questions(key: tuple[str, int, str]) -> dict[str, Any] | None:
+    if key not in _question_groups:
+        saved = _saved_questions().get("\t".join(map(str, key)))
+        if not saved:
+            return None
+        _question_groups[key] = saved
+    return _question_groups[key]
+
+
+def _put_questions(key: tuple[str, int, str], result: dict[str, Any]) -> None:
+    _question_groups[key] = result
+    saved = _saved_questions()
+    saved["\t".join(map(str, key))] = result
+    target = _questions_file()
+    tmp = target.with_name(target.name + ".tmp")
+    tmp.write_text(json.dumps(saved, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(target)
+
+GROUP_PROMPT = """下面是一个班的学生上传的复习卡，课程是「{course}」。每行一张，格式：编号｜知识点｜卡在哪｜提问。
+
+把在问同一件事的提问归成一类：措辞不同，但想弄清的是同一个概念、同一个区别或同一类题，就算一类。
+只有一张卡的也单独成一类。每个编号只放进一个类。文字里不要用英文双引号，要引用就用「」。
+
+只输出 JSON，不要别的内容：
+{{"groups": [{{"title": "这一类在问什么，一句话，用学生的说法，30 字以内",
+              "stuck": "这一类学生共同卡在哪，一两句；看不出来就给空字符串",
+              "ids": [编号, ...]}}]}}
+
+{lines}"""
+
+
+def _one_line(text: str | None, limit: int) -> str:
+    return " ".join(str(text or "").split())[:limit]
+
+
+def _all_uploads(member: dict[str, Any], course: str | None) -> tuple[list[dict[str, Any]], int]:
+    items: list[dict[str, Any]] = []
+    page = 1
+    while True:
+        data = call(member, "GET", "/uploads", params={"course": course, "page": page, "size": 100})
+        items += data["items"]
+        if len(items) >= min(data["total"], QUESTION_LIMIT) or not data["items"]:
+            return items[:QUESTION_LIMIT], data["total"]
+        page += 1
+
+
+def _question_group(title: str, stuck: str, items: list[dict[str, Any]]) -> dict[str, Any]:
+    points = list(dict.fromkeys(i["point"] or NO_COURSE for i in items))
+    return {"title": title, "stuck": stuck, "course": items[0]["course"], "points": points,
+            "students": len({i["member_id"] for i in items}), "questions": len(items),
+            "stuck_cards": sum(i["outcome"] == "stuck" for i in items),
+            "ai_wrong": sum(i["outcome"] == "ai_wrong" for i in items),
+            "items": [{k: i.get(k) for k in ("upload_id", "member_id", "alias", "course", "point", "question", "answer",
+                                              "stuck", "outcome", "asked_at", "uploaded_at", "notices")} for i in items]}
+
+
+def _rule_groups(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """没有模型时按知识点分。"""
+    by_point: dict[str, list[dict[str, Any]]] = {}
+    for item in items:
+        by_point.setdefault(item["point"] or NO_COURSE, []).append(item)
+    return [_question_group(point, "", rows) for point, rows in by_point.items()]
+
+
+def _llm_groups(course: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    lines = "\n".join(f"{n}｜{i['point'] or NO_COURSE}｜{_one_line(i['stuck'], 80)}｜{_one_line(i['question'], 160)}"
+                      for n, i in enumerate(items, 1))
+    messages = [{"role": "user", "content": GROUP_PROMPT.format(course=course, lines=lines)}]
+    for attempt in range(2):   # 回复偶尔不是合法 JSON（比如文字里带了没转义的引号），再要一次
+        try:
+            parsed = llm.extract_json(llm.chat(messages))
+            raw = parsed.get("groups") if isinstance(parsed, dict) else None
+            if not isinstance(raw, list):
+                raise ValueError("模型没有返回 groups")
+            break
+        except ValueError:
+            if attempt:
+                raise
+    used: set[int] = set()
+    groups = []
+    for g in raw:
+        if not isinstance(g, dict):
+            continue
+        ids = []
+        for value in g.get("ids") or []:
+            try:
+                n = int(value)
+            except (TypeError, ValueError):
+                continue
+            if 1 <= n <= len(items) and n not in used:
+                used.add(n)
+                ids.append(n)
+        if ids:
+            title = _one_line(g.get("title"), 60) or _one_line(items[ids[0] - 1]["question"], 30)
+            groups.append(_question_group(title, _one_line(g.get("stuck"), 300), [items[n - 1] for n in ids]))
+    for n, item in enumerate(items, 1):   # 模型漏掉的卡各自成一类
+        if n not in used:
+            groups.append(_question_group(_one_line(item["question"], 30), "", [item]))
+    return groups
+
+
+def _group_course(course: str, items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], str, str | None]:
+    """返回 (类, 来源, 模型失败的原因)。模型出错就按知识点分。"""
+    if not llm.enabled():
+        return _rule_groups(items), "rule", None
+    try:
+        return _llm_groups(course, items), "llm", None
+    except Exception as exc:  # noqa: BLE001
+        return _rule_groups(items), "rule", f"{type(exc).__name__}: {exc}"[:200]
+
+
+def _question_key(member: dict[str, Any], course: str | None) -> tuple[str, int, str]:
+    return member["server_url"], member["group_id"], course or ""
+
+
+class QuestionsIn(BaseModel):
+    course: str | None = Field(None, max_length=60)
+
+
+@router.get("/api/teacher/questions")
+def teacher_questions(course: str | None = None) -> dict[str, Any]:
+    """上次的归类；之后上传或撤回过卡片时 stale 为真。没归类过时 result 为 null。"""
+    member = _require("teacher")
+    cached = _get_questions(_question_key(member, course))
+    if not cached:
+        return {"result": None, "stale": False}
+    items, _ = _all_uploads(member, course)
+    return {"result": cached, "stale": sorted(i["upload_id"] for i in items) != cached["upload_ids"]}
+
+
+@router.post("/api/teacher/questions")
+def teacher_group_questions(payload: QuestionsIn) -> dict[str, Any]:
+    """把全班上传的提问按“在问同一件事”归类，每门课一次模型调用。"""
+    from concurrent.futures import ThreadPoolExecutor
+    member = _require("teacher")
+    items, total = _all_uploads(member, payload.course)
+    by_course: dict[str, list[dict[str, Any]]] = {}
+    for item in items:
+        by_course.setdefault(item["course"], []).append(item)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        done = list(pool.map(lambda kv: _group_course(*kv), by_course.items()))
+    groups = [g for gs, _, _ in done for g in gs]
+    groups.sort(key=lambda g: (-g["students"], -g["questions"], -(g["stuck_cards"] + g["ai_wrong"])))
+    sources = {source for _, source, _ in done}
+    errors = [error for _, _, error in done if error]
+    result = {"course": payload.course, "groups": groups, "uploads": len(items), "total": total,
+              "upload_ids": sorted(i["upload_id"] for i in items),
+              "source": "rule" if sources == {"rule"} else "llm" if sources <= {"llm"} else "partial",
+              "model": llm.config()["model"] if "llm" in sources else None,
+              "error": errors[0] if errors else None, "created_at": db.sql_time()}
+    _put_questions(_question_key(member, payload.course), result)
+    return {"result": result, "stale": False}
+
+
 DRAFT_PROMPT = """下面是一名学生上传的复习卡：学生的提问和 AI 的回答。
 
 课程：{course}
@@ -666,13 +863,22 @@ def teacher_export(course: str | None = None) -> PlainTextResponse:
                   f"{p['ai_wrong']} | {p['notices']} | {_cell(p['last_upload'])} |" for p in summary["points"]]
     else:
         lines.append("暂无上传")
+    grouped = _question_groups.get(_question_key(member, course))
+    lines += ["", "## 全班提问", ""]
+    if grouped and grouped["groups"]:
+        lines.append(f"{grouped['uploads']} 张卡，{_cell(grouped['created_at'])} 归类。")
+        lines += ["", "| 问题 | 知识点 | 学生 | 提问 | 没懂 | AI 答错 | 卡在哪 |", "|---|---|---|---|---|---|---|"]
+        lines += [f"| {_cell(g['title'])} | {_cell('、'.join(g['points']))} | {g['students']} | {g['questions']} | "
+                  f"{g['stuck_cards']} | {g['ai_wrong']} | {_cell(g['stuck'])} |" for g in grouped["groups"]]
+    else:
+        lines.append("还没归类")
     lines += ["", "## 下发记录", ""]
     if notices:
-        lines += ["| 时间 | 类型 | 课程 | 知识点 | 内容 | 收件 | 已处理 | 改卡 |", "|---|---|---|---|---|---|---|---|"]
+        lines += ["| 时间 | 类型 | 课程 | 知识点 | 内容 | 收件 | 已查看 | 已处理 | 改卡 |", "|---|---|---|---|---|---|---|---|---|"]
         for n in notices:
             content = f"AI 说「{n['wrong_claim']}」不对。正确：{n['body']}" if n["kind"] == "erratum" else f"{n['front']}：{n['body']}"
             lines.append(f"| {_cell(n['created_at'])} | {KIND[n['kind']]} | {_cell(n['course'])} | {_cell(n['point'])} | "
-                         f"{_cell(content)} | {n['recipients']} | {n['applied']} | {n['cards_changed']} |")
+                         f"{_cell(content)} | {n['recipients']} | {n['seen']} | {n['applied']} | {n['cards_changed']} |")
     else:
         lines.append("暂无下发")
     return PlainTextResponse("\n".join(lines) + "\n", media_type="text/markdown; charset=utf-8",

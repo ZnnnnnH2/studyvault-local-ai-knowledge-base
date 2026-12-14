@@ -28,7 +28,7 @@
 | card_change | 勘误改卡前的原值，撤销用 |
 | group_membership | 加入的班级（只有一行） |
 
-视图 `point_progress`：每个知识点的会话数、各结果卡数、到期卡数、复习答对率。
+视图 `point_progress`：每个知识点的会话数、各结果卡数、到期卡数、复习答对率；卡和复习都只算 active 的卡。
 
 班级服务 `server_schema.sql`：class_group、member、uploaded_card、notice、notice_receipt，视图 `point_summary`。
 
@@ -122,6 +122,7 @@ change 是这张卡当前生效的勘误修改，没有为 null。
 学生：
 - `POST /api/group/upload/preview` `{"card_ids":[..]}` → `{"items":[{"card_id","card_key","course","point","question","answer","stuck","outcome","hidden":["手机号"]}]}`，内容已脱敏。
 - `POST /api/group/upload` `{"card_ids":[..]}` → `{"uploaded": n}`，卡片记 uploaded_at。只能上传 active 卡。
+- `POST /api/group/upload/withdraw` `{"card_ids":[..]}` → `{"withdrawn": n}`：逐张删掉班级服务上的上传，清空 uploaded_at；没上传过的跳过，班级服务返回 404 的也算撤回。
 - `GET /api/group/notices` → `{"items":[{"notice_key","kind","course","point","wrong_claim","front","body","basis","author","created_at","state","cards_changed"}]}`。state：`new` 还没处理，`applied` 已改卡或已加卡，`undone` 改了又全部撤销，`no_match` 处理过但本机没有对应的卡。
 - `POST /api/group/notices/{key}/preview` → 勘误：`{"matches":[{"card": <card>, "sentence": "回答里对应的那句话", "score": 0.8}]}`；补充：`{"card": {"front","back","course","point"}}`
 - `POST /api/group/notices/{key}/apply` `{"card_ids"?}` → `{"changed": n}`。勘误：对选中的卡（默认全部匹配）记 card_change，在 answer_message 上加一条老师纠错批注（`AI 说「…」不对。正确：…`，有依据就加 `依据：…`），卡片 back 改成正确说法加依据，outcome=ai_wrong，status=active，重新排期（due 现在，interval 0，streak 0）。补充：新建 origin='teacher' 的 active 卡。最后向班级服务回执。
@@ -135,8 +136,8 @@ change 是这张卡当前生效的勘误修改，没有为 null。
 - `GET /api/teacher/members` → `[{"member_id","alias","role","uploads","last_upload"}]`
 - `POST /api/teacher/draft` `{"upload_id"}` → `{"wrong_claim","body","basis","source","model"}`：STEP 5 根据这张卡的提问和回答写勘误草稿，没配模型时 wrong_claim 取回答里的第一句，其余为空。
 - `POST /api/teacher/notices` `{"kind","course","point"?,"wrong_claim"?,"front"?,"body","basis"?,"upload_id"?,"member_ids"?}`（member_ids 为空表示全班学生）→ notice
-- `GET /api/teacher/notices` → items：notice 加 `"recipients","fetched","applied","cards_changed"`
-- `GET /api/teacher/notices/{key}` → notice 加 `"receipts":[{"alias","fetched_at","applied_at","cards_changed"}]`
+- `GET /api/teacher/notices` → items：notice 加 `"recipients","seen","applied","cards_changed"`
+- `GET /api/teacher/notices/{key}` → notice 加 `"receipts":[{"alias","seen_at","applied_at","cards_changed"}]`
 - `GET /api/teacher/export.md?course` → Markdown 汇总
 
 ### 3.9 演示身份
@@ -150,13 +151,13 @@ JSON，`Authorization: Bearer <token>`。数据库 `STUDYVAULT_SERVER_DB`（默�
 - `POST /groups/join` `{"invite_code","alias"}` → `{"group_id","name","member_id","alias","role":"student","token"}`。同名 alias 已存在 → 409。
 - `GET /me` → `{"member_id","alias","role","group":{"group_id","name","invite_code"(仅老师)}}`
 - `POST /uploads`（学生）`{"cards":[{"card_key","course","point","question","answer","stuck","outcome","asked_at"}]}` 最多 200 张 → `{"uploaded": n}`，同 card_key 覆盖。
-- `DELETE /uploads/{card_key}`（学生）
+- `DELETE /uploads/{card_key}`（学生）→ `{"deleted": 1}`；没上传过 → 404。
 - `GET /summary?course`（老师）→ 同 3.8 summary
 - `GET /uploads?...`（老师）→ 同 3.8 uploads；另可按 `upload_id` 和 `since`（上传时间晚于）筛选，勘误草稿和新上传计数用
 - `GET /members`（老师）
 - `POST /notices`（老师）→ 建 notice，并为收件学生各插一行 notice_receipt
-- `GET /notices`：老师看本班全部（带回执统计）；学生看发给自己的，同时把自己的 fetched_at 填上
-- `GET /notices/{key}`：老师带回执明细
+- `GET /notices`：老师看本班全部（带回执统计）；学生看发给自己的。只拉列表不填 seen_at（学生端侧栏的数字每次都会拉）
+- `GET /notices/{key}`：老师带回执明细；学生取一条时填上自己的 seen_at（看详情、预览、应用都经过这里）
 - `POST /notices/{key}/receipt`（学生）`{"applied": true, "cards_changed": 2}` → applied 为 true 时填 applied_at，为 false 时清空。
 
 ## 5. 前端

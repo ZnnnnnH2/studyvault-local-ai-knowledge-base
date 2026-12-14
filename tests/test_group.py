@@ -172,7 +172,7 @@ class EndToEndTest(GroupTestBase):
         self.assertEqual(group.new_notice_count(), 0)
 
         sent = {n["notice_key"]: n for n in self.ok(self.as_("ta").get("/api/teacher/notices"))["items"]}
-        self.assertEqual((sent[key]["applied"], sent[key]["cards_changed"], sent[key]["fetched"]), (1, 1, 1))
+        self.assertEqual((sent[key]["applied"], sent[key]["cards_changed"], sent[key]["seen"]), (1, 1, 1))
         detail = self.ok(self.as_("ta").get(f"/api/teacher/notices/{key}"))
         self.assertEqual({r["alias"]: r["cards_changed"] for r in detail["receipts"]}, {"小胡": 1, "小王": 0})
         uploads = self.ok(self.as_("ta").get("/api/teacher/uploads"))
@@ -293,6 +293,30 @@ class GroupRouteTest(GroupTestBase):
         self.assertNotIn("20231234", question)
         self.assertIn("〔学号已隐去〕", question)
 
+    def test_withdraw_upload(self) -> None:
+        self.setup_class()
+        uploaded = seed_card(self.paths["hu"], QUESTION, ANSWER)
+        kept = seed_card(self.paths["hu"], OTHER_Q, OTHER_A, point="索引", external_id="c2")
+        never = seed_card(self.paths["hu"], "没上传的卡", OTHER_A, point="索引", external_id="c3")
+        self.ok(self.as_("hu").post("/api/group/upload", json={"card_ids": [uploaded, kept]}))
+        self.assertEqual(self.ok(self.as_("ta").get("/api/teacher/uploads"))["total"], 2)
+
+        r = self.ok(self.as_("hu").post("/api/group/upload/withdraw", json={"card_ids": [uploaded, never]}))
+        self.assertEqual(r, {"withdrawn": 1})
+        self.assertIn(("DELETE", "/uploads/"), [(m, p[:9]) for m, p in self.calls])
+        items = self.ok(self.as_("ta").get("/api/teacher/uploads"))["items"]
+        self.assertEqual([u["question"] for u in items], [OTHER_Q])
+        with db.connect(self.paths["hu"]) as conn:
+            marks = dict(conn.execute("SELECT card_id, uploaded_at IS NOT NULL FROM card"))
+        self.assertEqual(marks, {uploaded: 0, kept: 1, never: 0})
+
+        # 班级服务那边已经没有了（比如被删过）：本机照样标成未上传
+        with db.connect(self.paths["hu"]) as conn:
+            conn.execute("UPDATE card SET uploaded_at = datetime('now') WHERE card_id = ?", (uploaded,))
+        self.assertEqual(self.ok(self.as_("hu").post("/api/group/upload/withdraw", json={"card_ids": [uploaded]})),
+                         {"withdrawn": 1})
+        self.ok(self.as_("ta").post("/api/group/upload/withdraw", json={"card_ids": [kept]}), 403)
+
     def test_pending_card_matches_and_selected_cards(self) -> None:
         self.setup_class()
         a = seed_card(self.paths["hu"], QUESTION, ANSWER, status="pending")
@@ -359,6 +383,82 @@ class DraftTest(GroupTestBase):
             draft = self.ok(self.as_("ta").post("/api/teacher/draft", json={"upload_id": self.upload_id}))
         self.assertEqual(draft["source"], "rule")
         self.assertEqual(self.client.post("/api/teacher/draft", json={"upload_id": 9999}).status_code, 404)
+
+
+class QuestionGroupTest(GroupTestBase):
+    WANG_Q = "可重复读到底防不防幻读？"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.setup_class()
+        rr = seed_card(self.paths["hu"], QUESTION, ANSWER, outcome="ai_wrong")
+        bplus = seed_card(self.paths["hu"], OTHER_Q, OTHER_A, point="索引与查询优化", external_id="c2")
+        self.ok(self.as_("hu").post("/api/group/upload", json={"card_ids": [rr, bplus]}))
+        self.wang_card = seed_card(self.paths["wang"], self.WANG_Q, ANSWER, outcome="stuck")
+        self.ok(self.as_("wang").post("/api/group/upload", json={"card_ids": [self.wang_card]}))
+        # 编号按老师看到的上传顺序（最新在前）
+        self.order = [u["question"] for u in self.ok(self.as_("ta").get("/api/teacher/uploads"))["items"]]
+        self.cfg = mock.patch.object(group.llm, "config", return_value={"model": "step-5"})
+        self.cfg.start()
+        group._question_groups.clear()
+
+    def tearDown(self) -> None:
+        self.cfg.stop()
+        super().tearDown()
+
+    def n(self, question: str) -> int:
+        return self.order.index(question) + 1
+
+    def test_llm_groups_same_question(self) -> None:
+        reply = json.dumps({"groups": [
+            {"title": "可重复读能不能防幻读", "stuck": "分不清标准和 MySQL 的做法",
+             "ids": [self.n(QUESTION), str(self.n(self.WANG_Q)), 99, self.n(QUESTION)]},
+        ]}, ensure_ascii=False)
+        self.assertIsNone(self.ok(self.client.get("/api/teacher/questions"))["result"])
+        with mock.patch.object(group.llm, "enabled", return_value=True), \
+                mock.patch.object(group.llm, "chat", return_value=reply) as chat:
+            result = self.ok(self.client.post("/api/teacher/questions", json={}))["result"]
+        prompt = chat.call_args.args[0][0]["content"]
+        self.assertIn(f"{self.n(self.WANG_Q)}｜事务与并发｜｜{self.WANG_Q}", prompt)
+        self.assertEqual((result["source"], result["model"], result["uploads"]), ("llm", "step-5", 3))
+        first, second = result["groups"]
+        self.assertEqual((first["title"], first["stuck"], first["students"], first["questions"], first["stuck_cards"],
+                          first["ai_wrong"], first["points"]),
+                         ("可重复读能不能防幻读", "分不清标准和 MySQL 的做法", 2, 2, 1, 1, ["事务与并发"]))
+        self.assertEqual({i["alias"] for i in first["items"]}, {"小胡", "小王"})
+        # 模型漏掉的卡单独成一类，标题取提问
+        self.assertEqual((second["title"], second["questions"], second["points"]), (OTHER_Q, 1, ["索引与查询优化"]))
+        group._question_groups.clear()   # 重启以后从库旁边的 .questions.json 读回来
+        again = self.ok(self.client.get("/api/teacher/questions"))
+        self.assertEqual((again["result"]["created_at"], again["stale"]), (result["created_at"], False))
+
+    def test_rule_fallback_and_stale(self) -> None:
+        with mock.patch.object(group.llm, "enabled", return_value=True), \
+                mock.patch.object(group.llm, "chat", return_value="抱歉，我做不到。") as chat:
+            result = self.ok(self.client.post("/api/teacher/questions", json={"course": "数据库系统概论"}))["result"]
+        self.chat_calls = chat.call_count
+        self.assertEqual(self.chat_calls, 2)   # 不是 JSON 时再要一次
+        self.assertEqual((result["source"], result["model"]), ("rule", None))
+        self.assertTrue(result["error"].startswith("JSONDecodeError"), result["error"])
+        self.assertEqual([(g["title"], g["students"], g["questions"]) for g in result["groups"]],
+                         [("事务与并发", 2, 2), ("索引与查询优化", 1, 1)])
+        got = self.ok(self.client.get("/api/teacher/questions", params={"course": "数据库系统概论"}))
+        self.assertEqual((got["result"]["created_at"], got["stale"]), (result["created_at"], False))
+        self.assertIsNone(self.ok(self.client.get("/api/teacher/questions"))["result"])   # 别的课程范围另算
+        md = self.client.get("/api/teacher/export.md", params={"course": "数据库系统概论"}).text
+        self.assertIn("| 事务与并发 | 事务与并发 | 2 | 2 | 1 | 1 |  |", md)
+        self.ok(self.as_("wang").post("/api/group/upload/withdraw", json={"card_ids": [self.wang_card]}))
+        self.assertTrue(self.ok(self.as_("ta").get("/api/teacher/questions", params={"course": "数据库系统概论"}))["stale"])
+
+    def test_retry_after_bad_json(self) -> None:
+        good = json.dumps({"groups": [{"title": "B+ 树", "stuck": "", "ids": [1, 2, 3]}]}, ensure_ascii=False)
+        with mock.patch.object(group.llm, "enabled", return_value=True), \
+                mock.patch.object(group.llm, "chat", side_effect=['{"groups": [{"title": "说"不怕"", "ids": [1]}]}', good]):
+            result = self.ok(self.client.post("/api/teacher/questions", json={}))["result"]
+        self.assertEqual((result["source"], result["error"], len(result["groups"])), ("llm", None, 1))
+
+    def test_students_cannot_group(self) -> None:
+        self.assertEqual(self.as_("hu").post("/api/teacher/questions", json={}).status_code, 403)
 
 
 class MatchTest(unittest.TestCase):

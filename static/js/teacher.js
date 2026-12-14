@@ -1,4 +1,4 @@
-// Teacher portal: 汇总, 学生上传, 下发记录, 成员.
+// Teacher portal: 汇总, 全班提问, 学生上传, 下发记录, 成员.
 import {h, clear, icon, tag, nameTag, outcomeTag, button, busy, toast, toastError, fmtTime, truncate, props, pageTitle, callout,
   heading, input, textarea, field, checkbox, loadingState, errorState, emptyState, iconButton, menu, OUTCOME, spinner} from './ui.js';
 import {get, post} from './api.js';
@@ -15,7 +15,7 @@ const firstLine = s => truncate((String(s || '').split('\n').find(l => l.trim())
 
 function needGroup(el, label) {
   if (state.me?.group) return false;
-  setTop([{label, icon: {'汇总': 'layout', '学生上传': 'upload', '下发记录': 'send'}[label]}]);
+  setTop([{label, icon: {'汇总': 'layout', '全班提问': 'chat', '学生上传': 'upload', '下发记录': 'send'}[label]}]);
   el.append(pageTitle(label), h('div', {class: 'empty-block'}, h('span', null, '未创建班级'), button('创建班级', {kind: 'blue', onClick: () => { location.hash = '#/members'; }})));
   return true;
 }
@@ -83,6 +83,97 @@ export async function renderSummary(root, {params}) {
   view.load();
 }
 
+// ---------- 全班提问 ----------
+// 把全班上传的提问按“在问同一件事”归类；归类结果由本机服务记着，新的上传进来后标出来。
+export async function renderQuestions(root, {params}) {
+  setTop([{label: '全班提问', icon: 'chat'}]);
+  const el = page(root, {wide: true});
+  if (needGroup(el, '全班提问')) return;
+  el.append(pageTitle('全班提问'));
+  const info = h('div', {class: 'questions-info'});
+  el.append(info);
+  let regrouping = false;
+  const num = (v, color) => v ? h('span', {class: `tag c-${color}`}, String(v)) : '0';
+  const view = new DbView({
+    search: false,
+    filters: [{key: 'course', label: '课程', icon: 'book', options: courseOptions}],
+    initialFilters: params.course ? {course: params.course} : {},
+    newButton: {label: '归类', onClick: btn => regroup(btn)},
+    columns: [
+      {key: 'title', title: '在问什么', icon: 'text', width: 320, primary: true, sort: r => r.title},
+      {key: 'points', title: '知识点', icon: 'target', width: 170, render: r => h('div', {class: 'tags'}, r.points.map(p => nameTag(p)))},
+      {key: 'students', title: '学生', icon: 'number', width: 74, align: 'right', sort: r => r.students},
+      {key: 'questions', title: '提问', icon: 'number', width: 74, align: 'right', sort: r => r.questions},
+      {key: 'stuck_cards', title: '没懂', icon: 'number', width: 74, align: 'right', sort: r => r.stuck_cards, render: r => num(r.stuck_cards, 'orange')},
+      {key: 'ai_wrong', title: 'AI 答错', icon: 'number', width: 92, align: 'right', sort: r => r.ai_wrong, render: r => num(r.ai_wrong, 'red')},
+      {key: 'stuck', title: '卡在哪', icon: 'text', width: 300, render: r => r.stuck ? truncate(r.stuck, 70) : ''},
+    ],
+    rowKey: r => `${r.course}|${r.items[0]?.upload_id}`,
+    emptyText: '还没归类',
+    fetch: async ({filters}) => {
+      const course = filters.course || null;
+      const r = regrouping ? await post('/api/teacher/questions', {course}) : await get('/api/teacher/questions', {course});
+      drawInfo(r);
+      return r.result?.groups || [];
+    },
+    onOpen: g => openGroup(g, view),
+  });
+  function drawInfo(r) {
+    clear(info);
+    const main = view.el.querySelector('.newbtn-main');
+    if (main) main.textContent = r.result ? '重新归类' : '归类';
+    const res = r.result;
+    if (!res) return;
+    const source = res.source === 'rule' ? tag('按知识点', 'default') : tag(res.model || '模型', 'purple');
+    info.append(h('span', null, `${res.uploads} 张卡`), h('span', null, `${fmtTime(res.created_at)} 归类`), source);
+    if (res.uploads < res.total) info.append(h('span', null, `只取了最近 ${res.uploads} 张，共 ${res.total} 张`));
+    if (r.stale) info.append(h('span', {class: 'tag c-orange'}, '之后有新的上传或撤回'));
+    if (res.error) info.append(h('span', {class: 'form-error', title: res.error}, '模型出错，按知识点分了'));
+  }
+  async function regroup(btn) {
+    if (regrouping) return;
+    regrouping = true;
+    clear(info);
+    const t0 = Date.now();
+    const sec = h('span', {class: 'faint'}, '0 s');
+    const timer = setInterval(() => { sec.textContent = `${Math.round((Date.now() - t0) / 1000)} s`; }, 1000);
+    info.append(h('div', {class: 'draft-loading'}, spinner(), h('span', null, '归类中'), sec));
+    btn.disabled = true;
+    try { await view.reload(); }
+    finally { clearInterval(timer); regrouping = false; btn.disabled = false; }
+  }
+  el.append(view.el);
+  view.load();
+}
+
+function openGroup(g, view) {
+  openPeek({key: `q|${g.course}|${g.items[0]?.upload_id}`, build: pg => {
+    pg.append(h('div', {class: 'page-head'}, h('h1', {class: 'page-title'}, g.title)));
+    const editorBox = h('div');
+    const point = g.points.length === 1 && g.points[0] !== '未分类' ? g.points[0] : '';
+    const supBtn = button('补充卡', {kind: 'blue', icon: 'plus'});
+    supBtn.onclick = () => { noticeEditor(editorBox, {kind: 'supplement', upload: {course: g.course, point}, front: g.title, onSent: () => view.reload()}); editorBox.scrollIntoView({behavior: 'smooth', block: 'start'}); };
+    pg.append(h('div', {class: 'peek-actions'}, supBtn));
+    pg.append(props([
+      {icon: 'book', name: '课程', value: nameTag(g.course)},
+      {icon: 'target', name: '知识点', value: h('div', {class: 'tags wrap'}, g.points.map(p => nameTag(p)))},
+      {icon: 'users', name: '学生', value: String(g.students)},
+      {icon: 'number', name: '提问', value: String(g.questions)},
+      {icon: 'info', name: '没懂', value: String(g.stuck_cards)},
+      {icon: 'alert', name: 'AI 答错', value: String(g.ai_wrong)},
+      {icon: 'text', name: '卡在哪', value: g.stuck || null},
+    ]));
+    pg.append(heading('提问', 3));
+    for (const u of g.items) {
+      pg.append(h('div', {class: 'match'}, h('div', {class: 'match-body'},
+        h('div', {class: 'match-front'}, h('a', {href: 'javascript:void 0', onclick: () => openUpload(u, view)}, firstLine(u.question))),
+        u.stuck ? h('div', {class: 'match-sentence'}, u.stuck) : null,
+        h('div', {class: 'match-meta'}, avatar(u.alias), outcomeTag(u.outcome), nameTag(u.point), h('span', null, fmtTime(u.asked_at || u.uploaded_at))))));
+    }
+    pg.append(editorBox);
+  }});
+}
+
 // ---------- 学生上传 ----------
 export async function renderUploads(root, {params}) {
   setTop([{label: '学生上传', icon: 'upload'}]);
@@ -144,11 +235,12 @@ function openUpload(u, view) {
 }
 
 // Erratum / supplement editor. upload optional (from 下发记录 "新建").
-function noticeEditor(box, {kind, upload, onSent}) {
+function noticeEditor(box, {kind, upload, front: frontText, onSent}) {
   clear(box);
   const isErr = kind === 'erratum';
   const wrong = textarea({rows: 2});
   const front = textarea({rows: 2});
+  if (frontText) front.value = frontText;
   const body = textarea({rows: 5});
   const basis = input();
   const course = input({value: upload?.course || ''});
@@ -170,7 +262,7 @@ function noticeEditor(box, {kind, upload, onSent}) {
       try {
         const ms = (await members()).filter(m => m.role !== 'teacher');
         clear(list);
-        if (upload && !chosen.size) chosen.add(upload.member_id);
+        if (upload?.member_id && !chosen.size) chosen.add(upload.member_id);
         for (const m of ms) list.append(h('label', null, checkbox(chosen.has(m.member_id), on => on ? chosen.add(m.member_id) : chosen.delete(m.member_id)), m.alias));
         if (!ms.length) list.append(h('span', {class: 'faint'}, '暂无学生'));
       } catch (e) { clear(list); list.append(h('span', {class: 'form-error'}, e.message)); }
@@ -251,7 +343,7 @@ export async function renderNotices(root) {
       {key: 'claim', title: '内容', icon: 'text', width: 290, primary: true, render: r => firstLine(r.kind === 'erratum' ? r.wrong_claim || r.body : r.front || r.body)},
       {key: 'point', title: '知识点', icon: 'target', width: 140, sort: r => r.point, render: r => nameTag(r.point)},
       {key: 'recipients', title: '收件人', icon: 'users', width: 90, align: 'right', sort: r => r.recipients},
-      {key: 'fetched', title: '已收到', icon: 'number', width: 90, align: 'right', sort: r => r.fetched},
+      {key: 'seen', title: '已查看', icon: 'number', width: 90, align: 'right', sort: r => r.seen},
       {key: 'applied', title: '已处理', icon: 'number', width: 90, align: 'right', sort: r => r.applied},
       {key: 'cards_changed', title: '改卡', icon: 'number', width: 76, align: 'right', sort: r => r.cards_changed},
       {key: 'created_at', title: '时间', icon: 'clock', width: 140, sort: r => r.created_at, render: r => h('span', {class: 'muted'}, fmtTime(r.created_at))},
@@ -291,7 +383,7 @@ export async function renderNotices(root) {
       if (n.basis) pg.append(h('div', {class: 'heading h4'}, h('span', null, '依据')), renderMarkdown(n.basis));
       pg.append(heading('回执', 3), simpleTable([
         {title: '学生', icon: 'person', width: 120, render: x => avatar(x.alias)},
-        {title: '收到', icon: 'clock', width: 150, render: x => x.fetched_at ? h('span', {class: 'muted'}, fmtTime(x.fetched_at)) : h('span', {class: 'faint'}, '未收到')},
+        {title: '查看', icon: 'clock', width: 150, render: x => x.seen_at ? h('span', {class: 'muted'}, fmtTime(x.seen_at)) : h('span', {class: 'faint'}, '未查看')},
         {title: '处理', icon: 'clock', width: 150, render: x => x.applied_at ? h('span', {class: 'muted'}, fmtTime(x.applied_at)) : h('span', {class: 'faint'}, '未处理')},
         {title: '改卡', icon: 'number', width: 70, render: x => x.cards_changed ?? 0},
       ], n.receipts || [], '暂无回执'));

@@ -97,7 +97,10 @@ function uploadView(holder) {
       {key: 'uploaded_at', title: '上传时间', icon: 'upload', width: 140, sort: r => r.uploaded_at, render: r => r.uploaded_at ? h('span', {class: 'muted'}, fmtTime(r.uploaded_at)) : ''},
     ],
     rowKey: r => r.card_id,
-    bulkActions: [{label: '预览上传', icon: 'eyeoff', onClick: ids => openPreview(ids, view)}],
+    bulkActions: [
+      {label: '预览上传', icon: 'eyeoff', onClick: ids => openPreview(ids, view)},
+      {label: '撤回上传', icon: 'undo', danger: true, onClick: (ids, rows, btn) => withdraw(rows, btn, view)},
+    ],
     newButton: {label: '预览上传', onClick: (btn, v) => {
       if (!v.selected.size) { toast('先勾选卡片'); return; }
       openPreview([...v.selected], v);
@@ -126,6 +129,20 @@ function patchTabs(view, holder) {
     }
   };
   view.drawTabs();
+}
+
+async function withdraw(rows, btn, view) {
+  const uploaded = rows.filter(r => r.uploaded_at);
+  if (!uploaded.length) { toast('所选卡片都没有上传过'); return; }
+  if (!await confirmDialog({text: `撤回 ${uploaded.length} 张卡片的上传？老师那边会删掉这些卡，已经下发的勘误和补充不受影响。`, ok: '撤回'})) return;
+  busy(btn, async () => {
+    try {
+      const r = await post('/api/group/upload/withdraw', {card_ids: uploaded.map(r => r.card_id)});
+      toast(`已撤回 ${r?.withdrawn ?? uploaded.length} 张`);
+      view.selected.clear();
+      view.reload();
+    } catch (e) { toastError(e); }
+  });
 }
 
 function openPreview(ids, view) {

@@ -221,18 +221,19 @@ CREATE TRIGGER IF NOT EXISTS message_fts_update AFTER UPDATE OF content ON messa
 END;
 
 -- 每个知识点的学习情况：会话数、各结果的卡数、到期卡数、复习答对率。统计页和 Text2SQL 都用它。
+-- 卡数和复习都只算复习中（active）的卡：删掉的卡连同它的复习记录一起不算。
 DROP VIEW IF EXISTS point_progress;
 CREATE VIEW point_progress AS
 SELECT co.course_id, co.course_name, kp.point_id, kp.point_name,
        (SELECT COUNT(*) FROM conversation c WHERE c.point_id = kp.point_id) AS conversations,
-       COUNT(DISTINCT ca.card_id) FILTER (WHERE ca.status = 'active') AS cards,
-       COUNT(DISTINCT ca.card_id) FILTER (WHERE ca.status = 'active' AND ca.outcome = 'stuck') AS stuck_cards,
-       COUNT(DISTINCT ca.card_id) FILTER (WHERE ca.status = 'active' AND ca.outcome = 'ai_wrong') AS ai_wrong_cards,
-       COUNT(DISTINCT ca.card_id) FILTER (WHERE ca.status = 'active' AND ca.due_at <= datetime('now')) AS due_cards,
+       COUNT(DISTINCT ca.card_id) AS cards,
+       COUNT(DISTINCT ca.card_id) FILTER (WHERE ca.outcome = 'stuck') AS stuck_cards,
+       COUNT(DISTINCT ca.card_id) FILTER (WHERE ca.outcome = 'ai_wrong') AS ai_wrong_cards,
+       COUNT(DISTINCT ca.card_id) FILTER (WHERE ca.due_at <= datetime('now')) AS due_cards,
        COUNT(rl.review_id) AS reviews,
        ROUND(AVG(rl.grade = 'correct') * 100) AS correct_rate
 FROM knowledge_point kp
 JOIN course co ON co.course_id = kp.course_id
-LEFT JOIN card ca ON ca.point_id = kp.point_id
+LEFT JOIN card ca ON ca.point_id = kp.point_id AND ca.status = 'active'
 LEFT JOIN review_log rl ON rl.card_id = ca.card_id
 GROUP BY kp.point_id;

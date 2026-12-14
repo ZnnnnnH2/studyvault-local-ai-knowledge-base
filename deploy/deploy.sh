@@ -12,11 +12,11 @@ HOST=${1:?用法：deploy/deploy.sh <ssh 主机名>}
 cd "$(dirname "$0")/.."
 REV=$(git rev-parse --short HEAD)
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "工作区有未提交的改动，先提交再发布"; exit 1; }
-for f in server ta zhang wang hu; do [ -f "demo/snapshot/$f.db" ] || { echo "缺 demo/snapshot/$f.db：先运行 tools/seed_demo.py"; exit 1; }; done
+for f in server ta wang hu; do [ -f "demo/snapshot/$f.db" ] || { echo "缺 demo/snapshot/$f.db：先运行 tools/video_setup.py snapshot"; exit 1; }; done
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 git archive --format=tar.gz -o "$TMP/app.tar.gz" HEAD
-tar -czf "$TMP/snapshot.tar.gz" -C demo/snapshot server.db ta.db zhang.db wang.db hu.db
+(cd demo/snapshot && tar -czf "$TMP/snapshot.tar.gz" server.db ta.db wang.db hu.db $(ls *.questions.json 2>/dev/null))
 scp -q "$TMP/app.tar.gz" "$TMP/snapshot.tar.gz" "$HOST:/tmp/"
 # 大模型配置从本机 .env.local 同步到服务器 /opt/studyvault/env（支持 STEP 5 / STUDYVAULT_LLM_* / DEEPSEEK）。
 if [ -f .env.local ]; then
@@ -29,7 +29,7 @@ set -euo pipefail
 BASE=/opt/studyvault; UV=/opt/uv/uv
 mkdir -p $BASE/releases/$REV $BASE/snapshot $BASE/work
 tar -xzf /tmp/app.tar.gz -C $BASE/releases/$REV
-rm -f $BASE/snapshot/*.db && tar -xzf /tmp/snapshot.tar.gz -C $BASE/snapshot
+rm -f $BASE/snapshot/*.db $BASE/snapshot/*.questions.json && tar -xzf /tmp/snapshot.tar.gz -C $BASE/snapshot
 rm -f /tmp/app.tar.gz /tmp/snapshot.tar.gz
 cd $BASE/releases/$REV
 UV_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/ UV_PYTHON_PREFERENCE=only-managed $UV sync --frozen --no-dev -q
@@ -38,7 +38,7 @@ touch $BASE/env && chmod 600 $BASE/env
 
 cat > /etc/systemd/system/studyvault-demo.service <<UNIT
 [Unit]
-Description=StudyVault public demo (class server + four local apps)
+Description=StudyVault public demo (class server + three local apps)
 After=network-online.target
 
 [Service]

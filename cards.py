@@ -295,8 +295,9 @@ def stats(conn: sqlite3.Connection) -> dict[str, Any]:
                   (SELECT COUNT(*) FROM card WHERE status <> 'dismissed') AS cards,
                   (SELECT COUNT(*) FROM card WHERE status = 'active') AS active,
                   (SELECT COUNT(*) FROM card WHERE status = 'active' AND due_at <= ?) AS due,
-                  (SELECT COUNT(*) FROM review_log) AS reviews,
-                  (SELECT ROUND(AVG(grade = 'correct') * 100) FROM review_log) AS correct_rate""", (current,)).fetchone())
+                  (SELECT COUNT(*) FROM review_log JOIN card USING (card_id) WHERE status <> 'dismissed') AS reviews,
+                  (SELECT ROUND(AVG(grade = 'correct') * 100) FROM review_log JOIN card USING (card_id)
+                   WHERE status <> 'dismissed') AS correct_rate""", (current,)).fetchone())
     by_point = db.rows(conn.execute("SELECT * FROM point_progress ORDER BY course_id, point_id"))
     by_platform = db.rows(conn.execute(
         """SELECT s.platform, COUNT(*) AS conversations FROM conversation c JOIN source s ON s.source_id = c.source_id
@@ -307,8 +308,9 @@ def stats(conn: sqlite3.Connection) -> dict[str, Any]:
                               WHERE status <> 'dismissed' AND date(created_at, 'localtime') >= ? GROUP BY w""", (starts[0],)):
         if r[0] in weeks:
             weeks[r[0]]["new_cards"] = r[1]
-    for r in conn.execute(f"""SELECT {WEEK.format(col='reviewed_at')} AS w, COUNT(*), SUM(grade = 'correct') FROM review_log
-                              WHERE date(reviewed_at, 'localtime') >= ? GROUP BY w""", (starts[0],)):
+    for r in conn.execute(f"""SELECT {WEEK.format(col='reviewed_at')} AS w, COUNT(*), SUM(grade = 'correct')
+                              FROM review_log JOIN card USING (card_id)
+                              WHERE status <> 'dismissed' AND date(reviewed_at, 'localtime') >= ? GROUP BY w""", (starts[0],)):
         if r[0] in weeks:
             weeks[r[0]]["reviews"], weeks[r[0]]["correct"] = r[1], r[2] or 0
     return {"totals": totals, "by_point": by_point, "by_platform": by_platform, "by_week": [weeks[w] for w in starts]}

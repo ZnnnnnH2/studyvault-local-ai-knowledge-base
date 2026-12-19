@@ -90,7 +90,7 @@ uv run python deploy/run_demo.py
 uv run --group dev python -m unittest discover -s tests
 ```
 
-共 62 个测试，用临时数据库和编写的对话，不连模型。Text2SQL 评测会真实调用模型：
+共 69 个测试，用临时数据库和编写的对话，不连模型。Text2SQL 评测会真实调用模型：
 
 ```bash
 uv run python eval/run_text2sql_eval.py           # 35 道题，baseline 和 C3 各跑一遍

@@ -187,6 +187,7 @@ def iter_records(path: Path):
 
 
 def timestamp_text(value: Any) -> str | None:
+    """平台给的时间：毫秒时间戳转成 UTC ISO 文本，文本原样返回。"""
     if value is None:
         return None
     if isinstance(value, (int, float)):
@@ -194,87 +195,110 @@ def timestamp_text(value: Any) -> str | None:
     return str(value)
 
 
+# ---- 本机 Agent 会话文件 --------------------------------------------------------
+# 每个平台一个读取函数：传入一条记录，返回其中的发言 [(角色, 原始内容, 时间)]，不是发言的记录返回 []。
+# 读到会话编号、标题时顺手记到 session 上。
+
+class _Session:
+    """逐条读记录时陆续确定的会话信息。"""
+
+    def __init__(self, file_stem: str):
+        self.file_stem = file_stem
+        self.id = file_stem          # 文件里写明会话编号就用它，否则用文件名
+        self.title = file_stem       # 没有现成标题时取第一条提问
+        self.done = False            # Gemini CLI 一条记录就是整个会话，读完即停
+
+
+def _codex_turns(record: dict, session: _Session, time: str | None) -> list:
+    payload = record.get("payload", {})
+    if record.get("type") == "session_meta":
+        session.id = payload.get("session_id") or payload.get("id") or session.id
+    if record.get("type") != "response_item":
+        return []
+    return [(payload.get("role"), payload.get("content"), time)]
+
+
+def _claude_code_turns(record: dict, session: _Session, time: str | None) -> list:
+    if record.get("type") not in {"user", "assistant"}:
+        return []
+    session.id = record.get("sessionId", session.id)
+    message = record.get("message", record)
+    return [(message.get("role", record.get("type")), message.get("content"), time)]
+
+
+def _pi_turns(record: dict, session: _Session, time: str | None) -> list:
+    if record.get("type") == "session":
+        session.id = record.get("id", session.id)
+    if record.get("type") != "message":
+        return []
+    session.id = record.get("sessionId", session.id)
+    message = record.get("message", {})
+    return [(message.get("role"), message.get("content"), time)]
+
+
+def _gemini_turns(record: dict, session: _Session, time: str | None) -> list:
+    if not isinstance(record.get("messages"), list):
+        return []
+    session.id = record.get("sessionId", session.id)
+    session.done = True
+    roles = {"user": "user", "gemini": "assistant"}
+    return [(roles.get(item.get("type")), item.get("content"), timestamp_text(item.get("timestamp")))
+            for item in record["messages"]]
+
+
+def _deepseek_turns(record: dict, session: _Session, time: str | None) -> list:
+    kind = record.get("type")
+    if kind == "session":
+        session.id = record.get("id", session.id)
+        return []
+    if kind == "session/title":
+        session.title = record.get("data", {}).get("title") or session.title
+        return []
+    if kind not in {"user/message", "assistant/message"}:
+        return []
+    data = record.get("data", {})
+    message = data.get("message") if isinstance(data.get("message"), dict) else {}
+    role = message.get("role") or ("user" if kind == "user/message" else "assistant")
+    return [(role, data.get("content") or message.get("content"), time)]
+
+
+def _generic_turns(record: dict, session: _Session, time: str | None) -> list:
+    session.id = record.get("session_id") or record.get("sessionId") or record.get("id") or session.id
+    message = record.get("message", record)
+    if isinstance(message, dict):
+        return [(message.get("role"), message.get("content"), time)]
+    return [(record.get("role"), message, time)]
+
+
+TURN_READERS = {"Codex": _codex_turns, "Claude Code": _claude_code_turns, "Pi": _pi_turns,
+                "Gemini CLI": _gemini_turns, "DeepSeek": _deepseek_turns}
+
+
 def parse_conversation(path: Path, platform: str, source_name: str | None = None) -> dict[str, Any]:
-    messages = []
-    file_stem = Path(source_name).stem if source_name else path.stem
-    source_id = file_stem
+    """读一个本机 Agent 会话文件（或上传的同类文件），返回统一格式的会话。
+
+    只保留学生和 AI 的发言（user / assistant），跳过空消息和工具运行时的提示（RUNTIME_NOISE）。
+    会话开始时间取第一条带时间的记录。
+    """
+    read_turns = TURN_READERS.get(platform, _generic_turns)
+    session = _Session(Path(source_name).stem if source_name else path.stem)
     started = None
-    title = file_stem
-    turn_model = None
+    messages = []
     for record in iter_records(path):
-        key = model = None
-        timestamp = timestamp_text(record.get("timestamp") or record.get("time") or record.get("createdAt"))
-        started = started or timestamp
-        if platform == "Codex":
-            if record.get("type") == "session_meta":
-                source_id = record.get("payload", {}).get("session_id") or record.get("payload", {}).get("id") or source_id
-            payload = record.get("payload", {})
-            if record.get("type") == "turn_context":
-                turn_model = payload.get("model")
-            if record.get("type") != "response_item" or payload.get("role") not in {"user", "assistant"}:
+        time = timestamp_text(record.get("timestamp") or record.get("time") or record.get("createdAt"))
+        started = started or time
+        for role, raw, created_at in read_turns(record, session, time):
+            content = clean_import_text(text_from(raw))
+            if role not in {"user", "assistant"} or not content or RUNTIME_NOISE.search(content):
                 continue
-            content = clean_import_text(text_from(payload.get("content")))
-            speaker = payload.get("role")
-            key, model = payload.get("id"), payload.get("model") or turn_model
-        elif platform == "Claude Code":
-            if record.get("type") not in {"user", "assistant"}:
-                continue
-            source_id = record.get("sessionId", source_id)
-            message = record.get("message", record)
-            content = clean_import_text(text_from(message.get("content")))
-            speaker = message.get("role", record.get("type"))
-            key, model = record.get("uuid"), message.get("model")
-        elif platform == "Pi":
-            if record.get("type") == "session":
-                source_id = record.get("id", source_id)
-            if record.get("type") != "message":
-                continue
-            source_id = record.get("sessionId", source_id)
-            message = record.get("message", {})
-            content = clean_import_text(text_from(message.get("content")))
-            speaker = message.get("role")
-            key, model = record.get("id"), message.get("model")
-        elif platform == "Gemini CLI":
-            if not isinstance(record.get("messages"), list):
-                continue
-            source_id = record.get("sessionId", source_id)
-            for item in record["messages"]:
-                speaker = {"user": "user", "gemini": "assistant"}.get(item.get("type"))
-                content = clean_import_text(text_from(item.get("content")))
-                if speaker and content:
-                    messages.append({"speaker": speaker, "content": content, "created_at": timestamp_text(item.get("timestamp")),
-                                     "external_key": item.get("id"), "model_name": item.get("model") if speaker == "assistant" else None})
-                    if title == file_stem and speaker == "user":
-                        title = re.sub(r"\s+", " ", content).split("\n", 1)[0][:120]
+            messages.append({"speaker": role, "content": content, "created_at": created_at})
+            if role == "user" and session.title == session.file_stem:
+                session.title = re.sub(r"\s+", " ", content)[:120]
+        if session.done:
             break
-        elif platform == "DeepSeek":
-            if record.get("type") == "session":
-                source_id = record.get("id", source_id)
-                continue
-            if record.get("type") == "session/title":
-                title = record.get("data", {}).get("title") or title
-                continue
-            if record.get("type") not in {"user/message", "assistant/message"}:
-                continue
-            data = record.get("data", {})
-            message = data.get("message", {}) if isinstance(data.get("message"), dict) else {}
-            speaker = message.get("role") or ("user" if record.get("type") == "user/message" else "assistant")
-            content = clean_import_text(text_from(data.get("content") or message.get("content")))
-            key, model = message.get("id") or data.get("message_id"), message.get("model") or data.get("model")
-        else:
-            source_id = record.get("session_id") or record.get("sessionId") or record.get("id") or source_id
-            message = record.get("message", record)
-            content = clean_import_text(text_from(message.get("content") if isinstance(message, dict) else message))
-            speaker = message.get("role") if isinstance(message, dict) else record.get("role")
-        if speaker in {"user", "assistant"} and content and not RUNTIME_NOISE.search(content):
-            messages.append({"speaker": speaker, "content": content, "created_at": timestamp,
-                             "external_key": str(key) if key else None, "model_name": model if speaker == "assistant" else None})
-            if title == file_stem and speaker == "user":
-                title = re.sub(r"\s+", " ", content).split("\n", 1)[0][:120]
     if not messages:
         raise ValueError(f"{Path(source_name or path.name).name} 里没有可导入的消息")
-    return normalized(platform, str(source_id), title, started, messages)
-
+    return normalized(platform, str(session.id), session.title, started, messages)
 
 
 class ChatTreeError(ValueError):
